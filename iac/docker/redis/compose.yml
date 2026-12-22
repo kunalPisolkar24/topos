@@ -1,6 +1,3 @@
-# Composable from consumer compose files: no networks/container_name, everything varying is a variable.
-# The cache is ephemeral — down/up empties it; misses repopulate from Mongo.
-
 services:
   redis:
     image: redis:8-alpine

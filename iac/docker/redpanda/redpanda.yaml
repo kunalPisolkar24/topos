@@ -1,0 +1,18 @@
+# Single-node broker tuning, sized for the dev twin in compose.yml.
+# developer_mode drops the production minimums (2 cores / 2 GB per core,
+# tuners, fsync guarantees); the container resource caps are the real limits.
+redpanda:
+  data_directory: /var/lib/redpanda/data
+  developer_mode: true
+  seed_servers: []
+  empty_seed_starts_cluster: true
+  rpc_server:
+    address: 0.0.0.0
+    port: 33145
+  kafka_api:
+    - name: internal
+      address: 0.0.0.0
+      port: 9092
+    - name: external
+      address: 0.0.0.0
+      port: 19092
