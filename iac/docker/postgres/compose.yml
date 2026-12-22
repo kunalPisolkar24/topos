@@ -1,0 +1,32 @@
+# Composable from consumer compose files: no networks/container_name, everything varying is a variable.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-users}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-local-dev-password-16-chars}"
+      POSTGRES_DB: "${POSTGRES_DB:-users_db}"
+    volumes:
+      - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - postgres_data:/var/lib/postgresql/data
+    shm_size: "${POSTGRES_SHM_SIZE:-128m}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_CPU_LIMIT:-0.5}"
+          memory: "${POSTGRES_MEMORY_LIMIT:-512m}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres_data:
+    name: topos-postgres

@@ -1,0 +1,28 @@
+# Composable from consumer compose files: no networks/container_name, everything varying is a variable.
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - ./mongod.conf:/etc/mongod.conf:ro
+      - mongo_data:/data/db
+    shm_size: "${MONGO_SHM_SIZE:-256m}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${MONGO_CPU_LIMIT:-0.5}"
+          memory: "${MONGO_MEMORY_LIMIT:-768m}"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  mongo_data:
+    name: topos-mongo
