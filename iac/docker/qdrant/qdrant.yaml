@@ -1,0 +1,20 @@
+log_level: INFO
+telemetry_disabled: true
+storage:
+  storage_path: /qdrant/storage
+  snapshots_path: /qdrant/storage/snapshots
+  payload:
+    memory: cold
+  collection:
+    vectors:
+      memory: cold
+  hnsw_index:
+    memory: cold
+    max_indexing_threads: 1
+  performance:
+    max_search_threads: 1
+    optimizer_cpu_budget: 1
+service:
+  max_workers: 2
+cluster:
+  enabled: false
