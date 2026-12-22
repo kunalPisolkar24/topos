@@ -12,22 +12,19 @@ If you only want to change a local setting, you probably want
 [Local stack](../getting-started/local-stack.md) instead. This page matters
 when managed services are involved.
 
-## The four writers
+## The writers
 
 ```mermaid
 sequenceDiagram
   participant T as Terraform
   participant SSM as Parameter Store
   participant SM as Secrets Manager
-  participant SE as Seed Secrets
   participant C as .env / task env
   participant A as Application service
 
   T->>SSM: Create /topos/*/config with initial values
   T->>SM: Create topos/*/secrets with generated credentials
   Note over T,SM: Terraform then stops touching secret_string
-  SE->>SSM: Upsert allowlisted non-secret keys when asked
-  SE->>SM: Upsert allowlisted secret keys when asked
   C->>A: Explicit environment, highest precedence
   A->>SSM: Read keys it does not already have
   A->>SM: Read keys it does not already have
@@ -42,7 +39,6 @@ key is not already set, so Compose or a task definition can override anything.
 | Owner | Owns | Rule |
 | --- | --- | --- |
 | **Terraform** | Resource topology, generated passwords, the initial parameter and secret contents | Do not overwrite generated secrets casually |
-| **Seed Secrets** | An allowlisted subset of application values from an env file | Writes only what the allowlist permits, and refuses Terraform-owned destinations unless forced |
 | **Compose / task environment** | Explicit runtime overrides | Takes precedence over managed hydration |
 | **Service configuration** | Reading and validating the final settings | Fills gaps, never replaces an explicit value |
 
@@ -55,8 +51,8 @@ lifecycle {
 ```
 
 Terraform writes `secret_string` once and then stops reporting it as changed.
-Without that block, every `make infra-up` would revert whatever Seed Secrets
-had just written, and the two would fight on every deploy.
+Without that block, every `make infra-up` would revert manual updates made to
+a managed secret afterwards.
 
 The trade-off is real: **Terraform no longer knows what is in the secret.**
 If you lose state and re-create it, the value is whatever Terraform generates
@@ -203,25 +199,6 @@ Never paste that output into a file you intend to commit.
 Locally, ranks 3 and 4 do not exist: `ENV_TYPE=dev` makes the services read
 the env file and make zero AWS calls.
 
-## Seed Secrets
-
-Seed Secrets is the only writer permitted to change managed values after
-Terraform has created them, and it is deliberately constrained:
-
-| Guard | Effect |
-| --- | --- |
-| Allowlist | Only known keys are considered; anything else is rejected |
-| `--dry-run` | Prints destination names and key counts, never values |
-| Terraform-owned destinations | Refused unless explicitly forced |
-| Endpoint distinguishes target | Non-empty means emulator; empty means real AWS |
-
-`make prod-up` runs it only when you pass `SEED_SECRETS=1`, because the
-direction is *file into managed storage*. An ordinary restart must never do
-that, or a half-filled local `.env` would overwrite real credentials.
-
-The full guard list lives in the Seed Secrets documentation:
-[Safety guards](../../../tools/seed-secrets/docs/components/safety-guards.md).
-
 ## Practical rules
 
 - **Changing a tuning value in production**: edit `config.tf`, run
@@ -230,8 +207,7 @@ The full guard list lives in the Seed Secrets documentation:
 - **Rotating a credential**: generate a new value, update Secrets Manager,
   restart the affected containers. Terraform will not revert it.
 - **Adding a new secret**: create it in `secrets.tf` *with* the
-  `ignore_changes` lifecycle, then add it to the Seed Secrets allowlist if
-  applications should be able to update it.
+  `ignore_changes` lifecycle so later manual updates are not reverted.
 - **Never** put a password, token or connection string with credentials in
   `config.tf`, in a tfvars file, or in a tracked `.env.example`.
 

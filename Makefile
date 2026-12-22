@@ -12,11 +12,6 @@ PROD_ENV := $(PROD_DIR)/.env
 PROD_ENV_EXAMPLE := $(PROD_DIR)/.env.example
 COMPOSE_PROD := docker compose --env-file $(PROD_ENV) -f $(PROD_DIR)/compose.yml
 
-# Set SEED_SECRETS=1 to upsert .env into Floci/AWS SM+SSM before boot. Default
-# skips seeding so terraform-managed real secrets are never clobbered.
-SEED_SECRETS ?= 0
-SEED_TOOL_DIR := tools/seed-secrets
-
 # Set WITH_INFRA=1 on prod-up to terraform-apply managed infra first (cold boot).
 # Default skips it so restarts stay fast. ENV selects the tfvars file.
 WITH_INFRA ?= 0
@@ -37,8 +32,7 @@ help:
 	@echo "  make local-clean  - Stop and delete volumes"
 	@echo ""
 	@echo "  Prod stack (Floci/AWS managed infra, no docker DBs):"
-	@echo "  make prod-up      - Start prod containers (WITH_INFRA=1 to apply infra first,"
-	@echo "                      SEED_SECRETS=1 to seed SM/SSM first)"
+	@echo "  make prod-up      - Start prod containers (WITH_INFRA=1 to apply infra first)"
 	@echo "  make prod-logs    - Tail prod logs"
 	@echo "  make prod-ps      - List prod containers"
 	@echo "  make prod-down    - Stop prod (keeps volumes)"
@@ -95,12 +89,10 @@ local-clean: $(LOCAL_ENV)
 	$(COMPOSE_LOCAL) down -v --remove-orphans
 
 prod-up: $(PROD_ENV)
-	@if [ "$(WITH_INFRA)" = "1" ]; then echo "==> [1/3] infra (terraform apply, ENV=$(ENV))"; \
-		$(MAKE) --no-print-directory infra-up ENV=$(ENV) || { echo "FAILED phase 1/3: infra — fix the terraform error above, then re-run"; exit 1; }; fi
-	@if [ "$(SEED_SECRETS)" = "1" ]; then echo "==> [2/3] seed (SM/SSM from $(PROD_ENV))"; \
-		$(MAKE) -C $(SEED_TOOL_DIR) seed-floci ENV_FILE=../../$(PROD_ENV) || { echo "FAILED phase 2/3: seed — check the Floci endpoint / AWS creds"; exit 1; }; fi
-	@echo "==> [3/3] app (compose up)"
-	@$(COMPOSE_PROD) up -d --build --wait || { echo "FAILED phase 3/3: app — run 'make prod-logs' for details"; exit 1; }
+	@if [ "$(WITH_INFRA)" = "1" ]; then echo "==> [1/2] infra (terraform apply, ENV=$(ENV))"; \
+		$(MAKE) --no-print-directory infra-up ENV=$(ENV) || { echo "FAILED phase 1/2: infra — fix the terraform error above, then re-run"; exit 1; }; fi
+	@echo "==> [2/2] app (compose up)"
+	@$(COMPOSE_PROD) up -d --build --wait || { echo "FAILED phase 2/2: app — run 'make prod-logs' for details"; exit 1; }
 	@echo "prod up: OK"
 
 prod-down: $(PROD_ENV)

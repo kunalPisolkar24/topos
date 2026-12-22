@@ -28,8 +28,8 @@ resource "aws_secretsmanager_secret_version" "master" {
 # AI checkpointer credentials — least-privilege role for the second
 # database (ai_checkpoints) on the shared instance. The role/database are
 # created once via init-ai-db.sql against the writer endpoint; the password
-# lives here so the proxy can authenticate AI connections. Add this secret
-# name to TF_MANAGED_SECRETS in tools/seed-secrets (seed must not rotate it).
+# lives here so the proxy can authenticate AI connections. The secret is
+# Terraform-managed; do not rotate it outside Terraform state.
 # ---------------------------------------------------------------------------
 
 resource "random_password" "ai" {

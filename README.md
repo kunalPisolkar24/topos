@@ -14,8 +14,6 @@ recommendations.
   or the [gateway](gateway/docs/README.md).
 - **Running the platform?** Start with the
   [infrastructure guide](infrastructure/docs/README.md).
-- **Seeding configuration?** Read the
-  [Seed Secrets guide](tools/seed-secrets/docs/README.md).
 
 ## Run locally
 
@@ -74,7 +72,6 @@ background work handled later.
 | `services/content/` | Posts, tags, chats, drafts, and background workers. |
 | `services/ai/` | AI generation, retrieval, chat, and recommendations over gRPC. |
 | `infrastructure/` | Local/prod Compose stacks, Terraform, and observability. |
-| `tools/seed-secrets/` | Safely copies approved configuration into AWS services. |
 
 ## Contributing
 

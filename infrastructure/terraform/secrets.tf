@@ -1,6 +1,6 @@
 # =============================================================================
-# Topos — Secrets Manager (placeholders, populated by seed-secrets or app)
-# Real values come from `tools/seed-secrets` after `terraform apply`.
+# Topos — Secrets Manager (values written by Terraform; ignore_changes after first apply)
+# Manual updates in Secrets Manager are not reverted by later applies.
 # On Floci this is a mock; on real AWS it holds the connection URLs below.
 # Pooled app URLs go through the RDS Proxy (require_tls) with verified TLS;
 # migrate/setup URLs stay on the direct writer for DDL.

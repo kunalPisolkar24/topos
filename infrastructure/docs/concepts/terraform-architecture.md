@@ -184,7 +184,6 @@ flowchart LR
   CFG -->|"JSON, plain String type<br/>/topos/user/config etc."| SSM["Parameter Store"]
   SEC -->|"JSON, secret_string"| SM["Secrets Manager"]
   RD --> SEC
-  SM -->|"ignore_changes = [secret_string]"| SEED["Seed Secrets<br/>may overwrite later"]
   SSM --> APP["Services with<br/>ENV_TYPE=prod"]
   SM --> APP
 ```
@@ -200,7 +199,7 @@ Three rules:
    Never put a credential there.
 2. **`secret_string` carries `lifecycle { ignore_changes = [secret_string] }`.**
    Terraform writes it once, then stops fighting. Without that, every
-   `apply` would revert whatever Seed Secrets had just written.
+   `apply` would revert manual updates made afterwards.
 3. **`random_password` values live only in state.** They are not outputs. If
    state is lost, those credentials must be regenerated.
 

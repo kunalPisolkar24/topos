@@ -22,7 +22,6 @@ checks for the area you touched:
 | Content service | `make test`, `make vet`, and `make fmt` in `services/content/` |
 | User service | `npm test` and `npm run lint` in `services/user/` |
 | Frontend | `npm test` and `npm run lint` in `frontend/` |
-| Seed Secrets | `make test` and `make lint` in `tools/seed-secrets/` |
 
 Run the relevant integration test when a change uses Docker-backed storage or
 messaging. Regenerate code after changing protobuf, Prisma, or GraphQL schema

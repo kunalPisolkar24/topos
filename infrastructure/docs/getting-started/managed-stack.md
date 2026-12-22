@@ -41,13 +41,12 @@ flowchart LR
   B --> C["3. Terraform<br/>make infra-up"]
   C --> D["4. Endpoints<br/>make infra-output"]
   D --> E["5. Environment file<br/>infrastructure/docker/prod/.env"]
-  E --> F["6. Optional seed<br/>SEED_SECRETS=1"]
-  F --> G["7. Containers<br/>make prod-up"]
+  E --> G["6. Containers<br/>make prod-up"]
 ```
 
-`make prod-up` can perform steps 3, 6 and 7 in one go if you tell it to. By
-default it performs **only step 7**, so that restarting containers is never
-surprised by an infrastructure change or a secret overwrite.
+`make prod-up` can perform steps 3 and 6 in one go if you tell it to. By
+default it performs **only step 6**, so that restarting containers is never
+surprised by an infrastructure change.
 
 ## Step 1 and 2: network and emulator
 
@@ -138,63 +137,29 @@ make prod-sync-env   # pulls SM URLs + live MSK sidecar into prod .env
 ```
 
 It prints only hosts and change flags, never secret values, and preserves
-JWT, Qdrant, LLM, and frontend keys. Seeding (`SEED_SECRETS=1`) is the
-opposite direction — `.env` into managed storage — and must not be used
-to fix a stale `.env`.
+JWT, Qdrant, LLM, and frontend keys.
 
-## Step 6: optional seeding
-
-```bash
-SEED_SECRETS=1 make prod-up
-```
-
-This runs, before Compose:
-
-```text
-==> [2/3] seed (SM/SSM from infrastructure/docker/prod/.env)
-```
-
-Seed Secrets copies an **allowlisted** subset of `.env` into SSM Parameter
-Store and Secrets Manager. It never prints values, and it refuses destinations
-that Terraform owns unless you force it.
-
-It is off by default because the direction matters: seeding writes your file
-*into* managed storage. A routine `make prod-up` must never do that, or a
-half-filled local `.env` would overwrite real credentials.
-
-Preview first:
-
-```bash
-cd tools/seed-secrets
-make dry-run ENV_FILE=../../infrastructure/docker/prod/.env ENDPOINT_URL=http://localhost:4566
-```
-
-Read [Seed Secrets safety guards](../../../tools/seed-secrets/docs/components/safety-guards.md)
-before forcing anything.
-
-## Step 7: start the containers
+## Step 6: start the containers
 
 ```bash
 make prod-up
 ```
 
-Exact output when both optional phases are enabled:
+Exact output when the optional infra phase is enabled:
 
 ```text
-==> [1/3] infra (terraform apply, ENV=floci)
-==> [2/3] seed (SM/SSM from infrastructure/docker/prod/.env)
-==> [3/3] app (compose up)
+==> [1/2] infra (terraform apply, ENV=floci)
+==> [2/2] app (compose up)
 prod up: OK
 ```
 
-With defaults, only the last two lines appear. Each phase prints a specific
+With defaults, only the last line appears. Each phase prints a specific
 recovery hint on failure:
 
 | Failing phase | Message | Next step |
 | --- | --- | --- |
-| 1 | `FAILED phase 1/3: infra` | Fix the Terraform error, re-run |
-| 2 | `FAILED phase 2/3: seed` | Check the Floci endpoint and AWS credentials |
-| 3 | `FAILED phase 3/3: app` | `make prod-logs` |
+| 1 | `FAILED phase 1/2: infra` | Fix the Terraform error, re-run |
+| 2 | `FAILED phase 2/2: app` | `make prod-logs` |
 
 Eleven containers start: four application containers, four workers, the
 migrator helper, one Kafka topic initialiser, and `otel-collector`.
@@ -210,7 +175,7 @@ migrator helper, one Kafka topic initialiser, and `otel-collector`.
 | Environment file | `.env.local`, gitignored, all defaults work | `.env`, gitignored, **11 placeholders must be filled** |
 | Telemetry | Disabled (`OTEL_*` endpoints empty) | Collector running, exporting to New Relic |
 | Vectors | Local `qdrant` container | Qdrant Cloud, `AI_QDRANT_URL` |
-| Start command | `make local-up` | `make infra-up` then `SEED_SECRETS=1 make prod-up` |
+| Start command | `make local-up` | `make infra-up` then `make prod-up` |
 
 ## Verify
 

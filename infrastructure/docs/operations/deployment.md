@@ -40,42 +40,36 @@ so a container restart is enough. There is nothing to rebuild.
 The gateway row comes from the fact that its supergraph is composed **inside**
 the image at build time; see [Gateway deployment](../../../gateway/docs/operations/deployment.md).
 
-## The three phases
+## The two phases
 
 ```mermaid
 flowchart LR
   A["make prod-up"] --> P1{"WITH_INFRA=1?"}
-  P1 -->|yes| PH1["==> [1/3] infra<br/>terraform apply"]
-  P1 -->|no| P3
-  PH1 --> P2{"SEED_SECRETS=1?"}
-  P2 -->|yes| PH2["==> [2/3] seed<br/>SM/SSM from .env"]
-  P2 -->|no| P3
-  PH2 --> P3["==> [3/3] app<br/>compose up -d --build --wait"]
-  P3 --> OK["prod up: OK"]
+  P1 -->|yes| PH1["==> [1/2] infra<br/>terraform apply"]
+  P1 -->|no| APP
+  PH1 --> APP["==> [2/2] app<br/>compose up -d --build --wait"]
+  APP --> OK["prod up: OK"]
 ```
 
-Full output with both optional phases enabled:
+Full output with the optional phase enabled:
 
 ```text
-==> [1/3] infra (terraform apply, ENV=floci)
-==> [2/3] seed (SM/SSM from infrastructure/docker/prod/.env)
-==> [3/3] app (compose up)
+==> [1/2] infra (terraform apply, ENV=floci)
+==> [2/2] app (compose up)
 prod up: OK
 ```
 
 | Phase | Trigger | Why it is off by default |
 | --- | --- | --- |
 | 1. infra | `WITH_INFRA=1` | A container restart must not become an infrastructure change |
-| 2. seed | `SEED_SECRETS=1` | A restart must never overwrite managed secrets |
-| 3. app | always | This is what `prod-up` is for |
+| 2. app | always | This is what `prod-up` is for |
 
 Each phase prints its own recovery hint and exits immediately:
 
 | Failure | Message | Then |
 | --- | --- | --- |
-| 1 | `FAILED phase 1/3: infra — fix the terraform error above, then re-run` | Read the Terraform error; [Terraform workflow](terraform-workflow.md) |
-| 2 | `FAILED phase 2/3: seed — check the Floci endpoint / AWS creds` | Endpoint reachable? Credentials valid? |
-| 3 | `FAILED phase 3/3: app — run 'make prod-logs' for details` | `make prod-logs` |
+| 1 | `FAILED phase 1/2: infra — fix the terraform error above, then re-run` | Read the Terraform error; [Terraform workflow](terraform-workflow.md) |
+| 2 | `FAILED phase 2/2: app — run 'make prod-logs' for details` | `make prod-logs` |
 
 Stopping at the first failure is deliberate. Applying phase 3 after a failed
 phase 1 would start containers against endpoints that do not exist yet.

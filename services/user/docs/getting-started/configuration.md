@@ -159,8 +159,7 @@ all resolve to the same HTTP endpoint.
 
 Both sources hold a JSON object of setting names to values. Keys are injected
 into `process.env` only when not already set, so an explicit value always wins.
-The destination mappings themselves are maintained by Terraform and the
-Seed Secrets tool — see
+The destination mappings themselves are maintained by Terraform — see
 [Terraform configuration ownership](../../../../infrastructure/docs/components/configuration-and-secrets.md).
 
 The startup log reports how many keys came from each source:

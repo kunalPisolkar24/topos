@@ -146,12 +146,10 @@ flowchart LR
   SSM -->|"JSON of non-secret keys"| APP["Application containers<br/>ENV_TYPE=prod"]
   SM -->|"JSON of connection URLs<br/>and credentials"| APP
   APP <-->|"driver connections"| DB
-  SD["Seed Secrets<br/>optional, SEED_SECRETS=1"] -.->|"writes"| SSM
-  SD -.->|"writes"| SM
 ```
 
 - **Control plane**: settings. Terraform creates the containers and initial
-  values; Seed Secrets may overwrite the application-owned subset when asked.
+  values.
 - **Data plane**: actual storage. Terraform creates it; nothing else writes to
   it except the applications.
 

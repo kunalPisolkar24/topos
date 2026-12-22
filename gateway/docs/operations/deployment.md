@@ -98,7 +98,7 @@ gives the containers the `user-service` and `content-service` names that
 ### Production
 
 ```bash
-make prod-up       # optional phases: WITH_INFRA=1, SEED_SECRETS=1
+make prod-up       # optional phase: WITH_INFRA=1
 make prod-ps
 make prod-logs
 make prod-down

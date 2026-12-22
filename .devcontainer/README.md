@@ -50,7 +50,7 @@ port: use one flow at a time or shift the `*_EXT_PORT` vars in `.env.local`.
 - Native AI runs need no keys under fake modes:
   `LLM_MODE=fake EMBEDDING_MODE=fake VECTOR_MODE=fake`.
 - Prod compose (`make prod-up`) is supported (Terraform + AWS CLI present) but
-  never auto-starts: it needs Floci/AWS infra and secret seeding first.
+  never auto-starts: it needs Floci/AWS infra first.
 - Regenerate after schema changes: `make generate` in `services/ai` **and**
   `services/content`, `npm run db:generate` in `services/user`,
   `npm run codegen` in `frontend/`.

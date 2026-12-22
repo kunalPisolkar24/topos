@@ -1,7 +1,7 @@
 # Topos prod stack: app containers only, no docker postgres/redis/mongo/kafka/qdrant.
 # Data plane comes from Floci (RDS :7001, Valkey :6379, DocDB/MSK sidecars) and
 # Qdrant Cloud; control plane from SM/SSM via ENV_TYPE=prod. Env file: .env (copy from .env.example).
-# Driven from the repo root: SEED_SECRETS=1 make prod-up (seed SM/SSM first), make prod-up (default, no seed).
+# Driven from the repo root: make prod-up (WITH_INFRA=1 to terraform-apply first).
 
 name: topos-prod
 

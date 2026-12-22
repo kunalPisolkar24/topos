@@ -33,7 +33,7 @@ scratch.
 | Document | What it covers |
 | --- | --- |
 | [Local stack](getting-started/local-stack.md) | `make local-up`, the container roster, ports, health checks, tear-down |
-| [Managed stack](getting-started/managed-stack.md) | The production boot order, filling `CHANGEME` values, `floci-apps`, seed secrets |
+| [Managed stack](getting-started/managed-stack.md) | The production boot order, filling `CHANGEME` values, `floci-apps` |
 
 ### Concepts
 
@@ -160,7 +160,7 @@ One `make` prefix selects between them: `infra-*` versus `obs-*`.
 2. [Terraform workflow](operations/terraform-workflow.md). Plan, apply,
    destroy guards.
 3. [Configuration and secrets](components/configuration-and-secrets.md). The
-   ownership rules that stop Terraform and Seed Secrets fighting.
+   who owns managed configuration and secrets.
 4. [Testing overview](testing/overview.md). What CI proves before a merge.
 
 ### Someone debugging missing telemetry

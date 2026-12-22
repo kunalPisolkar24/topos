@@ -101,11 +101,10 @@ a boot order.
 | `make local-clean` | Deletes volumes: databases, broker, vectors, embeddings |
 | `make infra-destroy ENV=floci` | Allowed without confirmation |
 | `make infra-destroy ENV=prod` | **Refuses** unless `CONFIRM_DESTROY=1` |
-| `SEED_SECRETS` defaults to `0` | `make prod-up` never overwrites managed secrets unless you ask |
 | `WITH_INFRA` defaults to `0` | `make prod-up` never runs Terraform unless you ask |
 
-The last two exist so an ordinary container restart can never become an
-infrastructure change or a secret overwrite.
+The last one exists so an ordinary container restart can never become an
+infrastructure change.
 
 ## Documentation
 

@@ -41,8 +41,7 @@ flowchart LR
   C -->|yes| D["make infra-up ENV=floci"]
   D --> E["make infra-output"]
   E --> F["Fill .env from outputs"]
-  F --> G["Optional:<br/>SEED_SECRETS=1 make prod-up"]
-  G --> H["make prod-up"]
+  F --> H["make prod-up"]
   H --> I["Verify"]
 ```
 
