@@ -191,7 +191,7 @@ requests, and only after job 1 passes.
 `cancel-in-progress: true` on the workflow means a newer push to the same
 branch abandons an in-flight build.
 
-Note the path filter: a change to `frontend/**` or `docs/**` does **not** build
+Note the path filter: a change to `frontend/**` does **not** build
 a gateway image, and a change to a subgraph schema does **not** trigger that
 subgraph's own workflow unless its paths match too — but it does trigger this
 one, because composition is the gateway's concern.

@@ -135,4 +135,3 @@ see [Reliability, retries, and DLQ](operations/reliability.md).
 - **Environment template**: [`../.env.example`](../.env.example)
 - **Compose stacks**: [`../infra/compose.yml`](../infra/compose.yml)
 - **Build and run targets**: [`../Makefile`](../Makefile)
-- **Project documentation**: [`../../../docs/README.md`](../../../docs/README.md)

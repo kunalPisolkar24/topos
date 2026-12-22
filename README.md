@@ -6,8 +6,8 @@ recommendations.
 
 ## Start here
 
-- **New to Topos?** Read the [documentation home](docs/README.md), then use
-  the [local quick start](docs/getting-started/quickstart.md).
+- **New to Topos?** Use the [local quick start](#run-locally) below to bring
+  the stack up.
 - **Working on a service?** Use the service guides for
   [AI](services/ai/docs/README.md), [content](services/content/docs/README.md),
   [users](services/user/docs/README.md), [frontend](frontend/docs/README.md),
@@ -16,7 +16,6 @@ recommendations.
   [infrastructure guide](infrastructure/docs/README.md).
 - **Seeding configuration?** Read the
   [Seed Secrets guide](tools/seed-secrets/docs/README.md).
-- **Understanding product roles?** See [use cases](docs/use-cases.md).
 
 ## Run locally
 
@@ -61,9 +60,9 @@ flowchart LR
     ai --> qdrant[(Qdrant)]
 ```
 
-The [architecture guide](docs/concepts/architecture.md) explains this diagram,
-the ownership of each data store, and the difference between a request handled
-immediately and background work handled later.
+The service guides linked above explain this diagram, the ownership of each
+data store, and the difference between a request handled immediately and
+background work handled later.
 
 ## Repository map
 

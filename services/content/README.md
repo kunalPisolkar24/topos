@@ -147,4 +147,3 @@ Start at the documentation index: **[docs/README.md](docs/README.md)**.
   [`infra/compose.prod.yml`](infra/compose.prod.yml) (prod),
   [`infra/compose.load.yml`](infra/compose.load.yml) (load tests)
 - **Build and run targets**: [`Makefile`](Makefile)
-- **Project-wide documentation**: [`../../docs/README.md`](../../docs/README.md)

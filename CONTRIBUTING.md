@@ -1,8 +1,8 @@
 # Contributing to Topos
 
 Thank you for improving Topos. This guide focuses on the pull-request process;
-for architecture and service-specific commands, see [the documentation](docs/README.md)
-and [AGENTS.md](AGENTS.md).
+for architecture and service-specific commands, see [AGENTS.md](AGENTS.md)
+and the service guides linked from [README.md](README.md).
 
 ## Before you start
 

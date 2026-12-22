@@ -26,7 +26,7 @@ erDiagram
 ```
 
 There is deliberately only one entity. Posts, tags, and summaries belong to the
-[content service](../../../../docs/components/README.md); the User service stores
+[content service](../../../content/docs/README.md); the User service stores
 identity and nothing else.
 
 ## Columns
@@ -131,7 +131,7 @@ account as gone while keeping the row:
 
 | Not here | Where it lives |
 | --- | --- |
-| Posts, drafts, tags, comments | [Content service](../../../../docs/components/README.md) (MongoDB) |
+| Posts, drafts, tags, comments | [Content service](../../../content/docs/README.md) (MongoDB) |
 | Vector embeddings and summaries | AI service (Qdrant) |
 | Sessions or refresh tokens | Nowhere — auth is a stateless 7-day JWT |
 | Roles or permissions | Not modelled yet |

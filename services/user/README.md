@@ -98,4 +98,3 @@ Start at the documentation index: **[docs/README.md](docs/README.md)**.
   [`infra/compose.prod.yml`](infra/compose.prod.yml) (Floci/AWS),
   [`infra/compose.loadtest.yml`](infra/compose.loadtest.yml) (k6)
 - **Build and run targets**: [`Makefile`](Makefile)
-- **Project-wide documentation**: [`../../docs/README.md`](../../docs/README.md)

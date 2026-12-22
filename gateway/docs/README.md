@@ -131,4 +131,3 @@ never sees which one answered.
 
 1. [Federation](concepts/federation.md)
 2. [Request flows](concepts/request-flows.md)
-3. [Platform architecture](../../docs/concepts/architecture.md)

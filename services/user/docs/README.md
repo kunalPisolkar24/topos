@@ -88,4 +88,3 @@ Start here:
 - **Environment template**: [`../.env.example`](../.env.example)
 - **Compose stacks**: [`../infra/compose.yml`](../infra/compose.yml)
 - **Build and run targets**: [`../Makefile`](../Makefile)
-- **Project documentation**: [`../../../docs/README.md`](../../../docs/README.md)

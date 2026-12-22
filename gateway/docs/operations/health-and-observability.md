@@ -265,9 +265,8 @@ behaviour of this configuration, not faults.
 
 The gateway's telemetry is one slice of the platform's. For log shipping,
 Grafana, and the collector topology, see
-[Observability](../../../docs/operations/observability.md) in the root docs —
-which also documents that the gateway exposes health and metrics on 8088 while
-its GraphQL API listens on 4000.
+[Observability architecture](../../../infrastructure/docs/concepts/observability-architecture.md)
+in the infrastructure docs.
 
 ## See also
 

@@ -134,4 +134,3 @@ Start at the documentation index: **[docs/README.md](docs/README.md)**.
 - **Build and run targets**: [`Makefile`](Makefile)
 - **Container image**: [`Dockerfile`](Dockerfile) (multi-stage: codegen →
   builder → runtime)
-- **Project-wide documentation**: [`../../docs/README.md`](../../docs/README.md)

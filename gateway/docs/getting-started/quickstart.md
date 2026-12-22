@@ -6,8 +6,7 @@ configuration.
 
 ## What you need
 
-See [Prerequisites](../../../docs/getting-started/prerequisites.md). Short
-version:
+In short:
 
 | Requirement | Why |
 | --- | --- |
