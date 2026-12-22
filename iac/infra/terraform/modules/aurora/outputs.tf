@@ -22,6 +22,20 @@ output "connection_urls" {
   }
 }
 
+output "proxy_endpoints" {
+  description = "RDS Proxy endpoint by proxied cluster name."
+  value       = { for key, proxy in aws_db_proxy.this : key => proxy.endpoint }
+}
+
+output "proxy_connection_urls" {
+  description = "postgresql:// URLs through the proxy with master credentials; sensitive, for Lambda services via their Secrets Manager entries."
+  sensitive   = true
+  value = {
+    for key, proxy in aws_db_proxy.this :
+    key => "postgresql://${var.master_username}:${var.master_password}@${proxy.endpoint}:${var.clusters[key].port}/${var.clusters[key].database_name}"
+  }
+}
+
 output "instance_identifiers" {
   description = "Writer and reader instance identifiers by declared cluster name."
   value = {
@@ -50,7 +64,7 @@ output "fabric" {
       deletion_protection   = cluster.deletion_protection
       skip_final_snapshot   = cluster.skip_final_snapshot
       subnet_group_name     = aws_db_subnet_group.this[key].name
-      proxy_enabled         = false
+      proxy_enabled         = cluster.proxy_enabled
     }
   }
 }

@@ -51,6 +51,17 @@ output "db_connection_urls" {
   value       = try(module.aurora[0].connection_urls, {})
 }
 
+output "db_proxy_endpoints" {
+  description = "RDS Proxy endpoints by declared cluster name."
+  value       = try(module.aurora[0].proxy_endpoints, {})
+}
+
+output "db_proxy_connection_urls" {
+  description = "postgresql:// URLs through the proxy with master credentials; sensitive, for Lambda services via their Secrets Manager entries."
+  sensitive   = true
+  value       = try(module.aurora[0].proxy_connection_urls, {})
+}
+
 output "db_fabric" {
   description = "Planned Aurora shape by declared cluster name."
   value       = try(module.aurora[0].fabric, {})

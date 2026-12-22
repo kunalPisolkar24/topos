@@ -13,6 +13,7 @@ variable "clusters" {
     backup_retention_days = number
     deletion_protection   = bool
     skip_final_snapshot   = bool
+    proxy_enabled         = optional(bool, true)
   }))
 }
 

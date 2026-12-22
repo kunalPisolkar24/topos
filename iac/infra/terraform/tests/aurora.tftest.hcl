@@ -54,8 +54,13 @@ run "aurora_fabric_carries_the_contract" {
   }
 
   assert {
-    condition     = module.aurora[0].fabric["topos-dev-users"].proxy_enabled == false
-    error_message = "No RDS Proxy in this fabric."
+    condition     = module.aurora[0].fabric["topos-dev-users"].proxy_enabled == true
+    error_message = "RDS Proxy fronts the cluster by default."
+  }
+
+  assert {
+    condition     = length(module.aurora[0].proxy_endpoints) == 1 && length(module.aurora[0].proxy_connection_urls) == 1
+    error_message = "One proxy endpoint and connection URL are planned for the cluster."
   }
 
   assert {
@@ -104,6 +109,40 @@ run "read_replicas_are_configurable" {
   assert {
     condition     = module.aurora[0].fabric["topos-dev-users"].instance_count == 3
     error_message = "The fabric contract reports three instances."
+  }
+}
+
+run "proxy_can_be_disabled_per_cluster" {
+  command = plan
+
+  variables {
+    db_clusters = {
+      "topos-dev-users" = {
+        name                  = "topos-dev-users"
+        engine                = "aurora-postgresql"
+        engine_version        = "16.4"
+        database_name         = "users_db"
+        port                  = 5432
+        min_acu               = 0.5
+        max_acu               = 1
+        num_read_replicas     = 0
+        storage_encrypted     = true
+        backup_retention_days = 7
+        deletion_protection   = false
+        skip_final_snapshot   = true
+        proxy_enabled         = false
+      }
+    }
+  }
+
+  assert {
+    condition     = module.aurora[0].fabric["topos-dev-users"].proxy_enabled == false
+    error_message = "A cluster can opt out of the proxy (e.g. on Floci)."
+  }
+
+  assert {
+    condition     = length(module.aurora[0].proxy_endpoints) == 0 && length(module.aurora[0].proxy_connection_urls) == 0
+    error_message = "No proxy is planned for an opted-out cluster."
   }
 }
 
