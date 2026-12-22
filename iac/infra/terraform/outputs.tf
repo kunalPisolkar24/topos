@@ -66,3 +66,18 @@ output "db_fabric" {
   description = "Planned Aurora shape by declared cluster name."
   value       = try(module.aurora[0].fabric, {})
 }
+
+output "bedrock_inference_profile_ids" {
+  description = "Bedrock model or inference profile IDs by declared ledger key."
+  value       = try(module.bedrock[0].inference_profile_ids, {})
+}
+
+output "bedrock_policy_arns" {
+  description = "Bedrock invoke policy ARNs by declared ledger key."
+  value       = try(module.bedrock[0].policy_arns, {})
+}
+
+output "bedrock_fabric" {
+  description = "Planned Bedrock shape by declared ledger key."
+  value       = try(module.bedrock[0].fabric, {})
+}

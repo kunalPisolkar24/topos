@@ -34,3 +34,11 @@ module "aurora" {
   subnet_ids         = var.db_subnet_ids
   security_group_ids = var.db_security_group_ids
 }
+
+module "bedrock" {
+  source = "./modules/bedrock"
+  count  = length(var.bedrock_models) > 0 ? 1 : 0
+
+  models     = var.bedrock_models
+  aws_region = var.aws_region
+}

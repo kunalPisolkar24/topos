@@ -221,3 +221,22 @@ variable "db_security_group_ids" {
   type        = list(string)
   default     = []
 }
+
+variable "bedrock_models" {
+  description = "The Bedrock fabric: models the stack may invoke, keyed by ledger name; empty means no Bedrock."
+  type = map(object({
+    name                 = string
+    inference_profile_id = string
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for model in var.bedrock_models : can(regex("^[a-z][a-z0-9-]{0,39}$", model.name))])
+    error_message = "every Bedrock model name must be a lowercase DNS-style name: [a-z][a-z0-9-]{0,39}."
+  }
+
+  validation {
+    condition     = alltrue([for model in var.bedrock_models : can(regex("^[a-z0-9][a-z0-9.-]{2,120}$", model.inference_profile_id))])
+    error_message = "every inference_profile_id must be a Bedrock model or inference profile ID (e.g. au.anthropic.claude-haiku-5-5)."
+  }
+}
