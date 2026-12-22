@@ -26,6 +26,34 @@ services:
       retries: 10
       start_period: 10s
 
+  console:
+    image: docker.redpanda.com/redpandadata/console:v3.15.0
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - echo "$$CONSOLE_CONFIG_FILE" > /tmp/config.yml && /app/console
+    environment:
+      CONFIG_FILEPATH: /tmp/config.yml
+      CONSOLE_CONFIG_FILE: |
+        kafka:
+          brokers: ["redpanda:9092"]
+        schemaRegistry:
+          enabled: false
+        redpanda:
+          adminApi:
+            enabled: true
+            urls: ["http://redpanda:9644"]
+    ports:
+      - "${CONSOLE_PORT:-8080}:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${CONSOLE_CPU_LIMIT:-0.25}"
+          memory: "${CONSOLE_MEMORY_LIMIT:-192m}"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
 volumes:
   redpanda_data:
     name: topos-redpanda
