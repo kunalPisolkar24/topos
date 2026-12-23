@@ -59,9 +59,6 @@ func TestRunWithDownstreamAndGeoConfigured(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 	t.Setenv("GEO_TRACKING_ENABLED", "true")
 	t.Setenv("IPGEOLOCATION_API_KEY", "geo-test-key-0123456789")
-	t.Setenv("INFERENCE_URL", "http://127.0.0.1:9")
-	t.Setenv("INFERENCE_API_KEY", "inference-test-key-16")
-
 	err = boot.Run()
 	if err == nil || !strings.Contains(err.Error(), "server exited:") {
 		t.Fatalf("unexpected error: %v", err)

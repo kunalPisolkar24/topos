@@ -39,7 +39,6 @@ const (
 )
 
 const (
-	DownstreamInference     = "inference"
 	DownstreamIPGeolocation = "ipgeolocation"
 	DownstreamPaddle        = "paddle"
 )

@@ -65,12 +65,12 @@ func TestDownstreamInterceptorUnaryRecords(t *testing.T) {
 
 func TestDownstreamInterceptorStreamingRecordsOnEOF(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "inference")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
 
 	next := connect.StreamingClientFunc(func(context.Context, connect.Spec) connect.StreamingClientConn {
 		return &fakeClientConn{receiveErr: io.EOF}
 	})
-	spec := connect.Spec{Procedure: "/inference.v1.InferenceService/AnalyzeDocument"}
+	spec := connect.Spec{Procedure: "/paddle.v1.BillingService/Charge"}
 	conn := interceptor.WrapStreamingClient(next)(context.Background(), spec)
 
 	_ = conn.Spec()
@@ -87,14 +87,14 @@ func TestDownstreamInterceptorStreamingRecordsOnEOF(t *testing.T) {
 		t.Fatalf("CloseResponse: %v", err)
 	}
 
-	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "inference", procedure: "AnalyzeDocument", code: "ok"}) {
-		t.Fatalf("downstream = %+v, want one ok AnalyzeDocument", recorder.downstream)
+	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "paddle", procedure: "Charge", code: "ok"}) {
+		t.Fatalf("downstream = %+v, want one ok Charge", recorder.downstream)
 	}
 }
 
 func TestDownstreamInterceptorStreamingPassThroughs(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "inference")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
 
 	handler := connect.StreamingHandlerFunc(func(context.Context, connect.StreamingHandlerConn) error { return nil })
 	if got := interceptor.WrapStreamingHandler(handler); got == nil {

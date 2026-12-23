@@ -16,10 +16,6 @@ const DEFAULT_OPS = [
   "paymentcleanup",
 ];
 
-const DOWNSTREAM_OPS = [
-  "detect",
-];
-
 // One metric set per scenario prefix: the aggregate trend carries the
 // threshold, the per-procedure trends say which call moved it.
 export function createRpcMetrics(prefix, operations) {
@@ -35,10 +31,6 @@ export function createRpcMetrics(prefix, operations) {
     rateLimited: new Counter(`${prefix}_rate_limited`),
     op,
   };
-}
-
-export function createDownstreamMetrics(prefix) {
-  return createRpcMetrics(prefix, DOWNSTREAM_OPS);
 }
 
 export function createReadinessMetrics(prefix) {
@@ -57,15 +49,3 @@ export function createExpectationMetrics(prefix) {
   };
 }
 
-export function createStreamMetrics(prefix) {
-  return {
-    duration: new Trend(`${prefix}_duration`, true),
-    eventCount: new Trend(`${prefix}_events`, true),
-    successRate: new Rate(`${prefix}_success_rate`),
-    failures: new Counter(`${prefix}_failures`),
-    // Downstream admission-control sheds (resource_exhausted trailer, zero
-    // events): counted apart from malformed streams, mirroring the
-    // inference rig's treatment. Smoke stays strict; only load sheds pass.
-    backpressure: new Counter(`${prefix}_backpressure`),
-  };
-}

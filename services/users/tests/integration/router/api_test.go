@@ -10,10 +10,8 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	inferencev1 "github.com/kunalPisolkar24/detectAI/services/users/proto/inference"
 	authv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	paymentsv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments"
 	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user"
@@ -40,10 +38,6 @@ func (s stack) users() userconnect.UserServiceClient {
 
 func (s stack) paymentWorker() paymentsconnect.PaymentWorkerServiceClient {
 	return paymentsconnect.NewPaymentWorkerServiceClient(s.http, s.baseURL)
-}
-
-func (s stack) inference() inferenceconnect.InferenceServiceClient {
-	return inferenceconnect.NewInferenceServiceClient(s.http, s.baseURL)
 }
 
 func withAuth[T any](req *connect.Request[T], sessionID string) *connect.Request[T] {
@@ -199,17 +193,6 @@ func TestUpdateProfileAndLinkedAccountsRouter(t *testing.T) {
 	}), "")
 	if _, err := s.users().LinkOAuthAccount(ctx, linkReq); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("LinkOAuthAccount without session error = %v, want unauthenticated", err)
-	}
-}
-
-func TestFacadesWithoutDownstreamConfigured(t *testing.T) {
-	s := newStack(t)
-	ctx := context.Background()
-	sessionID := registerUser(t, s, "facade@example.com")
-
-	detectReq := withAuth(connect.NewRequest(&inferencev1.DetectRequest{Text: "hello", ModelId: "spark"}), sessionID)
-	if _, err := s.inference().Detect(ctx, detectReq); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("Detect error = %v, want unavailable (null inference client)", err)
 	}
 }
 

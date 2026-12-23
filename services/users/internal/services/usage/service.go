@@ -1,5 +1,4 @@
-// Package usage resolves daily analysis limits (premium-aware) and holds
-// the gate and accounting used by the inference facade. Failures fail open:
+// Package usage resolves daily analysis limits (premium-aware). Failures fail open:
 // only a definitive exhausted allowance refuses work.
 package usage
 

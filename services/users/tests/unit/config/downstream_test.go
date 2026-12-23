@@ -3,7 +3,6 @@ package config_test
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
 )
@@ -21,61 +20,6 @@ func baseSource() mapSource {
 		"REDIS_ENDPOINT":   "redis://localhost:6379",
 		"API_KEY":          "local-dev-api-key-16-chars",
 		"GOOGLE_CLIENT_ID": "local-dev-google-client-id",
-	}
-}
-
-func TestDownstreamsUnsetByDefault(t *testing.T) {
-	cfg, err := config.Resolve(baseSource())
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if cfg.InferenceURL != "" {
-		t.Fatalf("expected empty downstream URLs, got inference=%q", cfg.InferenceURL)
-	}
-	if cfg.InferenceTimeout != 60*time.Second {
-		t.Fatalf("unexpected default timeouts: inference=%s", cfg.InferenceTimeout)
-	}
-}
-
-func TestDownstreamPairing(t *testing.T) {
-	cases := []struct {
-		name    string
-		mutate  func(mapSource)
-		wantErr string
-	}{
-		{
-			name: "short inference key",
-			mutate: func(m mapSource) {
-				m["INFERENCE_URL"] = "http://localhost:50051"
-				m["INFERENCE_API_KEY"] = "short"
-			},
-			wantErr: "INFERENCE_API_KEY must be at least 16 characters",
-		},
-		{
-			name: "unsupported scheme",
-			mutate: func(m mapSource) {
-				m["INFERENCE_URL"] = "ftp://localhost:50051"
-				m["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
-			},
-			wantErr: "must be an http:// or https:// URL",
-		},
-		{
-			name: "url without host",
-			mutate: func(m mapSource) {
-				m["INFERENCE_URL"] = "http:///50051"
-				m["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
-			},
-			wantErr: "must be an http:// or https:// URL",
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			source := baseSource()
-			tc.mutate(source)
-			if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Fatalf("Resolve error = %v, want substring %q", err, tc.wantErr)
-			}
-		})
 	}
 }
 
@@ -122,20 +66,5 @@ func TestUsageDailyLimit(t *testing.T) {
 				t.Fatalf("Resolve error = %v, want USAGE_DAILY_LIMIT error", err)
 			}
 		})
-	}
-}
-
-func TestDownstreamsResolved(t *testing.T) {
-	source := baseSource()
-	source["INFERENCE_URL"] = "https://inference:50051"
-	source["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
-	source["INFERENCE_TIMEOUT"] = "90s"
-
-	cfg, err := config.Resolve(source)
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if cfg.InferenceURL != "https://inference:50051" || cfg.InferenceAPIKey != "local-dev-inference-key16c" || cfg.InferenceTimeout != 90*time.Second {
-		t.Fatalf("unexpected inference config: %+v", cfg)
 	}
 }

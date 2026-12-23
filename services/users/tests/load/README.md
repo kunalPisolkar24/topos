@@ -40,8 +40,8 @@ for the smoke's budget row; for `load-e2e`, set it to the target's real write ma
 One transport: Connect over HTTP/1.1 (`POST {base_url}/{service}/{Procedure}`,
 `Content-Type: application/json`, `Connect-Protocol-Version: 1`). The users server is
 HTTP/1.1-only — there is no h2c/reflection listener, so there is no
-native-gRPC mode. Five services share the port: `users.v1.AuthService`, `UserService`,
-`PaymentService`, `PaymentWorkerService`, `InferenceService` (facade).
+native-gRPC mode. Four services share the port: `users.v1.AuthService`, `UserService`,
+`PaymentService`, `PaymentWorkerService`.
 
 Auth is two headers: `x-api-key` on every call, plus `X-Session-Id` (the session id
 returned by Register/Login) on the authenticated procedures. The user id is derived
@@ -55,30 +55,6 @@ the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
 | duplicate register, duplicate-linked provider | 409 | `already_exists` |
 | burst budget spent | 429 | `resource_exhausted` |
 | downstream not configured / unreachable | 503 | `unavailable` |
-
-`AnalyzeDocument` is server-streaming `application/connect+json`: the request is one
-Connect frame (flags + uint32 length + JSON), and k6's HTTP client buffers the whole
-response (requested binary — k6's default string decoding mangles frame length bytes
-≥ 0x80), which `lib/streaming.js` then parses frame by frame (data frames are events;
-the `0x02` trailer frame carries the end-stream error). Total duration and event order
-are measured faithfully; per-event timing is not available through the facade. Refusals
-before the first event may arrive as a plain HTTP error body instead of a trailer — the
-parser maps both to the same code.
-
-## Downstream services (`DOWNSTREAM_SERVICES=true`)
-
-Off (default): the rig clears `INFERENCE_URL`, users installs its null
-clients, and the facade rows assert the deterministic `503 unavailable` — including the
-streaming trailer error. On: `mk/load.mk` adds `compose.load.downstream.yml` with the
-`downstream` profile (inference on the load network, no host ports), users'
-`INFERENCE_URL` points at the rig hostname, and mongo joins the external
-stacks. The rig overrides the downstream API keys to the local-dev template values from
-users' own `.env.example` so the wiring is deterministic; inference also mounts
-`services/inference/models`.
-The bool must reflect how the target is actually wired: `load-e2e` with `true` against
-a stack missing a downstream fails the facade rows on purpose. Downstream ops record
-against their own metric set (`users_*_downstream_*`, `users_*_stream_*`) so inference
-latency never owns the users thresholds.
 
 ## Scenarios
 
@@ -123,13 +99,6 @@ profile (`USERS_LOAD_MIX_*`):
   Assertions are shape-only (200 + integer counts): the payment queues are global, so
   concurrent arrivals legitimately change the counts. Environment is hard-forced to
   `sandbox` in config.
-- **downstream** (only when on) — `Detect` or streaming
-  `AnalyzeDocument` (share via `USERS_LOAD_MIX_STREAM`); a streaming arrival holds its
-  VU for the whole stream, so `MAX_VUs` must cover `rate × stream_duration`. Streams
-  shed by downstream admission control (`resource_exhausted` trailer, zero events) are
-  counted separately as backpressure rather than failures — at forced-stream rates on
-  a small local inference container most concurrent streams shed, which is the
-  downstream capacity signal, not malformed-stream breakage. The smoke stays strict.
 
 Every arrival also pays, on its first authenticated call, the cold session lookup
 (PG read + lock + cache fill) and the session-activity touch update. The unauthenticated

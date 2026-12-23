@@ -140,14 +140,6 @@ func TestObservabilityGate(t *testing.T) {
 		}
 	})
 
-	t.Run("downstream URL without key fails", func(t *testing.T) {
-		source := baseSource()
-		source["INFERENCE_URL"] = "http://localhost:50051"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_API_KEY") {
-			t.Fatalf("Resolve error = %v, want INFERENCE_API_KEY error", err)
-		}
-	})
-
 	t.Run("short paddle key fails", func(t *testing.T) {
 		source := baseSource()
 		source["PADDLE_API_KEY"] = "short"
@@ -213,14 +205,6 @@ func TestObservabilityGate(t *testing.T) {
 		source["API_KEY"] = "short"
 		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "API_KEY") {
 			t.Fatalf("Resolve error = %v, want API_KEY error", err)
-		}
-	})
-
-	t.Run("malformed inference timeout fails", func(t *testing.T) {
-		source := baseSource()
-		source["INFERENCE_TIMEOUT"] = "soon"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_TIMEOUT") {
-			t.Fatalf("Resolve error = %v, want INFERENCE_TIMEOUT error", err)
 		}
 	})
 

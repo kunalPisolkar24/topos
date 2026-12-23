@@ -3,7 +3,6 @@ import exec from "k6/execution";
 import { getRuntimeConfig, readPositiveInt, readRatio, readStages } from "../lib/config.js";
 import {
   checkReadiness,
-  detect,
   getMe,
   getUsage,
   ingestEvent,
@@ -17,13 +16,10 @@ import {
   sweepPayments,
 } from "../lib/connect.js";
 import { isoTime, paddlePayload, pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
-import { createDownstreamMetrics, createReadinessMetrics, createRpcMetrics, createStreamMetrics } from "../lib/metrics.js";
-import { analyzeDocument, summarizeStream } from "../lib/streaming.js";
+import { createReadinessMetrics, createRpcMetrics } from "../lib/metrics.js";
 import { check } from "k6";
 
 const metrics = createRpcMetrics("users_load");
-const downstreamMetrics = createDownstreamMetrics("users_load_downstream");
-const streamMetrics = createStreamMetrics("users_load_stream");
 const readiness = createReadinessMetrics("users_load_readiness");
 
 const p95ThresholdMs = readPositiveInt("USERS_LOAD_P95_MS", 500);
@@ -62,11 +58,6 @@ export const options = {
 
 export function setup() {
   return { suffix: runSuffix() };
-}
-
-function analyzeText(chars) {
-  const sentence = "lorem ipsum dolor sit amet analytic document for load testing. ";
-  return sentence.repeat(Math.ceil(chars / sentence.length)).slice(0, chars);
 }
 
 function readWorkflow(common, sessionId) {
@@ -151,50 +142,6 @@ function batchWorkflow(config, common, sessionId, userId, stamp) {
   getUsage({ ...common, sessionId });
 }
 
-function downstreamWorkflow(config, common, sessionId, stamp) {
-  const downstream = { ...common, metrics: downstreamMetrics };
-  const roll = Math.random();
-  if (roll < config.streamShare) {
-    const text = analyzeText(config.analyzeChars);
-    const tags = { scenario: "load", op: "analyze" };
-    const result = analyzeDocument({
-      baseUrl: config.baseUrl,
-      apiKey: config.apiKey,
-      sessionId,
-      text,
-      modelId: config.modelId,
-      timeout: config.streamTimeout,
-      timeoutMs: config.streamTimeoutMs,
-      tags,
-    });
-    const summary = summarizeStream(result, { textLength: text.length, modelId: config.modelId });
-    if (summary.errorCode === "resource_exhausted") {
-      streamMetrics.backpressure.add(1, tags);
-      check(summary, { "shed under backpressure": () => true }, tags);
-      return;
-    }
-    streamMetrics.duration.add(summary.durationMs, tags);
-    streamMetrics.eventCount.add(summary.eventCount, tags);
-    const passed = check(summary, {
-      "stream completed": (s) => s.completed,
-      "started valid": (s) => s.startedFirst && s.startedValid,
-      "result well formed": (s) => s.resultLastSingle && s.resultValid,
-    }, tags);
-    streamMetrics.successRate.add(passed ? 1 : 0, tags);
-    if (!passed || result.timedOut) {
-      streamMetrics.failures.add(1, { ...tags, status: String(result.status), code: result.errorCode || result.parseError || "malformed" });
-    }
-    return;
-  }
-  detect({
-    ...downstream,
-    sessionId,
-    text: "This short analytic sentence is for detection.",
-    modelId: config.modelId,
-  });
-  void stamp;
-}
-
 // One arrival is one self-contained account: register, run one weighted
 // workflow by DB-op profile, then log the account out (revoked sessions stay
 // as tagged rows; there is no delete-user RPC).
@@ -227,9 +174,6 @@ export function loadScenario(data) {
     [config.mix.ingest, "ingest"],
     [config.mix.batch, "batch"],
   ];
-  if (config.downstreamServices) {
-    pairs.push([config.mix.downstream, "downstream"]);
-  }
   const workflow = pickWeighted(pairs);
 
   let terminalLogoutAll = false;
@@ -249,8 +193,6 @@ export function loadScenario(data) {
     ingestWorkflow(config, common, userId, stamp);
   } else if (workflow === "batch") {
     batchWorkflow(config, common, sessionId, userId, stamp);
-  } else if (workflow === "downstream") {
-    downstreamWorkflow(config, common, sessionId, stamp);
   }
 
   if (!terminalLogoutAll) {

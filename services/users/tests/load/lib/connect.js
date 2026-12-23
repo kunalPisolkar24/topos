@@ -7,7 +7,6 @@ const AUTH = "users.v1.AuthService";
 const USER = "users.v1.UserService";
 const PAYMENT = "users.v1.PaymentService";
 const PAYMENT_WORKER = "users.v1.PaymentWorkerService";
-const INFERENCE = "users.v1.InferenceService";
 
 export function bodyObject(res) {
   try {
@@ -541,29 +540,6 @@ export function paymentCleanup({ baseUrl, apiKey, olderThan, batchLimit, timeout
   return result;
 }
 
-// --- InferenceService facade (downstream) ----------------------------------
-
-export function detect({ baseUrl, apiKey, sessionId, text, modelId, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: INFERENCE,
-    method: "Detect",
-    body: { text, model_id: modelId },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "detect",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "echoes the model": (r) => jsonString(r, "modelId") === modelId,
-      "carries a confidence score": (r) => jsonNumber(r, "confidenceScore") !== null,
-    },
-  });
-}
-
 // --- Probes ------------------------------------------------------------------
 
 export function checkHealth({ baseUrl, timeout, scenario }) {
@@ -594,4 +570,4 @@ export function checkReadiness({ baseUrl, timeout, metrics, scenario }) {
 }
 
 // Service name constants for expectRejection rows.
-export const SERVICES = { AUTH, USER, PAYMENT, PAYMENT_WORKER, INFERENCE };
+export const SERVICES = { AUTH, USER, PAYMENT, PAYMENT_WORKER };

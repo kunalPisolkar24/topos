@@ -119,15 +119,4 @@ func TestResolveTrimAndBoundaries(t *testing.T) {
 		t.Fatalf("cfg port/key = %d/%q", cfg.Port, cfg.APIKey)
 	}
 
-	source = baseSource()
-	source["INFERENCE_URL"] = "http://localhost:50051"
-	if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_API_KEY is required") {
-		t.Fatalf("inference url without key error = %v, want INFERENCE_API_KEY required", err)
-	}
-
-	source = baseSource()
-	source["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
-	if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_API_KEY is set without INFERENCE_URL") {
-		t.Fatalf("inference key without url error = %v, want pairing error", err)
-	}
 }

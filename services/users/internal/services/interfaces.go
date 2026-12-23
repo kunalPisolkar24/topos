@@ -8,9 +8,7 @@ import (
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	paymentmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/payments"
-	inferenceclient "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
-	inferencev1 "github.com/kunalPisolkar24/detectAI/services/users/proto/inference"
 )
 
 type UserCacheInvalidator interface {
@@ -59,9 +57,4 @@ type UsageService interface {
 	Check(ctx context.Context, userID uuid.UUID) error
 	Charge(ctx context.Context, userID uuid.UUID)
 	Usage(ctx context.Context, userID uuid.UUID) (UsageView, error)
-}
-
-type InferenceService interface {
-	Detect(ctx context.Context, userID uuid.UUID, req *inferencev1.DetectRequest) (*inferencev1.DetectionResult, error)
-	AnalyzeDocument(ctx context.Context, userID uuid.UUID, req *inferencev1.AnalyzeDocumentRequest) (inferenceclient.Stream, error)
 }

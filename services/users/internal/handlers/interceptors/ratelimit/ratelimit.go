@@ -16,26 +16,23 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
 
 // A procedure that is not listed is not limited.
 var scopeByProcedure = map[string]scope{
-	userconnect.UserServiceGetMeProcedure:                     scopeRead,
-	authconnect.AuthServiceRegisterProcedure:                  scopeWrite,
-	authconnect.AuthServiceLoginProcedure:                     scopeWrite,
-	authconnect.AuthServiceOAuthSignInProcedure:               scopeWrite,
-	userconnect.UserServiceLogoutProcedure:                    scopeWrite,
-	userconnect.UserServiceLogoutAllProcedure:                 scopeWrite,
-	userconnect.UserServiceListSessionsProcedure:              scopeRead,
-	userconnect.UserServiceRevokeSessionProcedure:             scopeWrite,
-	userconnect.UserServiceGetUsageProcedure:                  scopeRead,
-	userconnect.UserServiceUpdateProfileProcedure:             scopeWrite,
-	userconnect.UserServiceListLinkedAccountsProcedure:        scopeRead,
-	userconnect.UserServiceLinkOAuthAccountProcedure:          scopeWrite,
-	inferenceconnect.InferenceServiceDetectProcedure:          scopeWrite,
-	inferenceconnect.InferenceServiceAnalyzeDocumentProcedure: scopeWrite,
+	userconnect.UserServiceGetMeProcedure:              scopeRead,
+	authconnect.AuthServiceRegisterProcedure:           scopeWrite,
+	authconnect.AuthServiceLoginProcedure:              scopeWrite,
+	authconnect.AuthServiceOAuthSignInProcedure:        scopeWrite,
+	userconnect.UserServiceLogoutProcedure:             scopeWrite,
+	userconnect.UserServiceLogoutAllProcedure:          scopeWrite,
+	userconnect.UserServiceListSessionsProcedure:       scopeRead,
+	userconnect.UserServiceRevokeSessionProcedure:      scopeWrite,
+	userconnect.UserServiceGetUsageProcedure:           scopeRead,
+	userconnect.UserServiceUpdateProfileProcedure:      scopeWrite,
+	userconnect.UserServiceListLinkedAccountsProcedure: scopeRead,
+	userconnect.UserServiceLinkOAuthAccountProcedure:   scopeWrite,
 }
 
 type logSlot struct {

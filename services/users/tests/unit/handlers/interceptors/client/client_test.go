@@ -63,7 +63,7 @@ type fakeConn struct {
 }
 
 func (c fakeConn) Spec() connect.Spec {
-	return connect.Spec{Procedure: "/users.v1.InferenceService/Detect"}
+	return connect.Spec{Procedure: "/users.v1.UserService/GetMe"}
 }
 func (c fakeConn) Peer() connect.Peer         { return c.peer }
 func (c fakeConn) Receive(any) error          { return nil }

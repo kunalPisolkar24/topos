@@ -14,7 +14,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
@@ -23,15 +22,14 @@ import (
 )
 
 type dependencies struct {
-	dbClient        *db.Client
-	repo            *repository.Postgres
-	plane           setup.Plane
-	verifier        *oauth.Verifier
-	locator         geo.Locator
-	inferenceClient inference.Client
-	paddleClient    paddle.Client
-	telemetry       observability.Telemetry
-	logger          *zap.Logger
+	dbClient     *db.Client
+	repo         *repository.Postgres
+	plane        setup.Plane
+	verifier     *oauth.Verifier
+	locator      geo.Locator
+	paddleClient paddle.Client
+	telemetry    observability.Telemetry
+	logger       *zap.Logger
 }
 
 func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycle, telemetry observability.Telemetry, logger *zap.Logger) (*dependencies, error) {
@@ -56,38 +54,21 @@ func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycl
 	if err != nil {
 		return nil, err
 	}
-	inferenceClient, err := newInferenceClient(cfg, telemetry)
-	if err != nil {
-		return nil, err
-	}
-
 	paddleClient, err := newPaddleClient(cfg, telemetry)
 	if err != nil {
 		return nil, err
 	}
 
 	return &dependencies{
-		dbClient:        dbClient,
-		repo:            newRepository(dbClient),
-		plane:           plane,
-		verifier:        verifier,
-		locator:         locator,
-		inferenceClient: inferenceClient,
-		paddleClient:    paddleClient,
-		telemetry:       telemetry,
-		logger:          logger,
+		dbClient:     dbClient,
+		repo:         newRepository(dbClient),
+		plane:        plane,
+		verifier:     verifier,
+		locator:      locator,
+		paddleClient: paddleClient,
+		telemetry:    telemetry,
+		logger:       logger,
 	}, nil
-}
-
-func newInferenceClient(cfg config.Config, telemetry observability.Telemetry) (inference.Client, error) {
-	if cfg.InferenceURL == "" {
-		return inference.Null{}, nil
-	}
-	client, err := inference.New(cfg.InferenceURL, cfg.InferenceAPIKey, cfg.InferenceTimeout, telemetry)
-	if err != nil {
-		return nil, fmt.Errorf("boot: inference client: %w", err)
-	}
-	return client, nil
 }
 
 func newPaddleClient(cfg config.Config, telemetry observability.Telemetry) (paddle.Client, error) {

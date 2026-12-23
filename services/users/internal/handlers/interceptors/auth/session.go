@@ -12,7 +12,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
@@ -34,8 +33,6 @@ var authenticatedProcedures = map[string]bool{
 	userconnect.UserServiceUpdateProfileProcedure:                            true,
 	userconnect.UserServiceListLinkedAccountsProcedure:                       true,
 	userconnect.UserServiceLinkOAuthAccountProcedure:                         true,
-	inferenceconnect.InferenceServiceDetectProcedure:                         true,
-	inferenceconnect.InferenceServiceAnalyzeDocumentProcedure:                true,
 	paymentsconnect.PaymentServiceGetSubscriptionProcedure:                   true,
 	paymentsconnect.PaymentServiceListTransactionsProcedure:                  true,
 	paymentsconnect.PaymentServiceListPaymentMethodsProcedure:                true,

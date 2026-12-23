@@ -4,7 +4,6 @@ package config
 import (
 	"fmt"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -39,9 +38,6 @@ type Config struct {
 	RateLimitWriteMax         int
 	GeoTrackingEnabled        bool
 	IPGeolocationAPIKey       string
-	InferenceURL              string
-	InferenceAPIKey           string
-	InferenceTimeout          time.Duration
 	PaddleAPIKey              string
 	PaddleTimeout             time.Duration
 	PaddleEnvironment         string
@@ -67,7 +63,6 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
-		InferenceTimeout:   defaultInferenceTimeout,
 		PaddleTimeout:      defaultPaddleTimeout,
 		UsageDailyLimit:    defaultUsageDailyLimit,
 		LogLevel:           defaultLogLevel,
@@ -139,9 +134,6 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	if err := resolveGeoTracking(source, &cfg); err != nil {
-		return Config{}, err
-	}
-	if err := resolveDownstreams(source, &cfg); err != nil {
 		return Config{}, err
 	}
 	if err := resolvePaddle(source, &cfg); err != nil {
@@ -417,38 +409,6 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	return nil
 }
 
-func resolveDownstreams(source Source, cfg *Config) error {
-	if err := resolveDownstream(source, "INFERENCE_URL", "INFERENCE_API_KEY", &cfg.InferenceURL, &cfg.InferenceAPIKey); err != nil {
-		return err
-	}
-	return resolveDuration(source, "INFERENCE_TIMEOUT", &cfg.InferenceTimeout)
-}
-
-func resolveDownstream(source Source, urlKey, keyKey string, urlTarget, keyTarget *string) error {
-	rawURL, _ := source.Get(urlKey)
-	rawKey, _ := source.Get(keyKey)
-	endpoint := strings.TrimSpace(rawURL)
-	key := strings.TrimSpace(rawKey)
-	if endpoint == "" && key == "" {
-		return nil
-	}
-	if endpoint == "" {
-		return fmt.Errorf("config: %s is set without %s", keyKey, urlKey)
-	}
-	if key == "" {
-		return fmt.Errorf("config: %s is required when %s is set", keyKey, urlKey)
-	}
-	if len(key) < minCredentialChars {
-		return fmt.Errorf("config: %s must be at least %d characters", keyKey, minCredentialChars)
-	}
-	if !downstreamURLShaped(endpoint) {
-		return fmt.Errorf("config: %s must be an http:// or https:// URL with a host; got %q", urlKey, endpoint)
-	}
-	*urlTarget = endpoint
-	*keyTarget = key
-	return nil
-}
-
 func resolvePaddle(source Source, cfg *Config) error {
 	if raw, ok := source.Get("PADDLE_API_KEY"); ok {
 		key := strings.TrimSpace(raw)
@@ -468,12 +428,4 @@ func resolvePaddle(source Source, cfg *Config) error {
 		}
 	}
 	return resolveDuration(source, "PADDLE_TIMEOUT", &cfg.PaddleTimeout)
-}
-
-func downstreamURLShaped(raw string) bool {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" {
-		return false
-	}
-	return parsed.Scheme == "http" || parsed.Scheme == "https"
 }

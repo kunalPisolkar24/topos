@@ -13,8 +13,6 @@ services:
       ENV_TYPE: dev
       RATE_LIMIT_READ_MAX: "120"
       RATE_LIMIT_WRITE_MAX: "120"
-      INFERENCE_URL: ""
-      INFERENCE_API_KEY: ""
     healthcheck:
       test: ["CMD", "/app/healthcheck"]
       interval: 5s

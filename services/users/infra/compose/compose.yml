@@ -18,7 +18,6 @@ services:
       GOMEMLIMIT: "192MiB"
       DATABASE_URL: "postgresql://users:local-dev-password-16-chars@host.docker.internal:5432/users_db?sslmode=disable"
       REDIS_ENDPOINT: "redis://host.docker.internal:6379"
-      INFERENCE_URL: "http://host.docker.internal:50051"
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}

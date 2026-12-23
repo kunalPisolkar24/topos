@@ -4,7 +4,6 @@ import { getRuntimeConfig } from "../lib/config.js";
 import {
   SERVICES,
   checkHealth,
-  detect,
   expectIngestRejection,
   expectMalformedJson,
   expectRejection,
@@ -25,13 +24,10 @@ import {
   userCleanup,
 } from "../lib/connect.js";
 import { isoTime, oversizedPassword, paddlePayload, runSuffix, uniqueEmail } from "../lib/data.js";
-import { createDownstreamMetrics, createExpectationMetrics, createRpcMetrics, createStreamMetrics } from "../lib/metrics.js";
-import { analyzeDocument, evaluateStream } from "../lib/streaming.js";
+import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 
 const metrics = createRpcMetrics("users_smoke");
-const downstreamMetrics = createDownstreamMetrics("users_smoke_downstream");
 const expectations = createExpectationMetrics("users_smoke");
-const streamMetrics = createStreamMetrics("users_smoke_stream");
 
 export const options = {
   vus: 1,
@@ -52,11 +48,6 @@ export function setup() {
   return { suffix: runSuffix() };
 }
 
-function analyzeText(chars) {
-  const sentence = "lorem ipsum dolor sit amet analytic document for load testing. ";
-  return sentence.repeat(Math.ceil(chars / sentence.length)).slice(0, chars);
-}
-
 export default function (data) {
   const config = getRuntimeConfig();
   const suffix = (data && data.suffix) || runSuffix();
@@ -69,7 +60,6 @@ export default function (data) {
     scenario: SCENARIO,
   };
   const expectCommon = { ...common, metrics: expectations };
-  const downstreamCommon = { ...common, metrics: downstreamMetrics };
 
   function must(result, label) {
     if (!result.passed) {
@@ -142,32 +132,6 @@ export default function (data) {
       }
     }
     fail(`${label}: premium never cleared within ${config.smokeAttempts} sweep attempts`);
-  }
-
-  function expectStreamCode(result, expectedCode, label) {
-    const passed = check(
-      result,
-      { "stream refused with the expected code": (s) => s.errorCode === expectedCode },
-      { scenario: SCENARIO, op: "analyze" },
-    );
-    expectations.successRate.add(passed ? 1 : 0, { scenario: SCENARIO, op: "analyze" });
-    if (!passed) {
-      expectations.failures.add(1, { scenario: SCENARIO, op: "analyze", status: String(result.status), code: result.errorCode });
-      fail(`${label}: stream error=${result.errorCode} status=${result.status}, want ${expectedCode}`);
-    }
-  }
-
-  function doStream({ sessionId, apiKey, text }) {
-    return analyzeDocument({
-      baseUrl: config.baseUrl,
-      apiKey: apiKey === undefined ? config.apiKey : apiKey,
-      sessionId,
-      text,
-      modelId: config.modelId,
-      timeout: config.streamTimeout,
-      timeoutMs: config.streamTimeoutMs,
-      tags: { scenario: SCENARIO, op: "analyze" },
-    });
   }
 
   if (!checkHealth({ baseUrl: config.baseUrl, timeout: config.requestTimeout, scenario: SCENARIO })) {
@@ -518,85 +482,6 @@ export default function (data) {
     fail(`Smoke payment cleanup deleted ${payCleanup.deleted} rows, want 0`);
   }
   must(userCleanup({ ...common, batchLimit: 1 }), "Smoke session cleanup");
-
-  // --- Downstream facades ---------------------------------------------------
-  if (config.downstreamServices) {
-    const emailD = uniqueEmail(suffix, "d");
-    const regD = mustRegister(emailD, "Smoke register D");
-    const sessionD = regD.sessionId;
-
-    // Inference: negatives first (no usage charged), then counted successes.
-    const emptyDetect = expectRejection({
-      ...expectCommon,
-      service: SERVICES.INFERENCE,
-      method: "Detect",
-      body: { text: "   ", model_id: config.modelId },
-      sessionId: sessionD,
-      expectedStatus: 400,
-      expectedCode: "invalid_argument",
-      op: "detect",
-    });
-    if (!emptyDetect.passed) {
-      fail(`Smoke empty Detect answered status=${emptyDetect.status} code=${emptyDetect.code}`);
-    }
-    const unknownModel = expectRejection({
-      ...expectCommon,
-      service: SERVICES.INFERENCE,
-      method: "Detect",
-      body: { text: "analytic text for detection", model_id: "no-such-model-xyz" },
-      sessionId: sessionD,
-      expectedStatus: 400,
-      expectedCode: "invalid_argument",
-      op: "detect",
-    });
-    if (!unknownModel.passed) {
-      fail(`Smoke unknown-model Detect answered status=${unknownModel.status} code=${unknownModel.code}`);
-    }
-    expectStreamCode(doStream({ sessionId: sessionD, text: "" }), "invalid_argument", "Smoke empty stream");
-
-    must(
-      detect({ ...downstreamCommon, sessionId: sessionD, text: "This short analytic sentence is for detection.", modelId: config.modelId }),
-      "Smoke facade Detect",
-    );
-    let usageD = mustUsage(sessionD, "Smoke usage after Detect");
-    if (usageD.dailyCount !== 1) {
-      fail(`Smoke usage after Detect dailyCount=${usageD.dailyCount}, want 1`);
-    }
-
-    const text = analyzeText(config.analyzeChars);
-    const streamResult = doStream({ sessionId: sessionD, text });
-    const evaluated = evaluateStream(streamResult, { textLength: text.length, modelId: config.modelId }, streamMetrics, { scenario: SCENARIO, op: "analyze" });
-    if (!evaluated.passed) {
-      fail(`Smoke stream malformed: error=${streamResult.errorCode} parse=${streamResult.parseError} events=${streamResult.events.length}`);
-    }
-    usageD = mustUsage(sessionD, "Smoke usage after stream");
-    if (usageD.dailyCount !== 2) {
-      fail(`Smoke usage after stream dailyCount=${usageD.dailyCount}, want 2`);
-    }
-  } else {
-    const noDetect = expectRejection({
-      ...expectCommon,
-      service: SERVICES.INFERENCE,
-      method: "Detect",
-      body: { text: "analytic text for detection", model_id: config.modelId },
-      sessionId: sessionB,
-      expectedStatus: 503,
-      expectedCode: "unavailable",
-      op: "detect",
-    });
-    if (!noDetect.passed) {
-      fail(`Smoke Detect without downstream answered status=${noDetect.status} code=${noDetect.code}`);
-    }
-    expectStreamCode(
-      doStream({ sessionId: sessionB, text: "analytic text for streaming" }),
-      "unavailable",
-      "Smoke stream without downstream",
-    );
-  }
-
-  // Streaming interceptor guards (both modes; refusals happen pre-downstream).
-  expectStreamCode(doStream({ sessionId: sessionB, apiKey: null, text: "analytic text" }), "unauthenticated", "Smoke stream missing api key");
-  expectStreamCode(doStream({ sessionId: ZERO_UUID, text: "analytic text" }), "unauthenticated", "Smoke stream bogus session");
 
   // --- Rejection matrix -------------------------------------------------------
   const matrix = [

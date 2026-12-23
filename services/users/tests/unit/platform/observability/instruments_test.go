@@ -88,7 +88,7 @@ func TestInstrumentsExportToReceiver(t *testing.T) {
 	telemetry.RecordDatastoreOp("GetUserByID", observability.DatastoreOK, time.Millisecond)
 	telemetry.RecordRateLimitRefusal("write")
 	telemetry.RecordAuthRefusal(observability.AuthRefusalAPIKey)
-	telemetry.RecordDownstream(observability.DownstreamInference, "Detect", "ok", time.Millisecond)
+	telemetry.RecordDownstream(observability.DownstreamPaddle, "Charge", "ok", time.Millisecond)
 	telemetry.RecordUsageRefusal()
 	telemetry.RecordPaymentEventOutcome("ignored")
 	telemetry.RecordUsageCharge(true)
