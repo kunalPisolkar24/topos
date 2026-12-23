@@ -83,7 +83,7 @@ services/users/
 │   ├── handlers/            REST auth handlers (me, cleanup); probes, apierrors, middlewares/
 │   ├── services/            shared errors; auth/, users/, sessions/ use cases; cache/ decorators
 │   ├── repository/          sqlc-backed Postgres stores (auth/, users/, sessions/), transactions, utils
-│   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup/decorator) · client (geo/device/transport) · auth (oauth/password) · observability
+│   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup/decorator/util) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
 │   └── models/              sentinel errors; auth/, users/, sessions/ shapes and rules
 ├── database/                migrations/ (paired SQL functions) + queries/ (sqlc) + sqlc.yaml

@@ -36,9 +36,9 @@ func New(ctx context.Context, endpoint string, pool client.PoolConfig, logger *z
 		logger.Warn("redis unavailable at boot; continuing on postgres only, will reconnect", zap.Error(err))
 	}
 	return Plane{
-		Store:   store.NewRedis(conn),
-		Locker:  lock.NewRedis(conn),
-		Limiter: limiter.NewRedis(conn),
+		Store:   store.NewRedis(conn.Raw()),
+		Locker:  lock.NewRedis(conn.Raw()),
+		Limiter: limiter.NewRedis(conn.Raw()),
 		Flights: coalescer.NewFlightGroup(),
 	}, conn.Disconnect, nil
 }

@@ -5,12 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"time"
 
 	driver "github.com/redis/go-redis/v9"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/util"
 )
 
 type Redis struct {
@@ -19,8 +18,8 @@ type Redis struct {
 
 var _ Store = (*Redis)(nil)
 
-func NewRedis(client *client.Client) *Redis {
-	return &Redis{client: client.Raw()}
+func NewRedis(client driver.UniversalClient) *Redis {
+	return &Redis{client: client}
 }
 
 func (s *Redis) Get(ctx context.Context, key string, into any) (bool, error) {
@@ -42,21 +41,10 @@ func (s *Redis) Set(ctx context.Context, key string, value any, ttl time.Duratio
 	if err != nil {
 		return fmt.Errorf("cache: encode %s: %w", key, err)
 	}
-	if err := s.client.Set(ctx, key, payload, jitteredTTL(ttl)).Err(); err != nil {
+	if err := s.client.Set(ctx, key, payload, util.SpreadTTL(ttl, ttlJitterPercent)).Err(); err != nil {
 		return fmt.Errorf("cache: set %s: %w", key, err)
 	}
 	return nil
-}
-
-func jitteredTTL(ttl time.Duration) time.Duration {
-	if ttl <= 0 {
-		return ttl
-	}
-	spread := int64(ttl) * ttlJitterPercent / 100
-	if spread <= 0 {
-		return ttl
-	}
-	return ttl + time.Duration(rand.Int64N(spread+1))
 }
 
 // Delete removes keys one command at a time: a multi-key DEL must land in
