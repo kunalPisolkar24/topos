@@ -20,8 +20,11 @@ import (
 // plain stdout JSON logger on the null boot, and the same logger tee'd
 // into the OTLP logs bridge on a wired boot.
 func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
+	name := serviceName(cfg)
+	version := serviceVersion(cfg)
+	environment := environmentOf(cfg)
 	if cfg.Endpoint == "" {
-		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, serviceName(cfg), serviceVersion(cfg), environmentOf(cfg), nil, nil), nil
+		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, name, version, environment, nil, nil), nil
 	}
 	ctx := context.Background()
 	headers := authHeaders(cfg.LicenseKey)
@@ -52,7 +55,7 @@ func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
 		return nil, nil, fmt.Errorf("observability: logs exporter: %w", err)
 	}
 
-	res := buildResource(serviceName(cfg), serviceVersion(cfg), environmentOf(cfg))
+	res := buildResource(name, version, environment)
 	traces := adapters.NewTracesAdapter(traceExporter, sampleRatio(cfg))
 	if err := traces.Start(res); err != nil {
 		return nil, nil, err
@@ -67,9 +70,6 @@ func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
 	}
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	otel.SetTracerProvider(traces.Provider())
-	name := serviceName(cfg)
-	version := serviceVersion(cfg)
-	environment := environmentOf(cfg)
 	otelCore := otelzap.NewCore(name, otelzap.WithLoggerProvider(logs.Provider()))
 	logger := observability.NewLogger(cfg.Level, name, version, environment, nil, otelCore)
 	plain := observability.NewLogger(cfg.Level, name, version, environment, nil, nil)

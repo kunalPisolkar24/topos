@@ -95,15 +95,13 @@ func (s *TelemetryService) TrackRPC(ctx context.Context, procedure string) (cont
 
 func (s *TelemetryService) RecordRPC(procedure string, code RPCStatus, duration time.Duration) {
 	method := methodOf(procedure)
-	s.rpcRequests.Add(context.Background(), 1, otelmetric.WithAttributes(
+	attrs := otelmetric.WithAttributes(
 		attribute.String("procedure", method),
 		attribute.String("code", string(code)),
-	))
+	)
+	s.rpcRequests.Add(context.Background(), 1, attrs)
 	if code != RPCStatusOK {
-		s.rpcErrors.Add(context.Background(), 1, otelmetric.WithAttributes(
-			attribute.String("procedure", method),
-			attribute.String("code", string(code)),
-		))
+		s.rpcErrors.Add(context.Background(), 1, attrs)
 	}
 	s.rpcDuration.Record(context.Background(), duration.Seconds(),
 		otelmetric.WithAttributes(attribute.String("procedure", method)))
