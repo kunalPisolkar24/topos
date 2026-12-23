@@ -185,23 +185,82 @@ func (s *OAuthService) registerAndSignIn(ctx context.Context, provider authmodel
 	}
 
 	verifiedAt := time.Now()
-	user := authmodels.User{
-		ID:              userID,
-		Email:           email,
-		FirstName:       nullableString(profile.FirstName),
-		LastName:        nullableString(profile.LastName),
-		Name:            nullableString(profile.Name),
-		Image:           nullableString(profile.Image),
-		EmailVerifiedAt: sql.NullTime{Time: verifiedAt, Valid: true},
-	}
-	err = s.sessions.RegisterOAuthUser(ctx, authrepo.RegisterOAuthUserInput{User: user, Session: session, IdentityID: uuid.New(), EmailVerifiedAt: verifiedAt, Provider: provider, ProviderAccountID: profile.ProviderAccountID})
-	if err != nil {
+	base := sanitizeUsername(usernameCandidate(profile, email))
+	// A taken candidate (or a lost race between the check and the insert)
+	// retries with the next suffix; the user can rename later via UpdateProfile.
+	for attempt := 0; attempt < usernameAttempts; attempt++ {
+		username := usernameWithSuffix(base, attempt)
+		if _, err := s.users.GetUserByUsername(ctx, username); err == nil {
+			continue
+		} else if !errors.Is(err, models.ErrNotFound) {
+			return services.AuthSession{}, err
+		}
+		user := authmodels.User{
+			ID:              userID,
+			Email:           email,
+			Username:        username,
+			FirstName:       nullableString(profile.FirstName),
+			LastName:        nullableString(profile.LastName),
+			Name:            nullableString(profile.Name),
+			AvatarURL:       nullableString(profile.AvatarURL),
+			EmailVerifiedAt: sql.NullTime{Time: verifiedAt, Valid: true},
+		}
+		err := s.sessions.RegisterOAuthUser(ctx, authrepo.RegisterOAuthUserInput{User: user, Session: session, IdentityID: uuid.New(), EmailVerifiedAt: verifiedAt, Provider: provider, ProviderAccountID: profile.ProviderAccountID})
+		if err == nil {
+			return services.AuthSession{SessionID: session.ID, User: user}, nil
+		}
+		if errors.Is(err, models.ErrUsernameTaken) {
+			continue
+		}
 		if errors.Is(err, models.ErrConflict) {
 			return s.existingIdentitySession(ctx, provider, profile, client)
 		}
 		return services.AuthSession{}, err
 	}
-	return services.AuthSession{SessionID: session.ID, User: user}, nil
+	return services.AuthSession{}, models.ErrUsernameTaken
+}
+
+func usernameCandidate(profile authmodels.OAuthProfile, email string) string {
+	if profile.Username != "" {
+		return profile.Username
+	}
+	local, _, _ := strings.Cut(email, "@")
+	return local
+}
+
+func sanitizeUsername(value string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(value) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune('_')
+		}
+	}
+	base := strings.Trim(b.String(), "_")
+	if len(base) < minUsernameLen {
+		base = "user_" + base
+	}
+	if len(base) > maxUsernameLen {
+		base = base[:maxUsernameLen]
+	}
+	base = strings.TrimRight(base, "_")
+	if len(base) < minUsernameLen {
+		return "user"
+	}
+	return base
+}
+
+func usernameWithSuffix(base string, attempt int) string {
+	if attempt == 0 {
+		return base
+	}
+	suffix := fmt.Sprintf("_%d", attempt)
+	trimmed := strings.TrimRight(base[:min(len(base), maxUsernameLen-len(suffix))], "_")
+	if trimmed == "" {
+		trimmed = "user"
+	}
+	return trimmed + suffix
 }
 
 func (s *OAuthService) existingIdentitySession(ctx context.Context, provider authmodels.Provider, profile authmodels.OAuthProfile, client authmodels.ClientInfo) (services.AuthSession, error) {

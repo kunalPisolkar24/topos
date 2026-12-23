@@ -3,6 +3,7 @@ package router_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -64,7 +65,8 @@ const testPassword = "correct-horse-battery-staple-1"
 
 func registerUser(t *testing.T, s stack, email string) string {
 	t.Helper()
-	req := connect.NewRequest(&authv1.RegisterRequest{Email: email, Password: testPassword, FirstName: "Ada", LastName: "Lovelace"})
+	username, _, _ := strings.Cut(email, "@")
+	req := connect.NewRequest(&authv1.RegisterRequest{Email: email, Password: testPassword, Username: username, FirstName: "Ada", LastName: "Lovelace"})
 	req.Header().Set("x-api-key", support.TestAPIKey)
 	resp, err := s.auth().Register(context.Background(), req)
 	if err != nil {
@@ -82,10 +84,22 @@ func TestRegisterLoginGetMeLogout(t *testing.T) {
 
 	sessionID := registerUser(t, s, "ada@example.com")
 
-	dupReq := connect.NewRequest(&authv1.RegisterRequest{Email: "ada@example.com", Password: testPassword})
+	dupReq := connect.NewRequest(&authv1.RegisterRequest{Email: "ada@example.com", Password: testPassword, Username: "ada_other"})
 	dupReq.Header().Set("x-api-key", support.TestAPIKey)
 	if _, err := s.auth().Register(ctx, dupReq); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate Register error = %v, want already_exists", err)
+	}
+
+	dupUsernameReq := connect.NewRequest(&authv1.RegisterRequest{Email: "other@example.com", Password: testPassword, Username: "ada"})
+	dupUsernameReq.Header().Set("x-api-key", support.TestAPIKey)
+	if _, err := s.auth().Register(ctx, dupUsernameReq); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("duplicate username Register error = %v, want already_exists", err)
+	}
+
+	badUsernameReq := connect.NewRequest(&authv1.RegisterRequest{Email: "third@example.com", Password: testPassword, Username: "no!"})
+	badUsernameReq.Header().Set("x-api-key", support.TestAPIKey)
+	if _, err := s.auth().Register(ctx, badUsernameReq); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("invalid username Register error = %v, want invalid_argument", err)
 	}
 
 	loginReq := connect.NewRequest(&authv1.LoginRequest{Email: "ada@example.com", Password: testPassword})
@@ -146,11 +160,16 @@ func TestUpdateProfileAndLinkedAccountsRouter(t *testing.T) {
 		t.Fatalf("ListLinkedAccounts = (%+v, %v), want empty for credential user", listed.Msg, err)
 	}
 
-	updated, err := s.users().UpdateProfile(ctx, withAuth(connect.NewRequest(&userv1.UpdateProfileRequest{FirstName: "Grace", LastName: "Hopper"}), sessionID))
+	updated, err := s.users().UpdateProfile(ctx, withAuth(connect.NewRequest(&userv1.UpdateProfileRequest{
+		FirstName: "Grace", LastName: "Hopper", Username: "grace_hopper",
+		AvatarUrl: "https://example.com/a.png", Bio: "compiler pioneer", BannerUrl: "https://example.com/b.png",
+	}), sessionID))
 	if err != nil {
 		t.Fatalf("UpdateProfile: %v", err)
 	}
-	if updated.Msg.GetName() != "Grace Hopper" || updated.Msg.GetFirstName() != "Grace" || updated.Msg.GetLastName() != "Hopper" {
+	if updated.Msg.GetName() != "Grace Hopper" || updated.Msg.GetFirstName() != "Grace" || updated.Msg.GetLastName() != "Hopper" ||
+		updated.Msg.GetUsername() != "grace_hopper" || updated.Msg.GetAvatarUrl() != "https://example.com/a.png" ||
+		updated.Msg.GetBio() != "compiler pioneer" || updated.Msg.GetBannerUrl() != "https://example.com/b.png" {
 		t.Fatalf("updated user = %+v", updated.Msg)
 	}
 

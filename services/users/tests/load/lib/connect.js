@@ -1,6 +1,7 @@
 import { b64encode } from "k6/encoding";
 import { check } from "k6";
 
+import { usernameFromEmail } from "./data.js";
 import { healthCheck, postRaw, procedureUrl, readinessCheck, request } from "./transports/http.js";
 
 const AUTH = "users.v1.AuthService";
@@ -151,12 +152,12 @@ export function expectMalformedJson({ baseUrl, service, method, apiKey, sessionI
 
 // --- AuthService -----------------------------------------------------------
 
-export function registerUser({ baseUrl, apiKey, email, password, firstName, lastName, timeout, timeoutMs, metrics, scenario }) {
+export function registerUser({ baseUrl, apiKey, email, password, username, firstName, lastName, timeout, timeoutMs, metrics, scenario }) {
   const result = call({
     baseUrl,
     service: AUTH,
     method: "Register",
-    body: { email, password, first_name: firstName || "", last_name: lastName || "" },
+    body: { email, password, username: username || usernameFromEmail(email), first_name: firstName || "", last_name: lastName || "" },
     apiKey,
     timeout,
     timeoutMs,

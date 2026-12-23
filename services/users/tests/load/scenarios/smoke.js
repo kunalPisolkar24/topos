@@ -17,7 +17,7 @@ import {
   revokeSession,
   userCleanup,
 } from "../lib/connect.js";
-import { isoTime, oversizedPassword, runSuffix, uniqueEmail } from "../lib/data.js";
+import { isoTime, oversizedPassword, runSuffix, uniqueEmail, usernameFromEmail } from "../lib/data.js";
 import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 
 const metrics = createRpcMetrics("users_smoke");
@@ -86,7 +86,7 @@ export default function (data) {
     ...expectCommon,
     service: SERVICES.AUTH,
     method: "Register",
-    body: { email: emailA, password: config.password },
+    body: { email: emailA, password: config.password, username: usernameFromEmail(emailA) },
     expectedStatus: 409,
     expectedCode: "already_exists",
     op: "register",
@@ -98,7 +98,7 @@ export default function (data) {
     ...expectCommon,
     service: SERVICES.AUTH,
     method: "Register",
-    body: { email: emailA.toUpperCase(), password: config.password },
+    body: { email: emailA.toUpperCase(), password: config.password, username: usernameFromEmail(emailA) },
     expectedStatus: 409,
     expectedCode: "already_exists",
     op: "register",

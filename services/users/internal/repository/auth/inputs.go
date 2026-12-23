@@ -17,6 +17,17 @@ type RegisterOAuthUserInput struct {
 	ProviderAccountID string
 }
 
+type UpdateUserProfileInput struct {
+	ID        uuid.UUID
+	Username  string
+	Name      string
+	FirstName string
+	LastName  string
+	AvatarURL string
+	Bio       string
+	BannerURL string
+}
+
 type TouchSessionInput struct {
 	ID        uuid.UUID
 	SeenAt    time.Time

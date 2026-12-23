@@ -210,9 +210,9 @@ SELECT register_oauth_user(
     $6,
     $7,
     $8,
-    $9,
-    $10,
-    $11,
+    NULLIF($9, ''),
+    NULLIF($10, ''),
+    NULLIF($11, ''),
     $12,
     $13,
     $14,
@@ -237,9 +237,9 @@ type RegisterOAuthUserParams struct {
 	FirstName         string
 	LastName          string
 	Name              string
-	AvatarUrl         string
-	Bio               string
-	BannerUrl         string
+	AvatarUrl         interface{}
+	Bio               interface{}
+	BannerUrl         interface{}
 	Provider          string
 	ProviderAccountID string
 	SessionID         uuid.UUID
@@ -293,9 +293,9 @@ SELECT register_user(
     $6,
     $7,
     $8,
-    $9,
-    $10,
-    $11,
+    NULLIF($9, ''),
+    NULLIF($10, ''),
+    NULLIF($11, ''),
     $12,
     $13,
     $14,
@@ -318,9 +318,9 @@ type RegisterUserParams struct {
 	FirstName      string
 	LastName       string
 	Name           string
-	AvatarUrl      string
-	Bio            string
-	BannerUrl      string
+	AvatarUrl      interface{}
+	Bio            interface{}
+	BannerUrl      interface{}
 	SessionID      uuid.UUID
 	ExpiresAt      pgtype.Timestamptz
 	IpAddress      netip.Addr

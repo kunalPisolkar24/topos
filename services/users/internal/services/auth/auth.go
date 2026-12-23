@@ -32,7 +32,8 @@ type AuthService struct {
 func (s *AuthService) Register(ctx context.Context, in services.RegisterInput) (services.AuthSession, error) {
 	email, rawPassword, firstName, lastName, client := in.Email, in.Password, in.FirstName, in.LastName, in.Client
 	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" || rawPassword == "" || len(rawPassword) > password.MaxPasswordBytes {
+	username := normalizeUsername(in.Username)
+	if email == "" || rawPassword == "" || len(rawPassword) > password.MaxPasswordBytes || !validUsername(username) {
 		return services.AuthSession{}, services.ErrInvalidInput
 	}
 
@@ -44,6 +45,7 @@ func (s *AuthService) Register(ctx context.Context, in services.RegisterInput) (
 	user := authmodels.User{
 		ID:           uuid.New(),
 		Email:        email,
+		Username:     username,
 		FirstName:    sql.NullString{String: firstName, Valid: firstName != ""},
 		LastName:     sql.NullString{String: lastName, Valid: lastName != ""},
 		PasswordHash: sql.NullString{String: hash, Valid: true},

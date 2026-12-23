@@ -40,6 +40,10 @@ message RevokeSessionRequest {
 message UpdateProfileRequest {
   string first_name = 1;
   string last_name = 2;
+  string username = 3;
+  string avatar_url = 4;
+  string bio = 5;
+  string banner_url = 6;
 }
 
 message ListLinkedAccountsRequest {}

@@ -12,7 +12,10 @@ message User {
   string name = 3;
   string first_name = 4;
   string last_name = 5;
-  string image = 6;
+  string avatar_url = 6;
   bool email_verified = 7;
   google.protobuf.Timestamp created_at = 8;
+  string username = 9;
+  string bio = 10;
+  string banner_url = 11;
 }

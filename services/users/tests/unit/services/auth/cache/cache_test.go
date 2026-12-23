@@ -155,22 +155,51 @@ func (f *fakeRepo) GetCredentialsByEmail(_ context.Context, email string) (authm
 	return authmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
 }
 
-func (f *fakeRepo) UpdateUserProfile(_ context.Context, id uuid.UUID, name, firstName, lastName, image string) error {
+func (f *fakeRepo) GetUserByUsername(_ context.Context, username string) (authmodels.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.inc("GetUserByUsername")
+	for _, user := range f.users {
+		if user.Username == username {
+			return user, nil
+		}
+	}
+	return authmodels.User{}, models.ErrNotFound
+}
+
+func (f *fakeRepo) UpdateUserProfile(_ context.Context, in authrepo.UpdateUserProfileInput) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.updateErr != nil {
 		return f.updateErr
 	}
 	f.inc("UpdateUserProfile")
-	user, ok := f.users[id]
+	user, ok := f.users[in.ID]
 	if !ok {
 		return models.ErrNotFound
 	}
-	user.Name = sql.NullString{String: name, Valid: name != ""}
-	user.FirstName = sql.NullString{String: firstName, Valid: firstName != ""}
-	user.LastName = sql.NullString{String: lastName, Valid: lastName != ""}
-	user.Image = sql.NullString{String: image, Valid: image != ""}
-	f.users[id] = user
+	if in.Username != "" {
+		user.Username = in.Username
+	}
+	if in.Name != "" {
+		user.Name = sql.NullString{String: in.Name, Valid: true}
+	}
+	if in.FirstName != "" {
+		user.FirstName = sql.NullString{String: in.FirstName, Valid: true}
+	}
+	if in.LastName != "" {
+		user.LastName = sql.NullString{String: in.LastName, Valid: true}
+	}
+	if in.AvatarURL != "" {
+		user.AvatarURL = sql.NullString{String: in.AvatarURL, Valid: true}
+	}
+	if in.Bio != "" {
+		user.Bio = sql.NullString{String: in.Bio, Valid: true}
+	}
+	if in.BannerURL != "" {
+		user.BannerURL = sql.NullString{String: in.BannerURL, Valid: true}
+	}
+	f.users[in.ID] = user
 	return nil
 }
 
@@ -317,7 +346,7 @@ func (heldLocker) Release(context.Context, string, string) error { return nil }
 
 func testUser(email string) authmodels.User {
 	return authmodels.User{
-		ID: uuid.New(), Email: email,
+		ID: uuid.New(), Email: email, Username: "ada_lovelace",
 		PasswordHash: sql.NullString{String: "hash", Valid: true},
 		CreatedAt:    time.Now(), UpdatedAt: time.Now(),
 	}
@@ -384,6 +413,35 @@ func TestCachedUsersEmailPointer(t *testing.T) {
 	}
 }
 
+func TestCachedUsersUsernamePointerAndRename(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeRepo()
+	user := testUser("ada@example.com")
+	repo.seedUser(user)
+	cached := newCachedUsers(repo, newFakeStore())
+
+	for i := 0; i < 2; i++ {
+		got, err := cached.GetUserByUsername(ctx, "ada_lovelace")
+		if err != nil || got.ID != user.ID {
+			t.Fatalf("GetUserByUsername %d = (%+v, %v)", i, got, err)
+		}
+	}
+	if repo.calls["GetUserByUsername"] != 1 {
+		t.Fatalf("repo GetUserByUsername calls = %d, want 1 (pointer cached)", repo.calls["GetUserByUsername"])
+	}
+
+	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Username: "countess_ada"}); err != nil {
+		t.Fatalf("UpdateUserProfile rename: %v", err)
+	}
+	if _, err := cached.GetUserByUsername(ctx, "ada_lovelace"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("GetUserByUsername old handle error = %v, want ErrNotFound", err)
+	}
+	got, err := cached.GetUserByUsername(ctx, "countess_ada")
+	if err != nil || got.Username != "countess_ada" {
+		t.Fatalf("GetUserByUsername new handle = (%+v, %v), want renamed user", got, err)
+	}
+}
+
 func TestCachedUsersWritesInvalidate(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
@@ -396,7 +454,7 @@ func TestCachedUsersWritesInvalidate(t *testing.T) {
 	}
 	callsAfterSeed := repo.calls["GetUserByID"]
 
-	if err := cached.UpdateUserProfile(ctx, user.ID, "Ada L", "", "", ""); err != nil {
+	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "Ada L"}); err != nil {
 		t.Fatalf("UpdateUserProfile: %v", err)
 	}
 	got, err := cached.GetUserByID(ctx, user.ID)
@@ -672,7 +730,7 @@ func TestCachedStoreErrorBranchesSwallowed(t *testing.T) {
 		t.Fatalf("seed cache: %v", err)
 	}
 	store.deleteErr = errors.New("redis delete down")
-	if err := cached.UpdateUserProfile(ctx, user.ID, "New Name", "", "", ""); err != nil {
+	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
 		t.Fatalf("UpdateUserProfile with failing invalidate: %v", err)
 	}
 }
@@ -768,7 +826,7 @@ func TestCachedUsersStoreWriteFailuresSwallowed(t *testing.T) {
 
 	store.setErr = nil
 	store.deleteErr = errors.New("redis delete down")
-	if err := cached.UpdateUserProfile(ctx, user.ID, "New Name", "", "", ""); err != nil {
+	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
 		t.Fatalf("UpdateUserProfile with failing invalidate: %v", err)
 	}
 }
@@ -867,7 +925,7 @@ func TestCachedUsersLockedDoubleCheckHit(t *testing.T) {
 
 	resource := keys.UserResource(user.ID.String())
 	locker := seedingLocker{onAcquire: func() {
-		envelope := map[string]any{"v": 1, "user": user}
+		envelope := map[string]any{"v": 2, "user": user}
 		_ = store.Set(context.Background(), keys.DataKey(resource), envelope, time.Minute)
 	}}
 	cached := authcache.NewCachedUsers(authcache.CachedUsersDependencies{Repo: repo, Store: store, Locker: locker, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
@@ -1053,7 +1111,7 @@ func TestCachedUsersRepoWriteErrorsPropagate(t *testing.T) {
 	boom := errors.New("db down")
 
 	repo.updateErr = boom
-	if err := cached.UpdateUserProfile(ctx, user.ID, "X", "", "", ""); !errors.Is(err, boom) {
+	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "X"}); !errors.Is(err, boom) {
 		t.Fatalf("UpdateUserProfile error = %v, want boom", err)
 	}
 	repo.verifyErr = boom

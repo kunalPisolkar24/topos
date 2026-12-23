@@ -21,7 +21,7 @@ type AuthService interface {
 type UserService interface {
 	GetMe(ctx context.Context, id uuid.UUID) (authmodels.User, error)
 	Logout(ctx context.Context, userID, sessionID uuid.UUID) error
-	UpdateProfile(ctx context.Context, userID uuid.UUID, firstName, lastName string) (authmodels.User, error)
+	UpdateProfile(ctx context.Context, userID uuid.UUID, in UpdateProfileInput) (authmodels.User, error)
 	ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error)
 	RevokeSession(ctx context.Context, userID, sessionID uuid.UUID) error
 	LogoutAll(ctx context.Context, userID uuid.UUID) error

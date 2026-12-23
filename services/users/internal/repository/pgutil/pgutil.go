@@ -26,9 +26,14 @@ func Wrap(op string, err error, notFound, conflict error) error {
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pgErr.Code {
 		case "23505":
+			if pgErr.ConstraintName == "users_username_key" {
+				return fmt.Errorf("repository: %s: %w: %w", op, models.ErrUsernameTaken, err)
+			}
 			if conflict != nil {
 				return fmt.Errorf("repository: %s: %w: %w", op, conflict, err)
 			}
+		case "23514":
+			return fmt.Errorf("repository: %s: %w: %w", op, models.ErrInvalidArgument, err)
 		case "23503":
 			if notFound != nil {
 				return fmt.Errorf("repository: %s: %w: %w", op, notFound, err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,9 +30,11 @@ func newRepo(t *testing.T) *repository.Postgres {
 }
 
 func testUser(email string) authmodels.User {
+	username, _, _ := strings.Cut(email, "@")
 	return authmodels.User{
 		ID:           uuid.New(),
 		Email:        email,
+		Username:     username,
 		FirstName:    sql.NullString{String: "Test", Valid: true},
 		PasswordHash: sql.NullString{String: "hash", Valid: true},
 		CreatedAt:    time.Now(),
@@ -65,8 +68,12 @@ func TestRegisterAndLookupUser(t *testing.T) {
 		t.Fatalf("GetUserByID = (%+v, %v)", byID, err)
 	}
 	byEmail, err := repo.GetUserByEmail(ctx, "ada@example.com")
-	if err != nil || byEmail.ID != user.ID {
+	if err != nil || byEmail.ID != user.ID || byEmail.Username != "ada" {
 		t.Fatalf("GetUserByEmail = (%+v, %v)", byEmail, err)
+	}
+	byUsername, err := repo.GetUserByUsername(ctx, "ada")
+	if err != nil || byUsername.ID != user.ID {
+		t.Fatalf("GetUserByUsername = (%+v, %v)", byUsername, err)
 	}
 	creds, err := repo.GetCredentialsByEmail(ctx, "ada@example.com")
 	if err != nil || creds.UserID != user.ID || creds.PasswordHash != "hash" {
@@ -182,7 +189,10 @@ func TestProfileVerificationAndCleanup(t *testing.T) {
 		t.Fatalf("CreateSession expired: %v", err)
 	}
 
-	if err := repo.UpdateUserProfile(ctx, user.ID, "Pat", "New", "Name", "img"); err != nil {
+	if err := repo.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{
+		ID: user.ID, Username: "patty_new", Name: "Pat", FirstName: "New", LastName: "Name",
+		AvatarURL: "https://example.com/a.png", Bio: "hello", BannerURL: "https://example.com/b.png",
+	}); err != nil {
 		t.Fatalf("UpdateUserProfile: %v", err)
 	}
 	verifiedAt := time.Now()
@@ -194,12 +204,18 @@ func TestProfileVerificationAndCleanup(t *testing.T) {
 		t.Fatalf("updated user = (%+v, %v)", updated, err)
 	}
 
-	if err := repo.UpdateUserProfile(ctx, user.ID, "Patricia", "", "", ""); err != nil {
+	if err := repo.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "Patricia"}); err != nil {
 		t.Fatalf("UpdateUserProfile name only: %v", err)
 	}
 	renamed, err := repo.GetUserByID(ctx, user.ID)
-	if err != nil || renamed.Name.String != "Patricia" || renamed.FirstName.String != "New" || renamed.LastName.String != "Name" || renamed.Image.String != "img" {
+	if err != nil || renamed.Name.String != "Patricia" || renamed.FirstName.String != "New" || renamed.LastName.String != "Name" ||
+		renamed.Username != "patty_new" || renamed.AvatarURL.String != "https://example.com/a.png" ||
+		renamed.Bio.String != "hello" || renamed.BannerURL.String != "https://example.com/b.png" {
 		t.Fatalf("renamed user = (%+v, %v), want only name changed", renamed, err)
+	}
+	byUsername, err := repo.GetUserByUsername(ctx, "patty_new")
+	if err != nil || byUsername.ID != user.ID {
+		t.Fatalf("GetUserByUsername after rename = (%+v, %v)", byUsername, err)
 	}
 
 	deleted, err := repo.CleanupExpiredSessions(ctx, 10)

@@ -117,7 +117,14 @@ func (u *UserHandler) UpdateProfile(ctx context.Context, req *Request[UpdateProf
 	if !ok {
 		return nil, apierrors.Unauthenticated()
 	}
-	user, err := u.users.UpdateProfile(ctx, userID, req.Msg.GetFirstName(), req.Msg.GetLastName())
+	user, err := u.users.UpdateProfile(ctx, userID, services.UpdateProfileInput{
+		Username:  req.Msg.GetUsername(),
+		FirstName: req.Msg.GetFirstName(),
+		LastName:  req.Msg.GetLastName(),
+		AvatarURL: req.Msg.GetAvatarUrl(),
+		Bio:       req.Msg.GetBio(),
+		BannerURL: req.Msg.GetBannerUrl(),
+	})
 	if err != nil {
 		return nil, apierrors.ConnectError(err)
 	}

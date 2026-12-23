@@ -8,5 +8,7 @@ type OAuthProfile struct {
 	FirstName         string
 	LastName          string
 	Name              string
-	Image             string
+	AvatarURL         string
+	// Username is the provider login (GitHub); empty when the provider has none (Google).
+	Username string
 }

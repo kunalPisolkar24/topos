@@ -30,7 +30,7 @@ func (a *AuthHandler) Register(ctx context.Context, req *Request[RegisterRequest
 		return nil, apierrors.Unimplemented()
 	}
 	msg := req.Msg
-	session, err := a.auth.Register(ctx, services.RegisterInput{Email: msg.GetEmail(), Password: msg.GetPassword(), FirstName: msg.GetFirstName(), LastName: msg.GetLastName(), Client: client.ClientInfoFrom(ctx)})
+	session, err := a.auth.Register(ctx, services.RegisterInput{Email: msg.GetEmail(), Password: msg.GetPassword(), Username: msg.GetUsername(), FirstName: msg.GetFirstName(), LastName: msg.GetLastName(), Client: client.ClientInfoFrom(ctx)})
 	if err != nil {
 		return nil, apierrors.ConnectError(err)
 	}

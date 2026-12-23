@@ -101,7 +101,7 @@ func (v *Verifier) verifyGoogle(ctx context.Context, idToken string) (authmodels
 		FirstName:         claims.GivenName,
 		LastName:          claims.FamilyName,
 		Name:              claims.Name,
-		Image:             claims.Picture,
+		AvatarURL:         claims.Picture,
 	}, nil
 }
 
@@ -142,7 +142,8 @@ func (v *Verifier) verifyGitHub(ctx context.Context, accessToken string) (authmo
 		FirstName:         firstName,
 		LastName:          lastName,
 		Name:              user.Name,
-		Image:             user.AvatarURL,
+		AvatarURL:         user.AvatarURL,
+		Username:          user.Login,
 	}, nil
 }
 

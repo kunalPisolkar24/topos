@@ -27,7 +27,7 @@ First RPC — register, then call with the returned session id:
 curl -s -X POST http://localhost:8090/users.v1.AuthService/Register \
   -H "Content-Type: application/json" -H "Connect-Protocol-Version: 1" \
   -H "x-api-key: local-dev-api-key-16-chars" \
-  -d '{"email":"ada@example.com","password":"correct horse battery staple","first_name":"Ada","last_name":"Lovelace"}'
+  -d '{"email":"ada@example.com","password":"correct horse battery staple","username":"ada_lovelace","first_name":"Ada","last_name":"Lovelace"}'
 # {"session_id":"...","user":{...}}
 
 curl -s -X POST http://localhost:8090/users.v1.UserService/GetMe \

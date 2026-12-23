@@ -18,6 +18,10 @@ func EmailResource(email string) string {
 	return "email:" + emailHash(email)
 }
 
+func UsernameResource(username string) string {
+	return "username:" + shortHash(strings.ToLower(strings.TrimSpace(username)))
+}
+
 func SessionResource(id string) string {
 	return "session:" + id
 }

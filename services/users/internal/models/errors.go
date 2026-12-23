@@ -9,6 +9,7 @@ var (
 	ErrUnavailable     = errors.New("models: source unavailable")
 	ErrNotFound        = errors.New("models: not found")
 	ErrEmailTaken      = errors.New("models: email already registered")
+	ErrUsernameTaken   = errors.New("models: username already taken")
 	ErrConflict        = errors.New("models: identity already linked")
 	ErrInvalidArgument = errors.New("models: invalid argument")
 )

@@ -30,14 +30,34 @@ func (s *UserService) Logout(ctx context.Context, userID, sessionID uuid.UUID) e
 	return s.invalidateCache(ctx, userID)
 }
 
-func (s *UserService) UpdateProfile(ctx context.Context, userID uuid.UUID, firstName, lastName string) (authmodels.User, error) {
-	firstName = strings.TrimSpace(firstName)
-	lastName = strings.TrimSpace(lastName)
+func (s *UserService) UpdateProfile(ctx context.Context, userID uuid.UUID, in services.UpdateProfileInput) (authmodels.User, error) {
+	firstName := strings.TrimSpace(in.FirstName)
+	lastName := strings.TrimSpace(in.LastName)
+	username := normalizeUsername(in.Username)
+	avatarURL := strings.TrimSpace(in.AvatarURL)
+	bio := strings.TrimSpace(in.Bio)
+	bannerURL := strings.TrimSpace(in.BannerURL)
 	if !validNamePart(firstName) || !validNamePart(lastName) {
 		return authmodels.User{}, services.ErrInvalidInput
 	}
+	if username != "" && !validUsername(username) {
+		return authmodels.User{}, services.ErrInvalidInput
+	}
+	if !validBio(bio) || !validProfileURL(avatarURL) || !validProfileURL(bannerURL) {
+		return authmodels.User{}, services.ErrInvalidInput
+	}
 	name := firstName + " " + lastName
-	if err := s.users.UpdateUserProfile(ctx, userID, name, firstName, lastName, ""); err != nil {
+	err := s.users.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{
+		ID:        userID,
+		Username:  username,
+		Name:      name,
+		FirstName: firstName,
+		LastName:  lastName,
+		AvatarURL: avatarURL,
+		Bio:       bio,
+		BannerURL: bannerURL,
+	})
+	if err != nil {
 		return authmodels.User{}, err
 	}
 	return s.users.GetUserByID(ctx, userID)
@@ -45,6 +65,29 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID uuid.UUID, first
 
 func validNamePart(value string) bool {
 	return value != "" && len([]rune(value)) <= maxNameLength
+}
+
+func normalizeUsername(value string) string {
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
+func validUsername(value string) bool {
+	return usernamePattern.MatchString(value)
+}
+
+// validBio and validProfileURL mirror the DB checks; empty means keep current.
+func validBio(value string) bool {
+	return len([]rune(value)) <= maxBioLength
+}
+
+func validProfileURL(value string) bool {
+	if value == "" {
+		return true
+	}
+	if len(value) > maxURLLength {
+		return false
+	}
+	return strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://")
 }
 
 func (s *UserService) ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error) {

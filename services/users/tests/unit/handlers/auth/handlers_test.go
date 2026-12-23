@@ -28,6 +28,8 @@ import (
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
 
+const testAPIKey = "users-inbound-key-16"
+
 type fakeStore struct {
 	mu           sync.Mutex
 	getUserErr   error
@@ -90,18 +92,46 @@ func (f *fakeStore) GetCredentialsByEmail(_ context.Context, email string) (auth
 	return authmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
 }
 
-func (f *fakeStore) UpdateUserProfile(_ context.Context, id uuid.UUID, name, firstName, lastName, image string) error {
+func (f *fakeStore) GetUserByUsername(_ context.Context, username string) (authmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	user, ok := f.users[id]
+	for _, user := range f.users {
+		if user.Username == username {
+			return user, nil
+		}
+	}
+	return authmodels.User{}, models.ErrNotFound
+}
+
+func (f *fakeStore) UpdateUserProfile(_ context.Context, in authrepo.UpdateUserProfileInput) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	user, ok := f.users[in.ID]
 	if !ok {
 		return models.ErrNotFound
 	}
-	user.Name = sql.NullString{String: name, Valid: name != ""}
-	user.FirstName = sql.NullString{String: firstName, Valid: firstName != ""}
-	user.LastName = sql.NullString{String: lastName, Valid: lastName != ""}
-	user.Image = sql.NullString{String: image, Valid: image != ""}
-	f.users[id] = user
+	if in.Username != "" {
+		user.Username = in.Username
+	}
+	if in.Name != "" {
+		user.Name = sql.NullString{String: in.Name, Valid: true}
+	}
+	if in.FirstName != "" {
+		user.FirstName = sql.NullString{String: in.FirstName, Valid: true}
+	}
+	if in.LastName != "" {
+		user.LastName = sql.NullString{String: in.LastName, Valid: true}
+	}
+	if in.AvatarURL != "" {
+		user.AvatarURL = sql.NullString{String: in.AvatarURL, Valid: true}
+	}
+	if in.Bio != "" {
+		user.Bio = sql.NullString{String: in.Bio, Valid: true}
+	}
+	if in.BannerURL != "" {
+		user.BannerURL = sql.NullString{String: in.BannerURL, Valid: true}
+	}
+	f.users[in.ID] = user
 	return nil
 }
 
@@ -323,7 +353,7 @@ func newStackInternal(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
 
 func register(t *testing.T, stack testStack, email string) *authv1.AuthSession {
 	t.Helper()
-	req := connect.NewRequest(&authv1.RegisterRequest{Email: email, Password: "correct-horse-1", FirstName: "Ada", LastName: "Lovelace"})
+	req := connect.NewRequest(&authv1.RegisterRequest{Email: email, Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "Ada", LastName: "Lovelace"})
 	req.Header().Set("x-api-key", testAPIKey)
 	resp, err := stack.auth.Register(context.Background(), req)
 	if err != nil {
@@ -552,12 +582,17 @@ func TestProfileAndLinkedAccountHandlers(t *testing.T) {
 		t.Fatalf("ListLinkedAccounts = (%+v, %v), want empty", listed.Msg, err)
 	}
 
-	updateReq := sessionReq(connect.NewRequest(&userv1.UpdateProfileRequest{FirstName: "Grace", LastName: "Hopper"}), sessionID)
+	updateReq := sessionReq(connect.NewRequest(&userv1.UpdateProfileRequest{
+		FirstName: "Grace", LastName: "Hopper", Username: "grace_hopper",
+		AvatarUrl: "https://example.com/a.png", Bio: "compiler pioneer", BannerUrl: "https://example.com/b.png",
+	}), sessionID)
 	updated, err := stack.users.UpdateProfile(ctx, updateReq)
 	if err != nil {
 		t.Fatalf("UpdateProfile: %v", err)
 	}
-	if updated.Msg.GetName() != "Grace Hopper" || updated.Msg.GetFirstName() != "Grace" || updated.Msg.GetLastName() != "Hopper" {
+	if updated.Msg.GetName() != "Grace Hopper" || updated.Msg.GetFirstName() != "Grace" || updated.Msg.GetLastName() != "Hopper" ||
+		updated.Msg.GetUsername() != "grace_hopper" || updated.Msg.GetAvatarUrl() != "https://example.com/a.png" ||
+		updated.Msg.GetBio() != "compiler pioneer" || updated.Msg.GetBannerUrl() != "https://example.com/b.png" {
 		t.Fatalf("updated user = %+v", updated.Msg)
 	}
 	meResp, err := stack.users.GetMe(ctx, sessionReq(connect.NewRequest(&userv1.GetMeRequest{}), sessionID))

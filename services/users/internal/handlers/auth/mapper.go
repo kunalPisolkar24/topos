@@ -12,10 +12,13 @@ func userProto(user authmodels.User) *User {
 	return &User{
 		Id:            user.ID.String(),
 		Email:         user.Email,
+		Username:      user.Username,
 		Name:          user.Name.String,
 		FirstName:     user.FirstName.String,
 		LastName:      user.LastName.String,
-		Image:         user.Image.String,
+		AvatarUrl:     user.AvatarURL.String,
+		Bio:           user.Bio.String,
+		BannerUrl:     user.BannerURL.String,
 		EmailVerified: user.EmailVerifiedAt.Valid,
 		CreatedAt:     timestamppb.New(user.CreatedAt),
 	}

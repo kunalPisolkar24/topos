@@ -20,7 +20,8 @@ func (r *AuthStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.U
 		return authmodels.User{}, pgutil.Wrap("get user by id", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
-		row.ID, row.Email, row.Name, row.FirstName, row.LastName, row.Image,
+		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
+		row.AvatarUrl, row.Bio, row.BannerUrl,
 		row.EmailVerifiedAt, row.CreatedAt, row.UpdatedAt,
 	), nil
 }
@@ -31,7 +32,20 @@ func (r *AuthStore) GetUserByEmail(ctx context.Context, email string) (authmodel
 		return authmodels.User{}, pgutil.Wrap("get user by email", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
-		row.ID, row.Email, row.Name, row.FirstName, row.LastName, row.Image,
+		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
+		row.AvatarUrl, row.Bio, row.BannerUrl,
+		row.EmailVerifiedAt, row.CreatedAt, row.UpdatedAt,
+	), nil
+}
+
+func (r *AuthStore) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
+	row, err := r.queries.GetUserByUsername(ctx, username)
+	if err != nil {
+		return authmodels.User{}, pgutil.Wrap("get user by username", err, models.ErrNotFound, nil)
+	}
+	return userFrom(
+		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
+		row.AvatarUrl, row.Bio, row.BannerUrl,
 		row.EmailVerifiedAt, row.CreatedAt, row.UpdatedAt,
 	), nil
 }
@@ -47,15 +61,18 @@ func (r *AuthStore) GetCredentialsByEmail(ctx context.Context, email string) (au
 	}, nil
 }
 
-func (r *AuthStore) UpdateUserProfile(ctx context.Context, id uuid.UUID, name, firstName, lastName, image string) error {
+func (r *AuthStore) UpdateUserProfile(ctx context.Context, in UpdateUserProfileInput) error {
 	err := r.queries.UpdateUserProfile(ctx, sqlc.UpdateUserProfileParams{
-		ID:        id,
-		Name:      name,
-		FirstName: firstName,
-		LastName:  lastName,
-		Image:     image,
+		ID:        in.ID,
+		Username:  in.Username,
+		Name:      in.Name,
+		FirstName: in.FirstName,
+		LastName:  in.LastName,
+		AvatarUrl: in.AvatarURL,
+		Bio:       in.Bio,
+		BannerUrl: in.BannerURL,
 	})
-	return pgutil.Wrap("update user profile", err, nil, nil)
+	return pgutil.Wrap("update user profile", err, nil, models.ErrUsernameTaken)
 }
 
 func (r *AuthStore) SetEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
@@ -68,17 +85,20 @@ func (r *AuthStore) SetEmailVerified(ctx context.Context, id uuid.UUID, verified
 
 func userFrom(
 	id uuid.UUID,
-	email, name, firstName, lastName, image string,
+	email, username, name, firstName, lastName, avatarURL, bio, bannerURL string,
 	verifiedAt pgtype.Timestamptz,
 	createdAt, updatedAt pgtype.Timestamptz,
 ) authmodels.User {
 	return authmodels.User{
 		ID:              id,
 		Email:           email,
+		Username:        username,
 		Name:            pgutil.NullString(name),
 		FirstName:       pgutil.NullString(firstName),
 		LastName:        pgutil.NullString(lastName),
-		Image:           pgutil.NullString(image),
+		AvatarURL:       pgutil.NullString(avatarURL),
+		Bio:             pgutil.NullString(bio),
+		BannerURL:       pgutil.NullString(bannerURL),
 		EmailVerifiedAt: pgutil.NullTime(verifiedAt),
 		PasswordHash:    sql.NullString{},
 		CreatedAt:       createdAt.Time,

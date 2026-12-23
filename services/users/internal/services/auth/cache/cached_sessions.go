@@ -54,6 +54,10 @@ func (s *CachedSessions) RegisterUser(ctx context.Context, user authmodels.User,
 
 	email := keys.EmailResource(user.Email)
 	s.invalidate(ctx, keys.DataKey(email), keys.MissKey(email))
+	if user.Username != "" {
+		username := keys.UsernameResource(user.Username)
+		s.invalidate(ctx, keys.DataKey(username), keys.MissKey(username))
+	}
 	return nil
 }
 
@@ -67,6 +71,10 @@ func (s *CachedSessions) RegisterOAuthUser(ctx context.Context, in authrepo.Regi
 
 	email := keys.EmailResource(in.User.Email)
 	s.invalidate(ctx, keys.DataKey(email), keys.MissKey(email))
+	if in.User.Username != "" {
+		username := keys.UsernameResource(in.User.Username)
+		s.invalidate(ctx, keys.DataKey(username), keys.MissKey(username))
+	}
 	return nil
 }
 

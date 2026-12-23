@@ -96,7 +96,7 @@ func TestVerifyGoogleHappyPath(t *testing.T) {
 		t.Fatalf("Verify: %v", err)
 	}
 	if profile.ProviderAccountID != "google-subject-1" || profile.Email != "ada@example.com" || !profile.EmailVerified ||
-		profile.FirstName != "Ada" || profile.LastName != "Lovelace" || profile.Image == "" {
+		profile.FirstName != "Ada" || profile.LastName != "Lovelace" || profile.AvatarURL == "" {
 		t.Fatalf("profile = %+v", profile)
 	}
 }
@@ -165,7 +165,7 @@ func TestVerifyGitHubHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if profile.ProviderAccountID != "42" || profile.Email != "ada@example.com" || profile.FirstName != "Ada" || profile.LastName != "Lovelace" {
+	if profile.ProviderAccountID != "42" || profile.Email != "ada@example.com" || profile.FirstName != "Ada" || profile.LastName != "Lovelace" || profile.Username != "ada" || profile.AvatarURL != "https://example.com/a.png" {
 		t.Fatalf("profile = %+v", profile)
 	}
 }

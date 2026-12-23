@@ -76,16 +76,39 @@ func (s *CachedUsers) GetUserByEmail(ctx context.Context, email string) (authmod
 	return s.GetUserByID(ctx, userID)
 }
 
-func (s *CachedUsers) UpdateUserProfile(ctx context.Context, id uuid.UUID, name, firstName, lastName, image string) error {
-	resource := keys.UserResource(id.String())
+func (s *CachedUsers) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
+	id, err := s.resolveIDByUsername(ctx, username)
+	if err != nil {
+		return authmodels.User{}, err
+	}
+	userID, err := uuid.Parse(id)
+	if err != nil {
+		return authmodels.User{}, fmt.Errorf("services: username pointer: %w", err)
+	}
+	return s.GetUserByID(ctx, userID)
+}
+
+func (s *CachedUsers) UpdateUserProfile(ctx context.Context, in authrepo.UpdateUserProfileInput) error {
+	resource := keys.UserResource(in.ID.String())
+	// Capture the current handle so its pointer can be dropped on rename.
+	oldUsername := ""
+	if current, err := s.GetUserByID(ctx, in.ID); err == nil {
+		oldUsername = current.Username
+	}
 	return s.write(ctx, resource, func(ctx context.Context) error {
 		_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, s.repo.UpdateUserProfile(ctx, id, name, firstName, lastName, image)
+			return struct{}{}, s.repo.UpdateUserProfile(ctx, in)
 		})
 		if err != nil {
 			return err
 		}
 		s.invalidate(ctx, keys.DataKey(resource))
+		for _, name := range []string{oldUsername, in.Username} {
+			if name != "" {
+				usernameResource := keys.UsernameResource(name)
+				s.invalidate(ctx, keys.DataKey(usernameResource), keys.MissKey(usernameResource))
+			}
+		}
 		return nil
 	})
 }
@@ -146,8 +169,19 @@ func (s *CachedUsers) read(
 }
 
 func (s *CachedUsers) resolveIDByEmail(ctx context.Context, email string) (string, error) {
-	resource := keys.EmailResource(email)
-	return coalescer.Coalesce(s.flights, ctx, keys.FlightKey("email", resource), func(ctx context.Context) (string, error) {
+	return s.resolveID(ctx, "email", keys.EmailResource(email), func(ctx context.Context) (authmodels.User, error) {
+		return s.repo.GetUserByEmail(ctx, email)
+	})
+}
+
+func (s *CachedUsers) resolveIDByUsername(ctx context.Context, username string) (string, error) {
+	return s.resolveID(ctx, "username", keys.UsernameResource(username), func(ctx context.Context) (authmodels.User, error) {
+		return s.repo.GetUserByUsername(ctx, username)
+	})
+}
+
+func (s *CachedUsers) resolveID(ctx context.Context, kind, resource string, fetch func(context.Context) (authmodels.User, error)) (string, error) {
+	return coalescer.Coalesce(s.flights, ctx, keys.FlightKey(kind, resource), func(ctx context.Context) (string, error) {
 		key := keys.DataKey(resource)
 		missKey := keys.MissKey(resource)
 
@@ -166,9 +200,7 @@ func (s *CachedUsers) resolveIDByEmail(ctx context.Context, email string) (strin
 				return id, nil
 			}
 
-			user, err := within(ctx, s.queryTimeout, func(ctx context.Context) (authmodels.User, error) {
-				return s.repo.GetUserByEmail(ctx, email)
-			})
+			user, err := within(ctx, s.queryTimeout, fetch)
 			if err != nil {
 				if errors.Is(err, models.ErrNotFound) {
 					s.markMissing(ctx, resource)

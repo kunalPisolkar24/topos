@@ -34,13 +34,13 @@ func ConnectError(err error) error {
 		code, message, oauthCode = connect.CodeFailedPrecondition, "email mismatch", "email_mismatch"
 	case errors.Is(err, services.ErrOAuthProviderLinked):
 		code, message, oauthCode = connect.CodeAlreadyExists, "already exists", "provider_linked"
-	case errors.Is(err, models.ErrEmailTaken), errors.Is(err, models.ErrConflict):
+	case errors.Is(err, models.ErrEmailTaken), errors.Is(err, models.ErrUsernameTaken), errors.Is(err, models.ErrConflict):
 		code, message = connect.CodeAlreadyExists, "already exists"
 	case errors.Is(err, models.ErrNotFound):
 		code, message = connect.CodeNotFound, "not found"
 	case errors.Is(err, models.ErrUnavailable):
 		code, message = connect.CodeUnavailable, "service unavailable"
-	case errors.Is(err, services.ErrInvalidInput), errors.Is(err, password.ErrTooLong):
+	case errors.Is(err, services.ErrInvalidInput), errors.Is(err, models.ErrInvalidArgument), errors.Is(err, password.ErrTooLong):
 		code, message = connect.CodeInvalidArgument, "invalid argument"
 	default:
 		zap.L().Warn("handler: unexpected service error", zap.Error(err))
