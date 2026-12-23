@@ -52,10 +52,10 @@ type Config struct {
 	DeploymentEnvironment     string
 }
 
-// Resolve reads one plane source: PORT and API_KEY fail the boot, while an
-// unreadable DRAIN_TIMEOUT falls back to the safe default.
-func Resolve(source Source) (Config, error) {
-	cfg := Config{
+// defaultConfig seeds every field Resolve may leave unset; plane keys
+// override individual fields from here.
+func defaultConfig() Config {
+	return Config{
 		Port:               defaultPort,
 		DrainTimeout:       defaultDrain,
 		SessionTTL:         defaultSessionTTL,
@@ -83,6 +83,12 @@ func Resolve(source Source) (Config, error) {
 		RedisReadTimeout:          defaultRedisReadTimeout,
 		RedisWriteTimeout:         defaultRedisWriteTimeout,
 	}
+}
+
+// Resolve reads one plane source: PORT and API_KEY fail the boot, while an
+// unreadable DRAIN_TIMEOUT falls back to the safe default.
+func Resolve(source Source) (Config, error) {
+	cfg := defaultConfig()
 	if raw, ok := source.Get("PORT"); ok {
 		port, err := strconv.Atoi(strings.TrimSpace(raw))
 		if err != nil || port < 1 || port > 65535 {
@@ -148,6 +154,70 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// resolvePositiveInt parses an optional positive count: absent or blank
+// keeps the fallback, anything else must be a positive 32-bit integer so
+// counts map onto pool fields (pgx uses int32) without wrapping.
+func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
+	raw, ok := source.Get(key)
+	if !ok {
+		return fallback, nil
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseInt(trimmed, 10, 32)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("config: %s must be a positive integer; got %q", key, trimmed)
+	}
+	return int(value), nil
+}
+
+// resolveCappedInt reads a positive count like resolvePositiveInt and
+// additionally rejects values above max.
+func resolveCappedInt(source Source, key string, fallback, max int) (int, error) {
+	value, err := resolvePositiveInt(source, key, fallback)
+	if err != nil {
+		return 0, err
+	}
+	if value > max {
+		return 0, fmt.Errorf("config: %s must not exceed %d; got %d", key, max, value)
+	}
+	return value, nil
+}
+
+func resolveDuration(source Source, key string, target *time.Duration) error {
+	raw, ok := source.Get(key)
+	if !ok {
+		return nil
+	}
+	value, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || value <= 0 {
+		return fmt.Errorf("config: %s must be a positive Go duration; got %q", key, raw)
+	}
+	*target = value
+	return nil
+}
+
+// resolvePoolPair reads a pool's max/min counts, absent keys keeping the
+// seeded defaults in *max/*min, and rejects min above max.
+func resolvePoolPair(source Source, maxKey, minKey string, max, min *int) error {
+	resolvedMax, err := resolvePositiveInt(source, maxKey, *max)
+	if err != nil {
+		return err
+	}
+	*max = resolvedMax
+	resolvedMin, err := resolvePositiveInt(source, minKey, *min)
+	if err != nil {
+		return err
+	}
+	*min = resolvedMin
+	if *min > *max {
+		return fmt.Errorf("config: %s (%d) must not exceed %s (%d)", minKey, *min, maxKey, *max)
+	}
+	return nil
 }
 
 func resolveLogging(source Source, cfg *Config) error {
@@ -256,38 +326,6 @@ func resolveArgon2(source Source, cfg *Config) error {
 	return nil
 }
 
-// resolveCappedInt reads a positive count like resolvePositiveInt and
-// additionally rejects values above max.
-func resolveCappedInt(source Source, key string, fallback, max int) (int, error) {
-	value, err := resolvePositiveInt(source, key, fallback)
-	if err != nil {
-		return 0, err
-	}
-	if value > max {
-		return 0, fmt.Errorf("config: %s must not exceed %d; got %d", key, max, value)
-	}
-	return value, nil
-}
-
-// resolvePositiveInt parses an optional positive count: absent or blank
-// keeps the fallback, anything else must be a positive 32-bit integer so
-// counts map onto pool fields (pgx uses int32) without wrapping.
-func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
-	raw, ok := source.Get(key)
-	if !ok {
-		return fallback, nil
-	}
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return fallback, nil
-	}
-	value, err := strconv.ParseInt(trimmed, 10, 32)
-	if err != nil || value <= 0 {
-		return 0, fmt.Errorf("config: %s must be a positive integer; got %q", key, trimmed)
-	}
-	return int(value), nil
-}
-
 // resolveDatabaseURL reads the postgres DSN; the URL carries the credentials,
 // so an unset or malformed value would leave the service unable to reach its
 // store at boot.
@@ -325,25 +363,6 @@ func resolveRedis(source Source, cfg *Config) error {
 
 func redisEndpointShaped(endpoint string) bool {
 	return strings.HasPrefix(endpoint, "redis://") || strings.HasPrefix(endpoint, "rediss://")
-}
-
-// resolvePoolPair reads a pool's max/min counts, absent keys keeping the
-// seeded defaults in *max/*min, and rejects min above max.
-func resolvePoolPair(source Source, maxKey, minKey string, max, min *int) error {
-	resolvedMax, err := resolvePositiveInt(source, maxKey, *max)
-	if err != nil {
-		return err
-	}
-	*max = resolvedMax
-	resolvedMin, err := resolvePositiveInt(source, minKey, *min)
-	if err != nil {
-		return err
-	}
-	*min = resolvedMin
-	if *min > *max {
-		return fmt.Errorf("config: %s (%d) must not exceed %s (%d)", minKey, *min, maxKey, *max)
-	}
-	return nil
 }
 
 // resolvePostgresPool reads the pgxpool tuning; absent keys keep the
@@ -408,18 +427,5 @@ func resolveGoogleClientID(source Source, cfg *Config) error {
 		return fmt.Errorf("config: GOOGLE_CLIENT_ID is required; set it in infra/environments/.env (dev) or the SSM plane (prod)")
 	}
 	cfg.GoogleClientID = strings.TrimSpace(raw)
-	return nil
-}
-
-func resolveDuration(source Source, key string, target *time.Duration) error {
-	raw, ok := source.Get(key)
-	if !ok {
-		return nil
-	}
-	value, err := time.ParseDuration(strings.TrimSpace(raw))
-	if err != nil || value <= 0 {
-		return fmt.Errorf("config: %s must be a positive Go duration; got %q", key, raw)
-	}
-	*target = value
 	return nil
 }
