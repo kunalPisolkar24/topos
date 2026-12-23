@@ -43,8 +43,13 @@ func TestRESTRecordsOutcome(t *testing.T) {
 	}{
 		{"ok", http.StatusOK, observability.RPCStatusOK},
 		{"unauthenticated", http.StatusUnauthorized, observability.RPCStatus("unauthenticated")},
+		{"invalid argument", http.StatusBadRequest, observability.RPCStatus("invalid_argument")},
 		{"not found", http.StatusNotFound, observability.RPCStatus("not_found")},
+		{"already exists", http.StatusConflict, observability.RPCStatus("already_exists")},
+		{"failed precondition", http.StatusPreconditionFailed, observability.RPCStatus("failed_precondition")},
 		{"rate limited", http.StatusTooManyRequests, observability.RPCStatus("rate_limited")},
+		{"unavailable", http.StatusServiceUnavailable, observability.RPCStatus("unavailable")},
+		{"unimplemented", http.StatusNotImplemented, observability.RPCStatus("unimplemented")},
 		{"server error", http.StatusInternalServerError, observability.RPCStatusInternal},
 	}
 	for _, tc := range cases {

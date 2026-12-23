@@ -3,9 +3,13 @@ package handlers_test
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+
+	sessionshandler "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/sessions"
 )
 
 func TestSessionHeaderBranches(t *testing.T) {
@@ -34,5 +38,17 @@ func TestLogoutInvalidatorFailureStillSucceeds(t *testing.T) {
 	decodeData(t, env, &out)
 	if !out.LogoutAll {
 		t.Fatal("logoutAll = false, want true despite failing invalidator")
+	}
+}
+
+func TestCleanupWithoutServiceIsUnimplemented(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+
+	sessionshandler.NewREST(nil).Cleanup(c)
+
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("cleanup without service status = %d, want %d", rec.Code, http.StatusNotImplemented)
 	}
 }

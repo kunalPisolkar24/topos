@@ -3,11 +3,13 @@ package auth_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
@@ -33,6 +35,9 @@ func TestRegisterOAuthUserAndIdentities(t *testing.T) {
 	identity, err := repo.GetAuthIdentity(ctx, authmodels.ProviderGoogle, "google-123")
 	if err != nil || identity.UserID != user.ID {
 		t.Fatalf("GetAuthIdentity = (%+v, %v)", identity, err)
+	}
+	if _, err := repo.GetAuthIdentity(ctx, authmodels.ProviderGoogle, "google-missing"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("missing identity error = %v, want ErrNotFound", err)
 	}
 	identities, err := repo.ListAuthIdentitiesForUser(ctx, user.ID)
 	if err != nil || len(identities) != 1 {

@@ -47,6 +47,15 @@ func TestRegisterAndLookupUser(t *testing.T) {
 	if _, err := repo.GetUserByID(ctx, uuid.New()); !errors.Is(err, models.ErrNotFound) {
 		t.Fatalf("missing user error = %v, want ErrNotFound", err)
 	}
+	if _, err := repo.GetUserByEmail(ctx, "nobody@example.com"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("missing by-email error = %v, want ErrNotFound", err)
+	}
+	if _, err := repo.GetUserByUsername(ctx, "nobody"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("missing by-username error = %v, want ErrNotFound", err)
+	}
+	if _, err := repo.GetCredentialsByEmail(ctx, "nobody@example.com"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("missing credentials error = %v, want ErrNotFound", err)
+	}
 }
 
 func TestProfileVerificationAndCleanup(t *testing.T) {

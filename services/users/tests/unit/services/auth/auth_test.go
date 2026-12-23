@@ -668,6 +668,40 @@ func TestOAuthSignInFlows(t *testing.T) {
 	})
 }
 
+func TestOAuthUsernameSanitization(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name     string
+		username string
+		want     string
+	}{
+		{"symbols and case", "GRACE.HOPPER!!", "grace_hopper"},
+		{"too short gets prefix", "ab", "user_ab"},
+		{"symbols only falls back", "!!!", "user"},
+		{"too long is truncated", strings.Repeat("a", 35), strings.Repeat("a", 30)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newFakeStore()
+			profile := authmodels.OAuthProfile{
+				Provider: authmodels.ProviderGoogle, ProviderAccountID: "google-1",
+				Email: "grace@example.com", EmailVerified: true, Username: tc.username,
+			}
+			svc := authsvc.NewOAuthService(authsvc.OAuthDependencies{
+				Users: store, Identities: store, Sessions: store, Registrations: store,
+				Verifier: fakeVerifier{profile: profile}, SessionTTL: time.Hour, Locator: geo.Null{},
+			})
+			session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+			if err != nil {
+				t.Fatalf("SignIn: %v", err)
+			}
+			if session.User.Username != tc.want {
+				t.Fatalf("username = %q, want %q", session.User.Username, tc.want)
+			}
+		})
+	}
+}
+
 func TestUserServiceUpdateProfile(t *testing.T) {
 	ctx := context.Background()
 	setup := func(t *testing.T) (*fakeStore, usersvc.UserService, uuid.UUID) {

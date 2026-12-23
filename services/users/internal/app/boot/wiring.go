@@ -126,7 +126,7 @@ func newOAuthVerifier(cfg config.Config, logger *zap.Logger) (*oauth.Verifier, e
 }
 
 func newRepository(dbClient *db.Client) *repository.Postgres {
-	return repository.New(sqlc.New(dbClient.Pool()), dbClient.Pool())
+	return repository.New(sqlc.New(dbClient.Pool()))
 }
 
 func newHTTPServer(cfg config.Config, handler http.Handler) *http.Server {

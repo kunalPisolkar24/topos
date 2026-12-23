@@ -258,7 +258,7 @@ func NewRepo(t testing.TB) *repository.Postgres {
 	t.Helper()
 	fixture := Postgres(t)
 	ResetPostgres(t, fixture.Pool)
-	return repository.New(sqlc.New(fixture.Pool), fixture.Pool)
+	return repository.New(sqlc.New(fixture.Pool))
 }
 
 // TestUser builds a user fixture with a derived username.
@@ -309,7 +309,7 @@ func NewStack(t testing.TB) *Stack {
 	ResetPostgres(t, pg.Pool)
 	FlushRedis(t, rd.Client)
 
-	repo := repository.New(sqlc.New(pg.Pool), pg.Pool)
+	repo := repository.New(sqlc.New(pg.Pool))
 	telemetry := observability.NullTelemetry{}
 	cacheCfg := decorator.Config{
 		Store:        rd.Plane.Store,

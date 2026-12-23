@@ -2,11 +2,13 @@ package sessions_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
 )
@@ -27,6 +29,9 @@ func TestSessionLifecycle(t *testing.T) {
 	lookup, err := repo.GetSessionByID(ctx, session.ID)
 	if err != nil || lookup.Session.UserID != user.ID {
 		t.Fatalf("GetSessionByID = (%+v, %v)", lookup, err)
+	}
+	if _, err := repo.GetSessionByID(ctx, uuid.New()); !errors.Is(err, models.ErrInvalidToken) {
+		t.Fatalf("missing session error = %v, want ErrInvalidToken", err)
 	}
 
 	now := time.Now()

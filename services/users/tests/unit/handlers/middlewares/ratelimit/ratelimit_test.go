@@ -31,6 +31,16 @@ func (s stubLimiter) Consume(context.Context, string, string, int) (limiter.Deci
 	return s.decision, s.err
 }
 
+func TestRefusalErrorAndUnwrap(t *testing.T) {
+	refusal := &ratelimit.Refusal{Scope: ratelimit.ScopeWrite}
+	if got := refusal.Error(); got != "rate limit exceeded" {
+		t.Fatalf("Error() = %q, want %q", got, "rate limit exceeded")
+	}
+	if refusal.Unwrap() == nil || !errors.Is(refusal, refusal.Unwrap()) {
+		t.Fatalf("Unwrap() = %v, want the sentinel Error() reports", refusal.Unwrap())
+	}
+}
+
 func TestWriteRefusal(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	err := &ratelimit.Refusal{

@@ -3,10 +3,13 @@ package handlers_test
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	usershandler "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/users"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 )
 
@@ -156,4 +159,16 @@ func TestUserHandlerRemainingErrorBranches(t *testing.T) {
 			t.Fatalf("linkedAccounts code = %q, want INTERNAL", env.errCode())
 		}
 	})
+}
+
+func TestMeWithoutServiceIsUnimplemented(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+
+	usershandler.NewREST(nil).Me(c)
+
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("GET /me without service status = %d, want %d", rec.Code, http.StatusNotImplemented)
+	}
 }
