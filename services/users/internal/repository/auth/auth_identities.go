@@ -9,7 +9,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/pgutil"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
 )
 
 func (r *AuthStore) CreateAuthIdentity(ctx context.Context, identity authmodels.Identity) error {
@@ -18,10 +18,10 @@ func (r *AuthStore) CreateAuthIdentity(ctx context.Context, identity authmodels.
 		UserID:            identity.UserID,
 		Provider:          string(identity.Provider),
 		ProviderAccountID: identity.ProviderAccountID,
-		ProviderEmail:     pgutil.Text(identity.ProviderEmail),
-		PasswordHash:      pgutil.Text(identity.PasswordHash),
+		ProviderEmail:     utils.Text(identity.ProviderEmail),
+		PasswordHash:      utils.Text(identity.PasswordHash),
 	})
-	return pgutil.Wrap("create auth identity", err, models.ErrNotFound, models.ErrConflict)
+	return utils.Wrap("create auth identity", err, models.ErrNotFound, models.ErrConflict)
 }
 
 func (r *AuthStore) GetAuthIdentity(ctx context.Context, provider authmodels.Provider, accountID string) (authmodels.Identity, error) {
@@ -30,7 +30,7 @@ func (r *AuthStore) GetAuthIdentity(ctx context.Context, provider authmodels.Pro
 		ProviderAccountID: accountID,
 	})
 	if err != nil {
-		return authmodels.Identity{}, pgutil.Wrap("get auth identity", err, models.ErrNotFound, nil)
+		return authmodels.Identity{}, utils.Wrap("get auth identity", err, models.ErrNotFound, nil)
 	}
 	return identityFrom(
 		row.ID, row.UserID, row.Provider, row.ProviderAccountID, row.ProviderEmail,
@@ -41,7 +41,7 @@ func (r *AuthStore) GetAuthIdentity(ctx context.Context, provider authmodels.Pro
 func (r *AuthStore) ListAuthIdentitiesForUser(ctx context.Context, userID uuid.UUID) ([]authmodels.Identity, error) {
 	rows, err := r.queries.ListAuthIdentitiesForUser(ctx, userID)
 	if err != nil {
-		return nil, pgutil.Wrap("list auth identities for user", err, models.ErrNotFound, nil)
+		return nil, utils.Wrap("list auth identities for user", err, models.ErrNotFound, nil)
 	}
 	identities := make([]authmodels.Identity, 0, len(rows))
 	for _, row := range rows {
@@ -63,7 +63,7 @@ func identityFrom(
 		UserID:            userID,
 		Provider:          authmodels.Provider(provider),
 		ProviderAccountID: accountID,
-		ProviderEmail:     pgutil.NullString(email),
+		ProviderEmail:     utils.NullString(email),
 		CreatedAt:         createdAt.Time,
 		UpdatedAt:         updatedAt.Time,
 	}

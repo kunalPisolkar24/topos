@@ -11,13 +11,13 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/pgutil"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
 )
 
 func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.User, error) {
 	row, err := r.queries.GetUserByID(ctx, id)
 	if err != nil {
-		return authmodels.User{}, pgutil.Wrap("get user by id", err, models.ErrNotFound, nil)
+		return authmodels.User{}, utils.Wrap("get user by id", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -29,7 +29,7 @@ func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.U
 func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (authmodels.User, error) {
 	row, err := r.queries.GetUserByEmail(ctx, email)
 	if err != nil {
-		return authmodels.User{}, pgutil.Wrap("get user by email", err, models.ErrNotFound, nil)
+		return authmodels.User{}, utils.Wrap("get user by email", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -41,7 +41,7 @@ func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (authmodel
 func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
 	row, err := r.queries.GetUserByUsername(ctx, username)
 	if err != nil {
-		return authmodels.User{}, pgutil.Wrap("get user by username", err, models.ErrNotFound, nil)
+		return authmodels.User{}, utils.Wrap("get user by username", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -53,7 +53,7 @@ func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (aut
 func (r *UserStore) GetCredentialsByEmail(ctx context.Context, email string) (authmodels.Credentials, error) {
 	row, err := r.queries.GetCredentialsByEmail(ctx, email)
 	if err != nil {
-		return authmodels.Credentials{}, pgutil.Wrap("get credentials by email", err, models.ErrNotFound, nil)
+		return authmodels.Credentials{}, utils.Wrap("get credentials by email", err, models.ErrNotFound, nil)
 	}
 	return authmodels.Credentials{
 		UserID:       row.UserID,
@@ -72,15 +72,15 @@ func (r *UserStore) UpdateUserProfile(ctx context.Context, in UpdateUserProfileI
 		Bio:       in.Bio,
 		BannerUrl: in.BannerURL,
 	})
-	return pgutil.Wrap("update user profile", err, nil, models.ErrUsernameTaken)
+	return utils.Wrap("update user profile", err, nil, models.ErrUsernameTaken)
 }
 
 func (r *UserStore) SetEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
 	err := r.queries.SetEmailVerified(ctx, sqlc.SetEmailVerifiedParams{
 		ID:         id,
-		VerifiedAt: pgutil.Timestamp(verifiedAt),
+		VerifiedAt: utils.Timestamp(verifiedAt),
 	})
-	return pgutil.Wrap("set email verified", err, nil, nil)
+	return utils.Wrap("set email verified", err, nil, nil)
 }
 
 func userFrom(
@@ -93,13 +93,13 @@ func userFrom(
 		ID:              id,
 		Email:           email,
 		Username:        username,
-		Name:            pgutil.NullString(name),
-		FirstName:       pgutil.NullString(firstName),
-		LastName:        pgutil.NullString(lastName),
-		AvatarURL:       pgutil.NullString(avatarURL),
-		Bio:             pgutil.NullString(bio),
-		BannerURL:       pgutil.NullString(bannerURL),
-		EmailVerifiedAt: pgutil.NullTime(verifiedAt),
+		Name:            utils.NullString(name),
+		FirstName:       utils.NullString(firstName),
+		LastName:        utils.NullString(lastName),
+		AvatarURL:       utils.NullString(avatarURL),
+		Bio:             utils.NullString(bio),
+		BannerURL:       utils.NullString(bannerURL),
+		EmailVerifiedAt: utils.NullTime(verifiedAt),
 		PasswordHash:    sql.NullString{},
 		CreatedAt:       createdAt.Time,
 		UpdatedAt:       updatedAt.Time,

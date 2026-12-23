@@ -2,14 +2,13 @@ package auth
 
 import (
 	"context"
-	"net/netip"
 
 	"github.com/google/uuid"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/pgutil"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
 )
 
 func (r *AuthStore) RegisterUser(ctx context.Context, user authmodels.User, session authmodels.Session, identityID uuid.UUID) error {
@@ -18,16 +17,16 @@ func (r *AuthStore) RegisterUser(ctx context.Context, user authmodels.User, sess
 		IdentityID:     identityID,
 		Email:          user.Email,
 		Username:       user.Username,
-		PasswordHash:   pgutil.Text(user.PasswordHash),
-		FirstName:      pgutil.Text(user.FirstName),
-		LastName:       pgutil.Text(user.LastName),
-		Name:           pgutil.Text(user.Name),
-		AvatarUrl:      pgutil.Text(user.AvatarURL),
-		Bio:            pgutil.Text(user.Bio),
-		BannerUrl:      pgutil.Text(user.BannerURL),
+		PasswordHash:   utils.Text(user.PasswordHash),
+		FirstName:      utils.Text(user.FirstName),
+		LastName:       utils.Text(user.LastName),
+		Name:           utils.Text(user.Name),
+		AvatarUrl:      utils.Text(user.AvatarURL),
+		Bio:            utils.Text(user.Bio),
+		BannerUrl:      utils.Text(user.BannerURL),
 		SessionID:      session.ID,
-		ExpiresAt:      pgutil.Timestamp(session.ExpiresAt),
-		IpAddress:      inetValue(session.IPAddress),
+		ExpiresAt:      utils.Timestamp(session.ExpiresAt),
+		IpAddress:      utils.InetValue(session.IPAddress),
 		UserAgent:      session.UserAgent,
 		Browser:        session.Browser,
 		BrowserVersion: session.BrowserVersion,
@@ -36,7 +35,7 @@ func (r *AuthStore) RegisterUser(ctx context.Context, user authmodels.User, sess
 		CountryCode:    session.CountryCode,
 		City:           session.City,
 	})
-	return pgutil.Wrap("register user", err, nil, models.ErrEmailTaken)
+	return utils.Wrap("register user", err, nil, models.ErrEmailTaken)
 }
 
 func (r *AuthStore) RegisterOAuthUser(ctx context.Context, in RegisterOAuthUserInput) error {
@@ -46,18 +45,18 @@ func (r *AuthStore) RegisterOAuthUser(ctx context.Context, in RegisterOAuthUserI
 		IdentityID:        in.IdentityID,
 		Email:             user.Email,
 		Username:          user.Username,
-		EmailVerifiedAt:   pgutil.Timestamp(in.EmailVerifiedAt),
-		FirstName:         pgutil.Text(user.FirstName),
-		LastName:          pgutil.Text(user.LastName),
-		Name:              pgutil.Text(user.Name),
-		AvatarUrl:         pgutil.Text(user.AvatarURL),
-		Bio:               pgutil.Text(user.Bio),
-		BannerUrl:         pgutil.Text(user.BannerURL),
+		EmailVerifiedAt:   utils.Timestamp(in.EmailVerifiedAt),
+		FirstName:         utils.Text(user.FirstName),
+		LastName:          utils.Text(user.LastName),
+		Name:              utils.Text(user.Name),
+		AvatarUrl:         utils.Text(user.AvatarURL),
+		Bio:               utils.Text(user.Bio),
+		BannerUrl:         utils.Text(user.BannerURL),
 		Provider:          string(in.Provider),
 		ProviderAccountID: in.ProviderAccountID,
 		SessionID:         session.ID,
-		ExpiresAt:         pgutil.Timestamp(session.ExpiresAt),
-		IpAddress:         inetValue(session.IPAddress),
+		ExpiresAt:         utils.Timestamp(session.ExpiresAt),
+		IpAddress:         utils.InetValue(session.IPAddress),
 		UserAgent:         session.UserAgent,
 		Browser:           session.Browser,
 		BrowserVersion:    session.BrowserVersion,
@@ -66,12 +65,5 @@ func (r *AuthStore) RegisterOAuthUser(ctx context.Context, in RegisterOAuthUserI
 		CountryCode:       session.CountryCode,
 		City:              session.City,
 	})
-	return pgutil.Wrap("register oauth user", err, nil, models.ErrConflict)
-}
-
-func inetValue(ip netip.Addr) netip.Addr {
-	if !ip.IsValid() {
-		return netip.IPv4Unspecified()
-	}
-	return ip.Unmap()
+	return utils.Wrap("register oauth user", err, nil, models.ErrConflict)
 }
