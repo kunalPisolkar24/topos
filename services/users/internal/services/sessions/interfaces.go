@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 )
 
 type UserCacheInvalidator interface {
@@ -16,6 +16,6 @@ type SessionService interface {
 	Logout(ctx context.Context, userID, sessionID uuid.UUID) error
 	LogoutAll(ctx context.Context, userID uuid.UUID) error
 	RevokeSession(ctx context.Context, userID, sessionID uuid.UUID) error
-	ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error)
+	ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]sessionsmodels.SessionSummary, error)
 	Cleanup(ctx context.Context, batchLimit int) (int, error)
 }

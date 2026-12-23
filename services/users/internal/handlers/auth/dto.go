@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"time"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 )
 
 type userDTO struct {
@@ -25,7 +25,7 @@ type cleanupRequest struct {
 	BatchLimit int `json:"batch_limit"`
 }
 
-func userResponse(user authmodels.User) userDTO {
+func userResponse(user usersmodels.User) userDTO {
 	return userDTO{
 		ID:            user.ID.String(),
 		Email:         user.Email,

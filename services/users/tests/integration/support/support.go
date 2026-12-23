@@ -29,7 +29,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/graph"
 	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
 	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
@@ -261,9 +262,9 @@ func NewRepo(t testing.TB) *repository.Postgres {
 }
 
 // TestUser builds a user fixture with a derived username.
-func TestUser(email string) authmodels.User {
+func TestUser(email string) usersmodels.User {
 	username, _, _ := strings.Cut(email, "@")
-	return authmodels.User{
+	return usersmodels.User{
 		ID:           uuid.New(),
 		Email:        email,
 		Username:     username,
@@ -275,8 +276,8 @@ func TestUser(email string) authmodels.User {
 }
 
 // TestSession builds a session fixture for the given user.
-func TestSession(userID uuid.UUID, expiresAt time.Time) authmodels.Session {
-	return authmodels.Session{
+func TestSession(userID uuid.UUID, expiresAt time.Time) sessionsmodels.Session {
+	return sessionsmodels.Session{
 		ID:         uuid.New(),
 		UserID:     userID,
 		ExpiresAt:  expiresAt,

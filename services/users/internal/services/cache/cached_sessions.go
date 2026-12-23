@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
@@ -24,14 +24,14 @@ type CachedSessions struct {
 
 var _ sessionsrepo.SessionRepository = (*CachedSessions)(nil)
 
-func (s *CachedSessions) GetSessionByID(ctx context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
+func (s *CachedSessions) GetSessionByID(ctx context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
 	resource := keys.SessionResource(id.String())
-	return coalescer.Coalesce(s.flights, ctx, keys.FlightKey("session", resource), func(ctx context.Context) (authmodels.SessionLookup, error) {
+	return coalescer.Coalesce(s.flights, ctx, keys.FlightKey("session", resource), func(ctx context.Context) (sessionsmodels.SessionLookup, error) {
 		return s.read(ctx, resource, id)
 	})
 }
 
-func (s *CachedSessions) CreateSession(ctx context.Context, session authmodels.Session) error {
+func (s *CachedSessions) CreateSession(ctx context.Context, session sessionsmodels.Session) error {
 	return s.query(ctx, func(ctx context.Context) error {
 		return s.repo.CreateSession(ctx, session)
 	})
@@ -43,8 +43,8 @@ func (s *CachedSessions) TouchSession(ctx context.Context, in sessionsrepo.Touch
 	})
 }
 
-func (s *CachedSessions) ListSessionsForUser(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error) {
-	return within(ctx, s.queryTimeout, func(ctx context.Context) ([]authmodels.SessionSummary, error) {
+func (s *CachedSessions) ListSessionsForUser(ctx context.Context, userID, currentID uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
+	return within(ctx, s.queryTimeout, func(ctx context.Context) ([]sessionsmodels.SessionSummary, error) {
 		return s.repo.ListSessionsForUser(ctx, userID, currentID)
 	})
 }
@@ -88,19 +88,19 @@ func (s *CachedSessions) CleanupExpiredSessions(ctx context.Context, limit int) 
 	})
 }
 
-func (s *CachedSessions) read(ctx context.Context, resource string, id uuid.UUID) (authmodels.SessionLookup, error) {
+func (s *CachedSessions) read(ctx context.Context, resource string, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
 	return readThrough(ctx, &s.base, resource, models.ErrInvalidToken,
-		func(ctx context.Context) (authmodels.SessionLookup, bool) {
+		func(ctx context.Context) (sessionsmodels.SessionLookup, bool) {
 			lookup, epoch, ok := s.cached(ctx, resource)
 			if !ok || !s.epochMatches(ctx, lookup.Session.UserID, epoch) {
-				return authmodels.SessionLookup{}, false
+				return sessionsmodels.SessionLookup{}, false
 			}
 			return lookup, true
 		},
-		func(ctx context.Context) (authmodels.SessionLookup, error) {
+		func(ctx context.Context) (sessionsmodels.SessionLookup, error) {
 			return s.repo.GetSessionByID(ctx, id)
 		},
-		func(ctx context.Context, lookup authmodels.SessionLookup) {
+		func(ctx context.Context, lookup sessionsmodels.SessionLookup) {
 			if lookup.Session.RevokedAt.Valid || !lookup.Session.ExpiresAt.After(time.Now()) {
 				s.markMissing(ctx, resource)
 				return
@@ -113,22 +113,22 @@ func (s *CachedSessions) read(ctx context.Context, resource string, id uuid.UUID
 	)
 }
 
-func (s *CachedSessions) cached(ctx context.Context, resource string) (authmodels.SessionLookup, string, bool) {
+func (s *CachedSessions) cached(ctx context.Context, resource string) (sessionsmodels.SessionLookup, string, bool) {
 	start := time.Now()
 	var entry sessionEnvelope
 	found, err := s.store.Get(ctx, keys.DataKey(resource), &entry)
 	if err != nil {
 		s.recordCache(observability.CacheOperationSessionGet, observability.CacheError, start)
 		s.logger.Warn("cache: session read failed", zap.String("key", resource), zap.Error(err))
-		return authmodels.SessionLookup{}, "", false
+		return sessionsmodels.SessionLookup{}, "", false
 	}
 	if !found || entry.Version != sessionEnvelopeVersion {
 		s.recordCache(observability.CacheOperationSessionGet, observability.CacheMiss, start)
-		return authmodels.SessionLookup{}, "", false
+		return sessionsmodels.SessionLookup{}, "", false
 	}
 	if entry.Lookup.Session.RevokedAt.Valid || !entry.Lookup.Session.ExpiresAt.After(time.Now()) {
 		s.recordCache(observability.CacheOperationSessionGet, observability.CacheMiss, start)
-		return authmodels.SessionLookup{}, "", false
+		return sessionsmodels.SessionLookup{}, "", false
 	}
 	s.recordCache(observability.CacheOperationSessionGet, observability.CacheHit, start)
 	return entry.Lookup, entry.Epoch, true
@@ -163,7 +163,7 @@ func (s *CachedSessions) epoch(ctx context.Context, userID uuid.UUID) (string, e
 	return value, nil
 }
 
-func (s *CachedSessions) putSession(ctx context.Context, resource string, lookup authmodels.SessionLookup) {
+func (s *CachedSessions) putSession(ctx context.Context, resource string, lookup sessionsmodels.SessionLookup) {
 	ttl := min(keys.SessionTTL, time.Until(lookup.Session.ExpiresAt))
 	if ttl <= 0 {
 		return

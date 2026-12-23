@@ -9,15 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
 )
 
-func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.User, error) {
+func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (usersmodels.User, error) {
 	row, err := r.queries.GetUserByID(ctx, id)
 	if err != nil {
-		return authmodels.User{}, utils.Wrap("get user by id", err, models.ErrNotFound, nil)
+		return usersmodels.User{}, utils.Wrap("get user by id", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -26,10 +26,10 @@ func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.U
 	), nil
 }
 
-func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (authmodels.User, error) {
+func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (usersmodels.User, error) {
 	row, err := r.queries.GetUserByEmail(ctx, email)
 	if err != nil {
-		return authmodels.User{}, utils.Wrap("get user by email", err, models.ErrNotFound, nil)
+		return usersmodels.User{}, utils.Wrap("get user by email", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -38,10 +38,10 @@ func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (authmodel
 	), nil
 }
 
-func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
+func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (usersmodels.User, error) {
 	row, err := r.queries.GetUserByUsername(ctx, username)
 	if err != nil {
-		return authmodels.User{}, utils.Wrap("get user by username", err, models.ErrNotFound, nil)
+		return usersmodels.User{}, utils.Wrap("get user by username", err, models.ErrNotFound, nil)
 	}
 	return userFrom(
 		row.ID, row.Email, row.Username, row.Name, row.FirstName, row.LastName,
@@ -50,12 +50,12 @@ func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (aut
 	), nil
 }
 
-func (r *UserStore) GetCredentialsByEmail(ctx context.Context, email string) (authmodels.Credentials, error) {
+func (r *UserStore) GetCredentialsByEmail(ctx context.Context, email string) (usersmodels.Credentials, error) {
 	row, err := r.queries.GetCredentialsByEmail(ctx, email)
 	if err != nil {
-		return authmodels.Credentials{}, utils.Wrap("get credentials by email", err, models.ErrNotFound, nil)
+		return usersmodels.Credentials{}, utils.Wrap("get credentials by email", err, models.ErrNotFound, nil)
 	}
-	return authmodels.Credentials{
+	return usersmodels.Credentials{
 		UserID:       row.UserID,
 		PasswordHash: row.PasswordHash,
 	}, nil
@@ -88,8 +88,8 @@ func userFrom(
 	email, username, name, firstName, lastName, avatarURL, bio, bannerURL string,
 	verifiedAt pgtype.Timestamptz,
 	createdAt, updatedAt pgtype.Timestamptz,
-) authmodels.User {
-	return authmodels.User{
+) usersmodels.User {
+	return usersmodels.User{
 		ID:              id,
 		Email:           email,
 		Username:        username,

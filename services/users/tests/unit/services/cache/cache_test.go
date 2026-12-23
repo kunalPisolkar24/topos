@@ -14,6 +14,8 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
@@ -89,9 +91,9 @@ type fakeRepo struct {
 	updateErr        error
 	verifyErr        error
 	registerOAuthErr error
-	users            map[uuid.UUID]authmodels.User
+	users            map[uuid.UUID]usersmodels.User
 	byEmail          map[string]uuid.UUID
-	sessions         map[uuid.UUID]authmodels.Session
+	sessions         map[uuid.UUID]sessionsmodels.Session
 	identities       map[string]authmodels.Identity
 	calls            map[string]int
 }
@@ -102,9 +104,9 @@ func identityKey(provider authmodels.Provider, accountID string) string {
 
 func newFakeRepo() *fakeRepo {
 	return &fakeRepo{
-		users:      map[uuid.UUID]authmodels.User{},
+		users:      map[uuid.UUID]usersmodels.User{},
 		byEmail:    map[string]uuid.UUID{},
-		sessions:   map[uuid.UUID]authmodels.Session{},
+		sessions:   map[uuid.UUID]sessionsmodels.Session{},
 		identities: map[string]authmodels.Identity{},
 		calls:      map[string]int{},
 	}
@@ -112,52 +114,52 @@ func newFakeRepo() *fakeRepo {
 
 func (f *fakeRepo) inc(method string) { f.calls[method]++ }
 
-func (f *fakeRepo) seedUser(user authmodels.User) {
+func (f *fakeRepo) seedUser(user usersmodels.User) {
 	f.users[user.ID] = user
 	f.byEmail[user.Email] = user.ID
 }
 
-func (f *fakeRepo) GetUserByID(_ context.Context, id uuid.UUID) (authmodels.User, error) {
+func (f *fakeRepo) GetUserByID(_ context.Context, id uuid.UUID) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.getUserErr != nil {
-		return authmodels.User{}, f.getUserErr
+		return usersmodels.User{}, f.getUserErr
 	}
 	f.inc("GetUserByID")
 	user, ok := f.users[id]
 	if !ok {
-		return authmodels.User{}, models.ErrNotFound
+		return usersmodels.User{}, models.ErrNotFound
 	}
 	return user, nil
 }
 
-func (f *fakeRepo) GetUserByEmail(_ context.Context, email string) (authmodels.User, error) {
+func (f *fakeRepo) GetUserByEmail(_ context.Context, email string) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.getByEmailErr != nil {
-		return authmodels.User{}, f.getByEmailErr
+		return usersmodels.User{}, f.getByEmailErr
 	}
 	f.inc("GetUserByEmail")
 	id, ok := f.byEmail[email]
 	if !ok {
-		return authmodels.User{}, models.ErrNotFound
+		return usersmodels.User{}, models.ErrNotFound
 	}
 	return f.users[id], nil
 }
 
-func (f *fakeRepo) GetCredentialsByEmail(_ context.Context, email string) (authmodels.Credentials, error) {
+func (f *fakeRepo) GetCredentialsByEmail(_ context.Context, email string) (usersmodels.Credentials, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inc("GetCredentialsByEmail")
 	id, ok := f.byEmail[email]
 	if !ok {
-		return authmodels.Credentials{}, models.ErrNotFound
+		return usersmodels.Credentials{}, models.ErrNotFound
 	}
 	user := f.users[id]
-	return authmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
+	return usersmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
 }
 
-func (f *fakeRepo) GetUserByUsername(_ context.Context, username string) (authmodels.User, error) {
+func (f *fakeRepo) GetUserByUsername(_ context.Context, username string) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inc("GetUserByUsername")
@@ -166,7 +168,7 @@ func (f *fakeRepo) GetUserByUsername(_ context.Context, username string) (authmo
 			return user, nil
 		}
 	}
-	return authmodels.User{}, models.ErrNotFound
+	return usersmodels.User{}, models.ErrNotFound
 }
 
 func (f *fakeRepo) UpdateUserProfile(_ context.Context, in usersrepo.UpdateUserProfileInput) error {
@@ -221,7 +223,7 @@ func (f *fakeRepo) SetEmailVerified(_ context.Context, id uuid.UUID, at time.Tim
 	return nil
 }
 
-func (f *fakeRepo) RegisterUser(context.Context, authmodels.User, authmodels.Session, uuid.UUID) error {
+func (f *fakeRepo) RegisterUser(context.Context, usersmodels.User, sessionsmodels.Session, uuid.UUID) error {
 	return nil
 }
 
@@ -242,7 +244,7 @@ func (f *fakeRepo) RegisterOAuthUser(_ context.Context, in authrepo.RegisterOAut
 	return nil
 }
 
-func (f *fakeRepo) CreateSession(_ context.Context, session authmodels.Session) error {
+func (f *fakeRepo) CreateSession(_ context.Context, session sessionsmodels.Session) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inc("CreateSession")
@@ -250,15 +252,15 @@ func (f *fakeRepo) CreateSession(_ context.Context, session authmodels.Session) 
 	return nil
 }
 
-func (f *fakeRepo) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
+func (f *fakeRepo) GetSessionByID(_ context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inc("GetSessionByID")
 	session, ok := f.sessions[id]
 	if !ok {
-		return authmodels.SessionLookup{}, models.ErrNotFound
+		return sessionsmodels.SessionLookup{}, models.ErrNotFound
 	}
-	return authmodels.SessionLookup{Session: session}, nil
+	return sessionsmodels.SessionLookup{Session: session}, nil
 }
 
 func (f *fakeRepo) TouchSession(_ context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
@@ -279,14 +281,14 @@ func (f *fakeRepo) TouchSession(_ context.Context, in sessionsrepo.TouchSessionI
 	return true, nil
 }
 
-func (f *fakeRepo) ListSessionsForUser(_ context.Context, userID, _ uuid.UUID) ([]authmodels.SessionSummary, error) {
+func (f *fakeRepo) ListSessionsForUser(_ context.Context, userID, _ uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inc("ListSessionsForUser")
-	var out []authmodels.SessionSummary
+	var out []sessionsmodels.SessionSummary
 	for _, session := range f.sessions {
 		if session.UserID == userID {
-			out = append(out, authmodels.SessionSummary{ID: session.ID, ExpiresAt: session.ExpiresAt})
+			out = append(out, sessionsmodels.SessionSummary{ID: session.ID, ExpiresAt: session.ExpiresAt})
 		}
 	}
 	return out, nil
@@ -346,16 +348,16 @@ func (heldLocker) Acquire(context.Context, string, time.Duration) (string, error
 
 func (heldLocker) Release(context.Context, string, string) error { return nil }
 
-func testUser(email string) authmodels.User {
-	return authmodels.User{
+func testUser(email string) usersmodels.User {
+	return usersmodels.User{
 		ID: uuid.New(), Email: email, Username: "ada_lovelace",
 		PasswordHash: sql.NullString{String: "hash", Valid: true},
 		CreatedAt:    time.Now(), UpdatedAt: time.Now(),
 	}
 }
 
-func testSession(userID uuid.UUID) authmodels.Session {
-	return authmodels.Session{
+func testSession(userID uuid.UUID) sessionsmodels.Session {
+	return sessionsmodels.Session{
 		ID: uuid.New(), UserID: userID,
 		ExpiresAt: time.Now().Add(time.Hour), CreatedAt: time.Now(), DeviceType: "desktop",
 	}
@@ -801,7 +803,7 @@ func TestCachedSessionsLockedDoubleCheckHit(t *testing.T) {
 		envelope := map[string]any{
 			"v": 2,
 			"e": "",
-			"l": authmodels.SessionLookup{Session: session},
+			"l": sessionsmodels.SessionLookup{Session: session},
 		}
 		_ = store.Set(context.Background(), keys.DataKey(resource), envelope, time.Minute)
 	}}
@@ -871,7 +873,7 @@ func TestCachedSessionsVersionMismatchAndMissingMarker(t *testing.T) {
 	cached := newCachedSessions(repo, store)
 
 	resource := keys.SessionResource(session.ID.String())
-	stale := map[string]any{"v": 1, "e": "", "l": authmodels.SessionLookup{Session: session}}
+	stale := map[string]any{"v": 1, "e": "", "l": sessionsmodels.SessionLookup{Session: session}}
 	if err := store.Set(ctx, keys.DataKey(resource), stale, time.Minute); err != nil {
 		t.Fatalf("seed stale envelope: %v", err)
 	}

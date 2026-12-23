@@ -85,7 +85,7 @@ services/users/
 │   ├── repository/          sqlc-backed Postgres stores (auth/, users/, sessions/), transactions, utils
 │   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
-│   └── models/              sentinel errors; auth/ shapes and rules
+│   └── models/              sentinel errors; auth/, users/, sessions/ shapes and rules
 ├── database/                migrations/ (paired SQL functions) + queries/ (sqlc) + sqlc.yaml
 ├── graph/                   GraphQL schema (schema.graphqls) + gqlgen federation server + resolvers
 ├── infra/                   compose/ stacks, environments/ env templates

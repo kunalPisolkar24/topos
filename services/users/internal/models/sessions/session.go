@@ -1,4 +1,4 @@
-package auth
+package sessions
 
 import (
 	"database/sql"

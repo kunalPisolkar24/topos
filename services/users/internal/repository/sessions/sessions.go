@@ -6,12 +6,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
 )
 
-func (r *SessionStore) CreateSession(ctx context.Context, session authmodels.Session) error {
+func (r *SessionStore) CreateSession(ctx context.Context, session sessionsmodels.Session) error {
 	err := r.queries.CreateSession(ctx, sqlc.CreateSessionParams{
 		ID:             session.ID,
 		UserID:         session.UserID,
@@ -28,13 +28,13 @@ func (r *SessionStore) CreateSession(ctx context.Context, session authmodels.Ses
 	return utils.Wrap("create session", err, nil, nil)
 }
 
-func (r *SessionStore) GetSessionByID(ctx context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
+func (r *SessionStore) GetSessionByID(ctx context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
 	row, err := r.queries.GetSessionByID(ctx, id)
 	if err != nil {
-		return authmodels.SessionLookup{}, utils.Wrap("get session by id", err, models.ErrInvalidToken, nil)
+		return sessionsmodels.SessionLookup{}, utils.Wrap("get session by id", err, models.ErrInvalidToken, nil)
 	}
-	return authmodels.SessionLookup{
-		Session: authmodels.Session{
+	return sessionsmodels.SessionLookup{
+		Session: sessionsmodels.Session{
 			ID:             row.ID,
 			UserID:         row.UserID,
 			ExpiresAt:      row.ExpiresAt.Time,
@@ -67,14 +67,14 @@ func (r *SessionStore) TouchSession(ctx context.Context, in TouchSessionInput) (
 	return touched, nil
 }
 
-func (r *SessionStore) ListSessionsForUser(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error) {
+func (r *SessionStore) ListSessionsForUser(ctx context.Context, userID, currentID uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
 	rows, err := r.queries.ListSessionsForUser(ctx, sqlc.ListSessionsForUserParams{UserID: userID, CurrentID: currentID})
 	if err != nil {
 		return nil, utils.Wrap("list sessions for user", err, nil, nil)
 	}
-	sessions := make([]authmodels.SessionSummary, 0, len(rows))
+	sessions := make([]sessionsmodels.SessionSummary, 0, len(rows))
 	for _, row := range rows {
-		sessions = append(sessions, authmodels.SessionSummary{
+		sessions = append(sessions, sessionsmodels.SessionSummary{
 			ID:             row.ID,
 			CreatedAt:      row.CreatedAt.Time,
 			LastSeenAt:     row.LastSeenAt.Time,

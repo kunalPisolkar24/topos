@@ -11,6 +11,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 )
 
@@ -33,7 +35,7 @@ func deref(s *string) string {
 	return *s
 }
 
-func userModel(user authmodels.User) *model.User {
+func userModel(user usersmodels.User) *model.User {
 	return &model.User{
 		ID:            user.ID.String(),
 		Email:         user.Email,
@@ -56,7 +58,7 @@ func authPayloadModel(session authsvc.AuthSession) *model.AuthPayload {
 	}
 }
 
-func sessionModel(session authmodels.SessionSummary, currentID uuid.UUID) *model.Session {
+func sessionModel(session sessionsmodels.SessionSummary, currentID uuid.UUID) *model.Session {
 	ip := ""
 	if session.IPAddress.IsValid() {
 		ip = session.IPAddress.String()

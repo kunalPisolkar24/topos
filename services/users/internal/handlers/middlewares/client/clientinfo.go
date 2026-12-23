@@ -6,24 +6,24 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/device"
 )
 
 type clientInfoContextKey struct{}
 
-func ClientInfoFrom(ctx context.Context) authmodels.ClientInfo {
-	info, _ := ctx.Value(clientInfoContextKey{}).(authmodels.ClientInfo)
+func ClientInfoFrom(ctx context.Context) sessionsmodels.ClientInfo {
+	info, _ := ctx.Value(clientInfoContextKey{}).(sessionsmodels.ClientInfo)
 	return info
 }
 
-func clientInfo(header http.Header, peerAddr string) authmodels.ClientInfo {
+func clientInfo(header http.Header, peerAddr string) sessionsmodels.ClientInfo {
 	raw := header.Get(clientUserAgentHeader)
 	if raw == "" {
 		raw = header.Get(userAgentHeader)
 	}
 	parsed := device.Describe(raw)
-	return authmodels.ClientInfo{
+	return sessionsmodels.ClientInfo{
 		IPAddress:      parseIP(IPFrom(header, peerAddr)),
 		UserAgent:      raw,
 		Browser:        parsed.Browser,

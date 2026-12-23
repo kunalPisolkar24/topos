@@ -14,6 +14,8 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
@@ -31,9 +33,9 @@ type fakeStore struct {
 	setVerifiedErr    error
 	getUserErr        error
 	getSessionErr     error
-	users             map[uuid.UUID]authmodels.User
+	users             map[uuid.UUID]usersmodels.User
 	byEmail           map[string]uuid.UUID
-	sessions          map[uuid.UUID]authmodels.Session
+	sessions          map[uuid.UUID]sessionsmodels.Session
 	identities        map[string]authmodels.Identity
 	registerErr       error
 	credErr           error
@@ -48,9 +50,9 @@ type fakeStore struct {
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
-		users:      map[uuid.UUID]authmodels.User{},
+		users:      map[uuid.UUID]usersmodels.User{},
 		byEmail:    map[string]uuid.UUID{},
-		sessions:   map[uuid.UUID]authmodels.Session{},
+		sessions:   map[uuid.UUID]sessionsmodels.Session{},
 		identities: map[string]authmodels.Identity{},
 	}
 }
@@ -59,47 +61,47 @@ func identityKey(provider authmodels.Provider, account string) string {
 	return string(provider) + "|" + account
 }
 
-func (f *fakeStore) GetUserByID(_ context.Context, id uuid.UUID) (authmodels.User, error) {
+func (f *fakeStore) GetUserByID(_ context.Context, id uuid.UUID) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.getUserErr != nil {
-		return authmodels.User{}, f.getUserErr
+		return usersmodels.User{}, f.getUserErr
 	}
 	user, ok := f.users[id]
 	if !ok {
-		return authmodels.User{}, models.ErrNotFound
+		return usersmodels.User{}, models.ErrNotFound
 	}
 	return user, nil
 }
 
-func (f *fakeStore) GetUserByEmail(_ context.Context, email string) (authmodels.User, error) {
+func (f *fakeStore) GetUserByEmail(_ context.Context, email string) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.getByEmailErr != nil {
-		return authmodels.User{}, f.getByEmailErr
+		return usersmodels.User{}, f.getByEmailErr
 	}
 	id, ok := f.byEmail[email]
 	if !ok {
-		return authmodels.User{}, models.ErrNotFound
+		return usersmodels.User{}, models.ErrNotFound
 	}
 	return f.users[id], nil
 }
 
-func (f *fakeStore) GetCredentialsByEmail(_ context.Context, email string) (authmodels.Credentials, error) {
+func (f *fakeStore) GetCredentialsByEmail(_ context.Context, email string) (usersmodels.Credentials, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.credErr != nil {
-		return authmodels.Credentials{}, f.credErr
+		return usersmodels.Credentials{}, f.credErr
 	}
 	id, ok := f.byEmail[email]
 	if !ok {
-		return authmodels.Credentials{}, models.ErrNotFound
+		return usersmodels.Credentials{}, models.ErrNotFound
 	}
 	user := f.users[id]
-	return authmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
+	return usersmodels.Credentials{UserID: user.ID, PasswordHash: user.PasswordHash.String}, nil
 }
 
-func (f *fakeStore) GetUserByUsername(_ context.Context, username string) (authmodels.User, error) {
+func (f *fakeStore) GetUserByUsername(_ context.Context, username string) (usersmodels.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, user := range f.users {
@@ -107,7 +109,7 @@ func (f *fakeStore) GetUserByUsername(_ context.Context, username string) (authm
 			return user, nil
 		}
 	}
-	return authmodels.User{}, models.ErrNotFound
+	return usersmodels.User{}, models.ErrNotFound
 }
 
 func (f *fakeStore) UpdateUserProfile(_ context.Context, in usersrepo.UpdateUserProfileInput) error {
@@ -160,7 +162,7 @@ func (f *fakeStore) SetEmailVerified(_ context.Context, id uuid.UUID, at time.Ti
 	return nil
 }
 
-func (f *fakeStore) RegisterUser(_ context.Context, user authmodels.User, session authmodels.Session, _ uuid.UUID) error {
+func (f *fakeStore) RegisterUser(_ context.Context, user usersmodels.User, session sessionsmodels.Session, _ uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.registerErr != nil {
@@ -202,7 +204,7 @@ func (f *fakeStore) RegisterOAuthUser(_ context.Context, in authrepo.RegisterOAu
 	return nil
 }
 
-func (f *fakeStore) CreateSession(_ context.Context, session authmodels.Session) error {
+func (f *fakeStore) CreateSession(_ context.Context, session sessionsmodels.Session) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.createSessionErr != nil {
@@ -212,17 +214,17 @@ func (f *fakeStore) CreateSession(_ context.Context, session authmodels.Session)
 	return nil
 }
 
-func (f *fakeStore) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
+func (f *fakeStore) GetSessionByID(_ context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.getSessionErr != nil {
-		return authmodels.SessionLookup{}, f.getSessionErr
+		return sessionsmodels.SessionLookup{}, f.getSessionErr
 	}
 	session, ok := f.sessions[id]
 	if !ok {
-		return authmodels.SessionLookup{}, models.ErrNotFound
+		return sessionsmodels.SessionLookup{}, models.ErrNotFound
 	}
-	return authmodels.SessionLookup{Session: session}, nil
+	return sessionsmodels.SessionLookup{Session: session}, nil
 }
 
 func (f *fakeStore) TouchSession(_ context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
@@ -239,14 +241,14 @@ func (f *fakeStore) TouchSession(_ context.Context, in sessionsrepo.TouchSession
 	return true, nil
 }
 
-func (f *fakeStore) ListSessionsForUser(_ context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error) {
+func (f *fakeStore) ListSessionsForUser(_ context.Context, userID, currentID uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lastCurrentID = currentID
-	var out []authmodels.SessionSummary
+	var out []sessionsmodels.SessionSummary
 	for _, session := range f.sessions {
 		if session.UserID == userID {
-			out = append(out, authmodels.SessionSummary{ID: session.ID, ExpiresAt: session.ExpiresAt})
+			out = append(out, sessionsmodels.SessionSummary{ID: session.ID, ExpiresAt: session.ExpiresAt})
 		}
 	}
 	return out, nil
@@ -357,8 +359,8 @@ func newServices(t *testing.T, store *fakeStore) (authsvc.AuthService, usersvc.U
 	return authService, userService, sessionService
 }
 
-func clientInfo() authmodels.ClientInfo {
-	return authmodels.ClientInfo{DeviceType: "desktop"}
+func clientInfo() sessionsmodels.ClientInfo {
+	return sessionsmodels.ClientInfo{DeviceType: "desktop"}
 }
 
 func TestRegisterAndLogin(t *testing.T) {
@@ -1112,7 +1114,7 @@ func TestOAuthErrorBranches(t *testing.T) {
 	}
 	seedUser := func(store *fakeStore, email string, verified bool) uuid.UUID {
 		id := uuid.New()
-		user := authmodels.User{ID: id, Email: email}
+		user := usersmodels.User{ID: id, Email: email}
 		if verified {
 			user.EmailVerifiedAt = sql.NullTime{Time: time.Now(), Valid: true}
 		}

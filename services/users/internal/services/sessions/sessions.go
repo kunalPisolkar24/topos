@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
@@ -24,7 +24,7 @@ func (s *sessionService) Logout(ctx context.Context, userID, sessionID uuid.UUID
 	return s.invalidateCache(ctx, userID)
 }
 
-func (s *sessionService) ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]authmodels.SessionSummary, error) {
+func (s *sessionService) ListSessions(ctx context.Context, userID, currentID uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
 	return s.sessions.ListSessionsForUser(ctx, userID, currentID)
 }
 

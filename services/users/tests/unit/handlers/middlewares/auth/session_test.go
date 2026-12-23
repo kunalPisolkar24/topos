@@ -15,7 +15,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 )
 
@@ -25,8 +25,8 @@ type modeSessions struct {
 	mode string
 }
 
-func (m modeSessions) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
-	session := authmodels.Session{
+func (m modeSessions) GetSessionByID(_ context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
+	session := sessionsmodels.Session{
 		ID: id, UserID: testUserID, ExpiresAt: time.Now().Add(time.Hour),
 	}
 	switch m.mode {
@@ -35,11 +35,11 @@ func (m modeSessions) GetSessionByID(_ context.Context, id uuid.UUID) (authmodel
 	case "expired":
 		session.ExpiresAt = time.Now().Add(-time.Hour)
 	case "internal":
-		return authmodels.SessionLookup{}, errors.New("db down")
+		return sessionsmodels.SessionLookup{}, errors.New("db down")
 	case "notfound":
-		return authmodels.SessionLookup{}, models.ErrNotFound
+		return sessionsmodels.SessionLookup{}, models.ErrNotFound
 	}
-	return authmodels.SessionLookup{Session: session}, nil
+	return sessionsmodels.SessionLookup{Session: session}, nil
 }
 
 type recordingTelemetry struct {

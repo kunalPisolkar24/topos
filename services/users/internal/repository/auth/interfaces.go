@@ -6,6 +6,8 @@ import (
 	"github.com/google/uuid"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 )
 
 type AuthIdentityRepository interface {
@@ -15,6 +17,6 @@ type AuthIdentityRepository interface {
 }
 
 type RegistrationRepository interface {
-	RegisterUser(ctx context.Context, user authmodels.User, session authmodels.Session, identityID uuid.UUID) error
+	RegisterUser(ctx context.Context, user usersmodels.User, session sessionsmodels.Session, identityID uuid.UUID) error
 	RegisterOAuthUser(ctx context.Context, in RegisterOAuthUserInput) error
 }

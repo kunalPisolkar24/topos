@@ -20,7 +20,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
@@ -35,25 +36,25 @@ var (
 )
 
 type stubUserService struct {
-	user authmodels.User
+	user usersmodels.User
 }
 
-func (s stubUserService) GetMe(_ context.Context, id uuid.UUID) (authmodels.User, error) {
+func (s stubUserService) GetMe(_ context.Context, id uuid.UUID) (usersmodels.User, error) {
 	if id != s.user.ID {
-		return authmodels.User{}, models.ErrNotFound
+		return usersmodels.User{}, models.ErrNotFound
 	}
 	return s.user, nil
 }
-func (s stubUserService) UpdateProfile(context.Context, uuid.UUID, usersvc.UpdateProfileInput) (authmodels.User, error) {
+func (s stubUserService) UpdateProfile(context.Context, uuid.UUID, usersvc.UpdateProfileInput) (usersmodels.User, error) {
 	return s.user, nil
 }
 
 type stubSessionService struct {
-	sessions []authmodels.SessionSummary
+	sessions []sessionsmodels.SessionSummary
 }
 
 func (s stubSessionService) Logout(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-func (s stubSessionService) ListSessions(context.Context, uuid.UUID, uuid.UUID) ([]authmodels.SessionSummary, error) {
+func (s stubSessionService) ListSessions(context.Context, uuid.UUID, uuid.UUID) ([]sessionsmodels.SessionSummary, error) {
 	return s.sessions, nil
 }
 func (s stubSessionService) RevokeSession(context.Context, uuid.UUID, uuid.UUID) error { return nil }
@@ -62,8 +63,8 @@ func (s stubSessionService) Cleanup(context.Context, int) (int, error)          
 
 type stubSessions struct{}
 
-func (stubSessions) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
-	return authmodels.SessionLookup{Session: authmodels.Session{
+func (stubSessions) GetSessionByID(_ context.Context, id uuid.UUID) (sessionsmodels.SessionLookup, error) {
+	return sessionsmodels.SessionLookup{Session: sessionsmodels.Session{
 		ID: id, UserID: testUserID, ExpiresAt: time.Now().Add(time.Hour),
 	}}, nil
 }
@@ -134,7 +135,7 @@ func postGraphQL(t *testing.T, baseURL, query string, variables map[string]any, 
 func newGraphStack(t *testing.T, telemetry observability.Telemetry, limiter limiter.Limiter) string {
 	t.Helper()
 	users := stubUserService{
-		user: authmodels.User{
+		user: usersmodels.User{
 			ID:              testUserID,
 			Email:           "ada@example.com",
 			Username:        "ada_lovelace",
@@ -142,7 +143,7 @@ func newGraphStack(t *testing.T, telemetry observability.Telemetry, limiter limi
 			CreatedAt:       time.Now(),
 		},
 	}
-	sessions := stubSessionService{sessions: []authmodels.SessionSummary{{ID: testSessionID}}}
+	sessions := stubSessionService{sessions: []sessionsmodels.SessionSummary{{ID: testSessionID}}}
 	rateLimiter := ratelimit.NewRateLimiter(limiter, ratelimit.Limits{Read: 5, Write: 5}, zap.NewNop(), telemetry)
 	gql := graph.NewServer(graph.NewResolver(nil, users, sessions, nil), graph.MiddlewareDeps{Sessions: stubSessions{}, RateLimiter: rateLimiter, Telemetry: telemetry})
 	engine := router.New(router.Dependencies{

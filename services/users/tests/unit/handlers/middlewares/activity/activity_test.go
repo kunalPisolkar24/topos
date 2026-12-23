@@ -14,7 +14,7 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
@@ -26,8 +26,8 @@ var (
 
 type fakeSessions struct{}
 
-func (fakeSessions) GetSessionByID(context.Context, uuid.UUID) (authmodels.SessionLookup, error) {
-	return authmodels.SessionLookup{Session: authmodels.Session{
+func (fakeSessions) GetSessionByID(context.Context, uuid.UUID) (sessionsmodels.SessionLookup, error) {
+	return sessionsmodels.SessionLookup{Session: sessionsmodels.Session{
 		ID: testSessionID, UserID: testUserID, ExpiresAt: time.Now().Add(time.Hour),
 	}}, nil
 }

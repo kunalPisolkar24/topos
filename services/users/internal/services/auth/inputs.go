@@ -7,6 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
@@ -20,19 +21,19 @@ type RegisterInput struct {
 	Username  string
 	FirstName string
 	LastName  string
-	Client    authmodels.ClientInfo
+	Client    sessionsmodels.ClientInfo
 }
 
 type LoginInput struct {
 	Email    string
 	Password string
-	Client   authmodels.ClientInfo
+	Client   sessionsmodels.ClientInfo
 }
 
 type SignInInput struct {
 	Provider   authmodels.Provider
 	Credential string
-	Client     authmodels.ClientInfo
+	Client     sessionsmodels.ClientInfo
 }
 
 type LinkInput struct {

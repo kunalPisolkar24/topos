@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 )
 
 func headerWith(pairs ...string) http.Header {
@@ -45,14 +45,14 @@ func TestIPFromBranches(t *testing.T) {
 }
 
 func TestClientInfoFromEmptyContext(t *testing.T) {
-	if got := client.ClientInfoFrom(context.Background()); got != (authmodels.ClientInfo{}) {
+	if got := client.ClientInfoFrom(context.Background()); got != (sessionsmodels.ClientInfo{}) {
 		t.Fatalf("ClientInfoFrom(empty) = %+v, want zero", got)
 	}
 }
 
 func TestMiddlewareCapturesClientInfo(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	var captured authmodels.ClientInfo
+	var captured sessionsmodels.ClientInfo
 	engine := gin.New()
 	engine.Use(client.Middleware())
 	engine.GET("/thing", func(c *gin.Context) {

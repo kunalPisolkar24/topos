@@ -6,7 +6,8 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
 )
@@ -18,7 +19,7 @@ type CachedRegistrations struct {
 
 var _ authrepo.RegistrationRepository = (*CachedRegistrations)(nil)
 
-func (s *CachedRegistrations) RegisterUser(ctx context.Context, user authmodels.User, session authmodels.Session, identityID uuid.UUID) error {
+func (s *CachedRegistrations) RegisterUser(ctx context.Context, user usersmodels.User, session sessionsmodels.Session, identityID uuid.UUID) error {
 	if err := s.query(ctx, func(ctx context.Context) error {
 		return s.repo.RegisterUser(ctx, user, session, identityID)
 	}); err != nil {
