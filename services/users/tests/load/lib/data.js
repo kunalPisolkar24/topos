@@ -34,6 +34,18 @@ export function oversizedPassword() {
   return "x".repeat(1025);
 }
 
-export function isoTime(ms) {
-  return new Date(ms).toISOString();
+// pickWeighted chooses a label from [weight, label] pairs by weight share.
+export function pickWeighted(pairs) {
+  let total = 0;
+  for (const [weight] of pairs) {
+    total += weight;
+  }
+  let roll = Math.random() * total;
+  for (const [weight, label] of pairs) {
+    roll -= weight;
+    if (roll < 0) {
+      return label;
+    }
+  }
+  return pairs[pairs.length - 1][1];
 }

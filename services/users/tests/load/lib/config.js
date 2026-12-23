@@ -138,7 +138,6 @@ export function getRuntimeConfig() {
       // Mirrors the rig's RATE_LIMIT_WRITE_MAX override in compose.load.yml.
       writeLimit: readPositiveInt("USERS_LOAD_WRITE_LIMIT", 120),
       readBudgetAttempts: readPositiveInt("USERS_LOAD_READ_BUDGET_ATTEMPTS", 400),
-      smokeAttempts: readPositiveInt("USERS_LOAD_SMOKE_ATTEMPTS", 5),
       requestTimeout,
       requestTimeoutMs: parseDurationMs(requestTimeout, "USERS_LOAD_REQUEST_TIMEOUT"),
     };

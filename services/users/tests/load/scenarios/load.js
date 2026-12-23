@@ -84,7 +84,6 @@ function sessionWorkflow(config, common, email) {
 export function loadScenario(data) {
   const config = getRuntimeConfig();
   const suffix = (data && data.suffix) || runSuffix();
-  const stamp = `${suffix}_${exec.scenario.iterationInTest}`;
   const email = uniqueEmail(suffix, String(exec.scenario.iterationInTest));
 
   const common = {

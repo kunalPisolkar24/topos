@@ -19,7 +19,7 @@ import {
   revokeSession,
   userCleanup,
 } from "../lib/api.js";
-import { isoTime, oversizedPassword, runSuffix, uniqueEmail, usernameFromEmail } from "../lib/data.js";
+import { oversizedPassword, runSuffix, uniqueEmail, usernameFromEmail } from "../lib/data.js";
 import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 
 const metrics = createRpcMetrics("users_smoke");

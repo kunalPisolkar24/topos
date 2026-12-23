@@ -93,8 +93,10 @@ profile (`USERS_LOAD_MIX_*`):
 
 Every arrival also pays, on its first authenticated call, the cold session lookup
 (PG read + lock + cache fill) and the session-activity touch update. The unauthenticated
-budget is counted per client IP (Register/Login): with the rig ceiling of 120/min the
-runner tops out at 2 registrations/s, which is exactly the template's peak. A harsher
+budget is counted per client IP (Register and Login both draw it): with the rig ceiling
+of 120/min and ~54% of arrivals also logging in at the default mix, the sustained
+ceiling is ~1.3 arrivals/s. The template's 20s run peaks at 2 arrivals/s but totals
+only ~34 writes — well inside one window — so it never trips. A harsher
 target needs `RATE_LIMIT_WRITE_MAX` raised on the service side and
 `USERS_LOAD_WRITE_LIMIT` mirrored here. A run that hits 429s outside the smoke budget
 rows counts them (`users_load_rate_limited`) and fails — a load test that measures the
@@ -116,7 +118,6 @@ Each knob is one env key read by its consumer with a built-in default
 `USERS_LOAD_PASSWORD` is the per-account password; `USERS_LOAD_WRITE_LIMIT` mirrors
 the target's write ceiling for the smoke budget row;
 `USERS_LOAD_READ_BUDGET_ATTEMPTS` caps the read-budget loop;
-`USERS_LOAD_SMOKE_ATTEMPTS` bounds the smoke retry loops;
 `USERS_LOAD_REQUEST_TIMEOUT` bounds operations;
 `API_URL`/`API_KEY` aim and arm the runner; and the
 `USERS_LOAD_P95_MS`/`P99_MS`/`MIN_SUCCESS_RATE` trio carries the budget. See
