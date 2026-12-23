@@ -1,0 +1,80 @@
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.0", import: ["@key", "@external"])
+
+type User @key(fields: "id") {
+  id: ID!
+  email: String!
+  username: String!
+  name: String
+  firstName: String
+  lastName: String
+  avatarUrl: String
+  bio: String
+  bannerUrl: String
+  emailVerified: Boolean!
+  createdAt: String!
+}
+
+type Session {
+  id: ID!
+  createdAt: String!
+  lastSeenAt: String!
+  expiresAt: String!
+  ipAddress: String!
+  browser: String!
+  browserVersion: String!
+  os: String!
+  deviceType: String!
+  countryCode: String!
+  city: String!
+  current: Boolean!
+}
+
+type AuthPayload {
+  sessionId: ID!
+  user: User!
+}
+
+enum OAuthProvider {
+  GOOGLE
+  GITHUB
+}
+
+type LinkedAccount {
+  provider: OAuthProvider!
+  providerEmail: String
+  connectedAt: String!
+}
+
+input RegisterInput {
+  email: String!
+  password: String!
+  username: String!
+  firstName: String
+  lastName: String
+}
+
+input UpdateProfileInput {
+  username: String
+  firstName: String
+  lastName: String
+  avatarUrl: String
+  bio: String
+  bannerUrl: String
+}
+
+type Query {
+  sessions: [Session!]!
+  linkedAccounts: [LinkedAccount!]!
+}
+
+type Mutation {
+  register(input: RegisterInput!): AuthPayload!
+  login(email: String!, password: String!): AuthPayload!
+  oauthSignIn(provider: OAuthProvider!, idToken: String, accessToken: String): AuthPayload!
+  logout: Boolean!
+  logoutAll: Boolean!
+  revokeSession(sessionId: ID!): Boolean!
+  updateProfile(input: UpdateProfileInput!): User!
+  linkOAuthAccount(provider: OAuthProvider!, idToken: String, accessToken: String): [LinkedAccount!]!
+}

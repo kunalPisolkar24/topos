@@ -11,7 +11,7 @@ RUN go mod download
 RUN CGO_ENABLED=0 GOBIN=/app go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1
 COPY cmd cmd
 COPY internal internal
-COPY proto proto
+COPY graph graph
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -buildvcs=false -ldflags="-s -w" -o users ./cmd/api
 

@@ -3,11 +3,10 @@ package boot
 import (
 	"net/http"
 
+	"github.com/kunalPisolkar24/detectAI/services/users/graph"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
-	authhandlers "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/auth"
-	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/activity"
-	client "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/client"
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/ratelimit"
+	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
+	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
@@ -27,10 +26,9 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	oauthService := newOAuthService(cfg, deps, cachedUsers, cachedSessions)
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Write: cfg.RateLimitWriteMax}
 	rateLimiter := ratelimit.NewRateLimiter(deps.plane.Limiter, limits, deps.logger, deps.telemetry)
-	clientInfo := client.NewClientInfoInterceptor()
-	clientInfoStreaming := client.NewClientInfoStreamingInterceptor()
-	activityInterceptor := activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: deps.repo, Cache: deps.plane.Store, Logger: deps.logger, SessionTTL: cfg.SessionTTL, SessionMaxLifetime: cfg.SessionMaxLifetime})
-	return router.New(router.Dependencies{Database: deps.dbClient, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, OAuth: oauthService}), APIKey: cfg.APIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientInfo, ClientInfoStreaming: clientInfoStreaming, Activity: activityInterceptor, Telemetry: deps.telemetry, Logger: deps.logger})
+	toucher := activity.New(activity.Dependencies{Touch: deps.repo, Cache: deps.plane.Store, Logger: deps.logger, SessionTTL: cfg.SessionTTL, SessionMaxLifetime: cfg.SessionMaxLifetime})
+	gql := graph.NewServer(graph.NewResolver(authService, userService, oauthService), graph.MiddlewareDeps{Sessions: cachedSessions, Activity: toucher, RateLimiter: rateLimiter, Telemetry: deps.telemetry})
+	return router.New(router.Dependencies{Database: deps.dbClient, GraphQL: gql, Users: userService, APIKey: cfg.APIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, Activity: toucher, Telemetry: deps.telemetry, Logger: deps.logger})
 }
 
 func newCachedUsers(cfg config.Config, deps *dependencies, policy lock.Policy, flights coalescer.Coalescer) *authcache.CachedUsers {

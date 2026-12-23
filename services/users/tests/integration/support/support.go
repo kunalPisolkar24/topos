@@ -24,10 +24,9 @@ import (
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	authhandlers "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/auth"
-	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/activity"
-	clientinfo "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/client"
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/ratelimit"
+	"github.com/kunalPisolkar24/detectAI/services/users/graph"
+	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
+	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
@@ -289,7 +288,9 @@ func NewStack(t testing.TB) *Stack {
 	oauthService := auth.NewOAuthService(auth.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
-	engine := router.New(router.Dependencies{Database: pg.Client, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, OAuth: oauthService}), APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientinfo.NewClientInfoInterceptor(), ClientInfoStreaming: clientinfo.NewClientInfoStreamingInterceptor(), Activity: activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour}), Telemetry: telemetry, Logger: discard})
+	toucher := activity.New(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour})
+	gql := graph.NewServer(graph.NewResolver(authService, userService, oauthService), graph.MiddlewareDeps{Sessions: cachedSessions, Activity: toucher, RateLimiter: rateLimiter, Telemetry: telemetry})
+	engine := router.New(router.Dependencies{Database: pg.Client, GraphQL: gql, Users: userService, APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, Activity: toucher, Telemetry: telemetry, Logger: discard})
 
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)

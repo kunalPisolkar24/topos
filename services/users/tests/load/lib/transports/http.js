@@ -1,14 +1,7 @@
 import http from "k6/http";
 
-export function procedureUrl(baseUrl, service, method) {
-  return `${baseUrl}/${service}/${method}`;
-}
-
-export function connectHeaders({ apiKey, sessionId, contentType }) {
-  const headers = {
-    "Content-Type": contentType || "application/json",
-    "Connect-Protocol-Version": "1",
-  };
+export function apiHeaders({ apiKey, sessionId }) {
+  const headers = { "Content-Type": "application/json" };
   if (apiKey !== undefined && apiKey !== null) {
     headers["x-api-key"] = apiKey;
   }
@@ -18,20 +11,40 @@ export function connectHeaders({ apiKey, sessionId, contentType }) {
   return headers;
 }
 
-export function request({ baseUrl, service, method, body, apiKey, sessionId, timeout, tags }) {
-  return http.post(procedureUrl(baseUrl, service, method), JSON.stringify(body || {}), {
-    headers: connectHeaders({ apiKey, sessionId }),
+export function graphqlUrl(baseUrl) {
+  return `${baseUrl}/graphql`;
+}
+
+export function graphql({ baseUrl, query, variables, apiKey, sessionId, timeout, tags }) {
+  return http.post(
+    graphqlUrl(baseUrl),
+    JSON.stringify({ query, variables: variables || {} }),
+    { headers: apiHeaders({ apiKey, sessionId }), timeout, tags },
+  );
+}
+
+export function getMe({ baseUrl, apiKey, sessionId, timeout, tags }) {
+  return http.get(`${baseUrl}/api/v1/me`, {
+    headers: apiHeaders({ apiKey, sessionId }),
     timeout,
     tags,
   });
 }
 
+export function cleanup({ baseUrl, batchLimit, apiKey, timeout, tags }) {
+  return http.post(
+    `${baseUrl}/api/v1/sessions/cleanup`,
+    JSON.stringify({ batch_limit: batchLimit }),
+    { headers: apiHeaders({ apiKey }), timeout, tags },
+  );
+}
+
 export function postRaw({ url, body, apiKey, sessionId, contentType, timeout, tags }) {
-  return http.post(url, body, {
-    headers: connectHeaders({ apiKey, sessionId, contentType }),
-    timeout,
-    tags,
-  });
+  const headers = apiHeaders({ apiKey, sessionId });
+  if (contentType) {
+    headers["Content-Type"] = contentType;
+  }
+  return http.post(url, body, { headers, timeout, tags });
 }
 
 export function healthCheck({ baseUrl, timeout, tags }) {

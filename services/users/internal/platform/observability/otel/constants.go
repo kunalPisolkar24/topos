@@ -26,9 +26,10 @@ const (
 	attributeRPCSystem    = "rpc.system"
 	attributeRPCService   = "rpc.service"
 	attributeRPCMethod    = "rpc.method"
-	attributeRPCErrorCode = "rpc.connect_rpc.error_code"
+	attributeRPCErrorCode = "rpc.error_code"
 
-	rpcSystemConnectRPC = "connect_rpc"
+	rpcSystemGraphQL = "graphql"
+	rpcSystemREST    = "rest"
 )
 
 const (

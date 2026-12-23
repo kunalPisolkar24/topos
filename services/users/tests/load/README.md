@@ -37,22 +37,23 @@ for the smoke's budget row; for `load-e2e`, set it to the target's real write ma
 
 ## The wire
 
-One transport: Connect over HTTP/1.1 (`POST {base_url}/{service}/{Procedure}`,
-`Content-Type: application/json`, `Connect-Protocol-Version: 1`). The users server is
-HTTP/1.1-only — there is no h2c/reflection listener, so there is no
-native-gRPC mode. Two services share the port: `users.v1.AuthService`, `UserService`.
+Two transports share the port: GraphQL (`POST {base_url}/graphql` — register, login,
+OAuth sign-in, sessions, revoke/logout, profile, linked accounts) and plain REST
+(`GET /api/v1/me`, the profile read, plus `POST /api/v1/sessions/cleanup`). The users
+server is HTTP/1.1-only.
 
 Auth is two headers: `x-api-key` on every call, plus `X-Session-Id` (the session id
-returned by Register/Login) on the authenticated procedures. The user id is derived
-server-side from the session — k6 never sends `x-user-id` to users. Refusals answer with
-the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
+returned by register/login) on the authenticated operations. The user id is derived
+server-side from the session — k6 never sends `x-user-id` to users. Rest refusals
+answer with the HTTP status and a `{"code": "...", "message": "..."}` body; GraphQL
+field refusals answer HTTP 200 with the code at `errors[].extensions.code`:
 
-| Guard | Status | Code |
+| Guard | Status (REST) | Code |
 |---|---|---|
 | missing/wrong `x-api-key`, missing/invalid/revoked `X-Session-Id` | 401 | `unauthenticated` |
 | invalid input (empty email/password, oversized password, malformed uuids) | 400 | `invalid_argument` |
 | duplicate register, duplicate-linked provider | 409 | `already_exists` |
-| burst budget spent | 429 | `resource_exhausted` |
+| burst budget spent | 429 | `rate_limited` |
 | downstream not configured / unreachable | 503 | `unavailable` |
 
 ## Scenarios
@@ -63,9 +64,10 @@ the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
 | `load` | `scenarios/load.js` | `ramping-arrival-rate` shaped by `STAGES` (template: 20s peaking at 2 arrivals/s) | `p95 < USERS_LOAD_P95_MS` (500), `p99 < USERS_LOAD_P99_MS` (1000), success `>= 99%` |
 
 The smoke's lifecycle is the contract in one pass: register (plus duplicate and
-case-variant duplicate → 409), wrong-password and ghost logins (401), login, `GetMe`,
-`ListSessions` (both sessions, `current` flag), repeated
-`GetMe` on the live session, revoke the first session (then 401), `Logout` (then 401), a foreign revoke
+case-variant duplicate → `already_exists`), wrong-password and ghost logins
+(`unauthenticated`), login, `GetMe` (REST `GET /api/v1/me`),
+`sessions` query (both sessions, `current` flag), repeated
+`GetMe` on the live session, revoke the first session (then 401), `logout` (then 401), a foreign revoke
 pinned to current behavior (the DB row is untouched, but the cache layer negative-marks
 the victim session for a minute, so the victim is refused until it expires), and
 `LogoutAll` killing both sessions of its
@@ -115,7 +117,7 @@ Each knob is one env key read by its consumer with a built-in default
 the target's write ceiling for the smoke budget row;
 `USERS_LOAD_READ_BUDGET_ATTEMPTS` caps the read-budget loop;
 `USERS_LOAD_SMOKE_ATTEMPTS` bounds the smoke retry loops;
-`USERS_LOAD_REQUEST_TIMEOUT` bounds unary calls;
+`USERS_LOAD_REQUEST_TIMEOUT` bounds operations;
 `API_URL`/`API_KEY` aim and arm the runner; and the
 `USERS_LOAD_P95_MS`/`P99_MS`/`MIN_SUCCESS_RATE` trio carries the budget. See
 `infra/environments/.env.load.example` for the full list.

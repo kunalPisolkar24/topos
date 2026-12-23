@@ -80,7 +80,7 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 
 func (s *TelemetryService) TrackRPC(ctx context.Context, procedure string) (context.Context, func(RPCStatus)) {
 	ctx, span := s.tracer.Start(ctx, strings.TrimPrefix(procedure, "/"), oteltrace.WithAttributes(
-		attribute.String(attributeRPCSystem, rpcSystemConnectRPC),
+		attribute.String(attributeRPCSystem, rpcSystemOf(procedure)),
 		attribute.String(attributeRPCService, serviceOf(procedure)),
 		attribute.String(attributeRPCMethod, methodOf(procedure)),
 	))
@@ -173,5 +173,17 @@ func serviceOf(procedure string) string {
 	if index := strings.LastIndex(procedure, "/"); index > 0 {
 		return strings.TrimPrefix(procedure[:index], "/")
 	}
+	// GraphQL operations arrive as "Query.field"; the root type is the
+	// closest thing to a service name.
+	if index := strings.Index(procedure, "."); index > 0 {
+		return procedure[:index]
+	}
 	return ""
+}
+
+func rpcSystemOf(procedure string) string {
+	if strings.HasPrefix(procedure, "REST.") {
+		return rpcSystemREST
+	}
+	return rpcSystemGraphQL
 }

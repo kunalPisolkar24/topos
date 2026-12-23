@@ -2,10 +2,10 @@ import { check, fail } from "k6";
 
 import { getRuntimeConfig } from "../lib/config.js";
 import {
-  SERVICES,
   checkHealth,
+  expectGraphQLRejection,
   expectMalformedJson,
-  expectRejection,
+  expectRESTRejection,
   getMe,
   getMeBudgetProbe,
   listSessions,
@@ -14,9 +14,11 @@ import {
   logoutUser,
   oauthBudgetProbe,
   registerUser,
+  restCleanupSender,
+  restGetMeSender,
   revokeSession,
   userCleanup,
-} from "../lib/connect.js";
+} from "../lib/api.js";
 import { isoTime, oversizedPassword, runSuffix, uniqueEmail, usernameFromEmail } from "../lib/data.js";
 import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 
@@ -37,6 +39,11 @@ export const options = {
 
 const SCENARIO = "smoke";
 const ZERO_UUID = "11111111-1111-1111-1111-111111111111";
+
+const REGISTER = `mutation Register($input: RegisterInput!) { register(input: $input) { sessionId user { id email } } }`;
+const LOGIN = `mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { sessionId user { id email } } }`;
+const REVOKE = `mutation Revoke($id: ID!) { revokeSession(sessionId: $id) }`;
+const OAUTH_SIGN_IN = `mutation OAuthSignIn($provider: OAuthProvider!, $idToken: String, $accessToken: String) { oauthSignIn(provider: $provider, idToken: $idToken, accessToken: $accessToken) { sessionId user { id email } } }`;
 
 export function setup() {
   return { suffix: runSuffix() };
@@ -73,6 +80,20 @@ export default function (data) {
     return must(loginUser({ ...common, email, password: config.password }), label || `Login ${email}`);
   }
 
+  function expectMeRejected(sessionId, label) {
+    const result = expectRESTRejection({
+      ...expectCommon,
+      send: restGetMeSender({ baseUrl: config.baseUrl, apiKey: config.apiKey, sessionId, timeout: config.requestTimeout }),
+      expectedStatus: 401,
+      expectedCode: "unauthenticated",
+      op: "getme",
+    });
+    if (!result.passed) {
+      fail(`${label}: status=${result.status} code=${result.code}`);
+    }
+    return result;
+  }
+
   if (!checkHealth({ baseUrl: config.baseUrl, timeout: config.requestTimeout, scenario: SCENARIO })) {
     fail("Smoke health check failed");
   }
@@ -82,24 +103,20 @@ export default function (data) {
   const regA = mustRegister(emailA, "Smoke register A");
   const sessionA1 = regA.sessionId;
 
-  const dup = expectRejection({
+  const dup = expectGraphQLRejection({
     ...expectCommon,
-    service: SERVICES.AUTH,
-    method: "Register",
-    body: { email: emailA, password: config.password, username: usernameFromEmail(emailA) },
-    expectedStatus: 409,
+    query: REGISTER,
+    variables: { input: { email: emailA, password: config.password, username: usernameFromEmail(emailA) } },
     expectedCode: "already_exists",
     op: "register",
   });
   if (!dup.passed) {
     fail(`Smoke duplicate register answered status=${dup.status} code=${dup.code}`);
   }
-  const dupCase = expectRejection({
+  const dupCase = expectGraphQLRejection({
     ...expectCommon,
-    service: SERVICES.AUTH,
-    method: "Register",
-    body: { email: emailA.toUpperCase(), password: config.password, username: usernameFromEmail(emailA) },
-    expectedStatus: 409,
+    query: REGISTER,
+    variables: { input: { email: emailA.toUpperCase(), password: config.password, username: usernameFromEmail(emailA) } },
     expectedCode: "already_exists",
     op: "register",
   });
@@ -107,24 +124,20 @@ export default function (data) {
     fail(`Smoke case-variant duplicate register answered status=${dupCase.status} code=${dupCase.code}`);
   }
 
-  const wrongLogin = expectRejection({
+  const wrongLogin = expectGraphQLRejection({
     ...expectCommon,
-    service: SERVICES.AUTH,
-    method: "Login",
-    body: { email: emailA, password: "wrong-password-here-1" },
-    expectedStatus: 401,
+    query: LOGIN,
+    variables: { email: emailA, password: "wrong-password-here-1" },
     expectedCode: "unauthenticated",
     op: "login",
   });
   if (!wrongLogin.passed) {
     fail(`Smoke wrong-password login answered status=${wrongLogin.status} code=${wrongLogin.code}`);
   }
-  const ghostLogin = expectRejection({
+  const ghostLogin = expectGraphQLRejection({
     ...expectCommon,
-    service: SERVICES.AUTH,
-    method: "Login",
-    body: { email: uniqueEmail(suffix, "ghost"), password: config.password },
-    expectedStatus: 401,
+    query: LOGIN,
+    variables: { email: uniqueEmail(suffix, "ghost"), password: config.password },
     expectedCode: "unauthenticated",
     op: "login",
   });
@@ -159,19 +172,7 @@ export default function (data) {
   must(getMe({ ...common, sessionId: sessionA2 }), "Smoke GetMe A repeat second");
 
   must(revokeSession({ ...common, sessionId: sessionA2, targetSessionId: sessionA1 }), "Smoke RevokeSession A1");
-  const revokedMe = expectRejection({
-    ...expectCommon,
-    service: SERVICES.USER,
-    method: "GetMe",
-    body: {},
-    sessionId: sessionA1,
-    expectedStatus: 401,
-    expectedCode: "unauthenticated",
-    op: "getme",
-  });
-  if (!revokedMe.passed) {
-    fail(`Smoke revoked session still authenticated: status=${revokedMe.status} code=${revokedMe.code}`);
-  }
+  expectMeRejected(sessionA1, "Smoke revoked session still authenticated");
   must(getMe({ ...common, sessionId: sessionA2 }), "Smoke GetMe A after revoke");
 
   const emailB = uniqueEmail(suffix, "b");
@@ -183,19 +184,7 @@ export default function (data) {
   );
 
   must(logoutUser({ ...common, sessionId: sessionA2 }), "Smoke Logout A");
-  const loggedOutMe = expectRejection({
-    ...expectCommon,
-    service: SERVICES.USER,
-    method: "GetMe",
-    body: {},
-    sessionId: sessionA2,
-    expectedStatus: 401,
-    expectedCode: "unauthenticated",
-    op: "getme",
-  });
-  if (!loggedOutMe.passed) {
-    fail(`Smoke logged-out session still authenticated: status=${loggedOutMe.status} code=${loggedOutMe.code}`);
-  }
+  expectMeRejected(sessionA2, "Smoke logged-out session still authenticated");
 
   // Foreign revoke, pinned to current behavior: sessions_revoke is scoped by
   // (id, user_id) so the DB row is untouched, but CachedSessions.RevokeSession
@@ -210,19 +199,7 @@ export default function (data) {
     revokeSession({ ...common, sessionId: sessionB, targetSessionId: loginV.sessionId }),
     "Smoke foreign RevokeSession",
   );
-  const poisoned = expectRejection({
-    ...expectCommon,
-    service: SERVICES.USER,
-    method: "GetMe",
-    body: {},
-    sessionId: loginV.sessionId,
-    expectedStatus: 401,
-    expectedCode: "unauthenticated",
-    op: "getme",
-  });
-  if (!poisoned.passed) {
-    fail(`Smoke foreign revoke victim answered status=${poisoned.status} code=${poisoned.code}, want 401 while the negative marker lives`);
-  }
+  expectMeRejected(loginV.sessionId, "Smoke foreign revoke victim was not refused while the negative marker lives");
 
   // LogoutAll / epoch path on its own account.
   const emailC = uniqueEmail(suffix, "c");
@@ -230,40 +207,54 @@ export default function (data) {
   const loginC = mustLogin(emailC, "Smoke login C");
   must(logoutAll({ ...common, sessionId: regC.sessionId }), "Smoke LogoutAll C");
   for (const stale of [regC.sessionId, loginC.sessionId]) {
-    const afterAll = expectRejection({
-      ...expectCommon,
-      service: SERVICES.USER,
-      method: "GetMe",
-      body: {},
-      sessionId: stale,
-      expectedStatus: 401,
-      expectedCode: "unauthenticated",
-      op: "getme",
-    });
-    if (!afterAll.passed) {
-      fail(`Smoke LogoutAll left a session alive: status=${afterAll.status} code=${afterAll.code}`);
-    }
+    expectMeRejected(stale, "Smoke LogoutAll left a session alive");
   }
 
   // --- Rejection matrix -------------------------------------------------------
   const matrix = [
-    { label: "missing-api-key", service: SERVICES.USER, method: "GetMe", body: {}, apiKey: undefined, sessionId: sessionB, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
-    { label: "wrong-api-key", service: SERVICES.USER, method: "GetMe", body: {}, apiKey: "wrong-key-0123456789abcd", sessionId: sessionB, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
-    { label: "missing-session", service: SERVICES.USER, method: "GetMe", body: {}, apiKey: config.apiKey, sessionId: undefined, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
-    { label: "bogus-session", service: SERVICES.USER, method: "GetMe", body: {}, apiKey: config.apiKey, sessionId: ZERO_UUID, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
-    { label: "register-empty-email", service: SERVICES.AUTH, method: "Register", body: { email: "", password: config.password }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "register" },
-    { label: "register-empty-password", service: SERVICES.AUTH, method: "Register", body: { email: uniqueEmail(suffix, "emptypw"), password: "" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "register" },
-    { label: "register-oversized-password", service: SERVICES.AUTH, method: "Register", body: { email: uniqueEmail(suffix, "bigpw"), password: oversizedPassword() }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "register" },
-    { label: "login-empty-password", service: SERVICES.AUTH, method: "Login", body: { email: emailB, password: "" }, apiKey: config.apiKey, expectedStatus: 401, expectedCode: "unauthenticated", op: "login" },
-    { label: "login-oversized-password", service: SERVICES.AUTH, method: "Login", body: { email: emailB, password: oversizedPassword() }, apiKey: config.apiKey, expectedStatus: 401, expectedCode: "unauthenticated", op: "login" },
-    { label: "revoke-malformed-session", service: SERVICES.USER, method: "RevokeSession", body: { session_id: "not-a-uuid" }, apiKey: config.apiKey, sessionId: sessionB, expectedStatus: 400, expectedCode: "invalid_argument", op: "revoke" },
-    { label: "session-cleanup-zero", service: SERVICES.USER, method: "Cleanup", body: { batch_limit: 0 }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "usercleanup" },
-    { label: "session-cleanup-over-max", service: SERVICES.USER, method: "Cleanup", body: { batch_limit: 10001 }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "usercleanup" },
-    { label: "oauth-no-proof", service: SERVICES.AUTH, method: "OAuthSignIn", body: {}, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "oauth" },
-    { label: "oauth-provider-no-token", service: SERVICES.AUTH, method: "OAuthSignIn", body: { provider: "OAUTH_PROVIDER_GOOGLE" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "oauth" },
+    { label: "missing-api-key", kind: "me", apiKey: undefined, sessionId: sessionB, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
+    { label: "wrong-api-key", kind: "me", apiKey: "wrong-key-0123456789abcd", sessionId: sessionB, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
+    { label: "missing-session", kind: "me", apiKey: config.apiKey, sessionId: undefined, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
+    { label: "bogus-session", kind: "me", apiKey: config.apiKey, sessionId: ZERO_UUID, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
+    { label: "register-empty-email", kind: "graphql", query: REGISTER, variables: { input: { email: "", password: config.password, username: usernameFromEmail(uniqueEmail(suffix, "emptyemail")) } }, expectedCode: "invalid_argument", op: "register" },
+    { label: "register-empty-password", kind: "graphql", query: REGISTER, variables: { input: { email: uniqueEmail(suffix, "emptypw"), password: "", username: usernameFromEmail(uniqueEmail(suffix, "emptypw")) } }, expectedCode: "invalid_argument", op: "register" },
+    { label: "register-oversized-password", kind: "graphql", query: REGISTER, variables: { input: { email: uniqueEmail(suffix, "bigpw"), password: oversizedPassword(), username: usernameFromEmail(uniqueEmail(suffix, "bigpw")) } }, expectedCode: "invalid_argument", op: "register" },
+    { label: "login-empty-password", kind: "graphql", query: LOGIN, variables: { email: emailB, password: "" }, expectedCode: "unauthenticated", op: "login" },
+    { label: "login-oversized-password", kind: "graphql", query: LOGIN, variables: { email: emailB, password: oversizedPassword() }, expectedCode: "unauthenticated", op: "login" },
+    { label: "revoke-malformed-session", kind: "graphql", query: REVOKE, variables: { id: "not-a-uuid" }, sessionId: sessionB, expectedCode: "invalid_argument", op: "revoke" },
+    { label: "session-cleanup-zero", kind: "cleanup", batchLimit: 0, expectedStatus: 400, expectedCode: "invalid_argument", op: "usercleanup" },
+    { label: "session-cleanup-over-max", kind: "cleanup", batchLimit: 10001, expectedStatus: 400, expectedCode: "invalid_argument", op: "usercleanup" },
+    { label: "oauth-no-proof", kind: "graphql", query: OAUTH_SIGN_IN, variables: { provider: "GOOGLE" }, expectedCode: "invalid_argument", op: "oauth" },
+    { label: "oauth-provider-no-token", kind: "graphql", query: OAUTH_SIGN_IN, variables: { provider: "GOOGLE" }, expectedCode: "invalid_argument", op: "oauth" },
   ];
   for (const row of matrix) {
-    const result = expectRejection({ ...expectCommon, ...row });
+    let result;
+    if (row.kind === "graphql") {
+      result = expectGraphQLRejection({
+        ...expectCommon,
+        query: row.query,
+        variables: row.variables,
+        sessionId: row.sessionId,
+        expectedCode: row.expectedCode,
+        op: row.op,
+      });
+    } else if (row.kind === "cleanup") {
+      result = expectRESTRejection({
+        ...expectCommon,
+        send: restCleanupSender({ baseUrl: config.baseUrl, apiKey: config.apiKey, batchLimit: row.batchLimit, timeout: config.requestTimeout }),
+        expectedStatus: row.expectedStatus,
+        expectedCode: row.expectedCode,
+        op: row.op,
+      });
+    } else {
+      result = expectRESTRejection({
+        ...expectCommon,
+        send: restGetMeSender({ baseUrl: config.baseUrl, apiKey: row.apiKey, sessionId: row.sessionId, timeout: config.requestTimeout }),
+        expectedStatus: row.expectedStatus,
+        expectedCode: row.expectedCode,
+        op: row.op,
+      });
+    }
     if (!result.passed) {
       fail(`Smoke case ${row.label} answered status=${result.status} code=${result.code}`);
     }
@@ -271,9 +262,9 @@ export default function (data) {
 
   const malformed = expectMalformedJson({
     ...expectCommon,
-    service: SERVICES.USER,
-    method: "GetMe",
-    sessionId: sessionB,
+    baseUrl: config.baseUrl,
+    apiKey: config.apiKey,
+    timeout: config.requestTimeout,
     op: "getme",
   });
   if (!malformed.passed) {

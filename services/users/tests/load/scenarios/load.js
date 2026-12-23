@@ -10,7 +10,7 @@ import {
   logoutUser,
   registerUser,
   revokeSession,
-} from "../lib/connect.js";
+} from "../lib/api.js";
 import { pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
 import { createReadinessMetrics, createRpcMetrics } from "../lib/metrics.js";
 import { check } from "k6";

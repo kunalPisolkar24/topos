@@ -1,27 +1,26 @@
 package router
 
 import (
-	connectrpc "connectrpc.com/connect"
+	"net/http"
+
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/ratelimit"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
 type Dependencies struct {
-	Database            db.Database
-	Auth                authconnect.AuthServiceHandler
-	User                userconnect.UserServiceHandler
-	APIKey              string
-	Sessions            auth.SessionLookup
-	RateLimiter         *ratelimit.RateLimiter
-	ClientInfo          connectrpc.UnaryInterceptorFunc
-	ClientInfoStreaming connectrpc.Interceptor
-	Activity            connectrpc.UnaryInterceptorFunc
-	Telemetry           observability.Telemetry
-	Logger              *zap.Logger
+	Database    db.Database
+	GraphQL     http.Handler
+	Users       services.UserService
+	APIKey      string
+	Sessions    auth.SessionLookup
+	RateLimiter *ratelimit.RateLimiter
+	Activity    *activity.Toucher
+	Telemetry   observability.Telemetry
+	Logger      *zap.Logger
 }

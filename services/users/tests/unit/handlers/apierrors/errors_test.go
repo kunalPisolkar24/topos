@@ -1,10 +1,11 @@
 package apierrors_test
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
-
-	"connectrpc.com/connect"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
@@ -12,94 +13,57 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
-func TestConnectErrorMapping(t *testing.T) {
+func TestClassifyMapping(t *testing.T) {
 	cases := []struct {
-		name     string
-		err      error
-		code     connect.Code
-		oauthErr string
+		name      string
+		err       error
+		code      string
+		status    int
+		oauthCode string
 	}{
-		{"oauth verification", services.ErrOAuthVerification, connect.CodeUnauthenticated, "verification_failed"},
-		{"invalid credentials", services.ErrInvalidCredentials, connect.CodeUnauthenticated, ""},
-		{"invalid token", models.ErrInvalidToken, connect.CodeUnauthenticated, ""},
-		{"email unverified", services.ErrOAuthEmailUnverified, connect.CodeFailedPrecondition, "email_unverified"},
-		{"email mismatch", services.ErrOAuthEmailMismatch, connect.CodeFailedPrecondition, "email_mismatch"},
-		{"provider linked", services.ErrOAuthProviderLinked, connect.CodeAlreadyExists, "provider_linked"},
-		{"email taken", models.ErrEmailTaken, connect.CodeAlreadyExists, ""},
-		{"conflict", models.ErrConflict, connect.CodeAlreadyExists, ""},
-		{"not found", models.ErrNotFound, connect.CodeNotFound, ""},
-		{"unavailable", models.ErrUnavailable, connect.CodeUnavailable, ""},
-		{"invalid input", services.ErrInvalidInput, connect.CodeInvalidArgument, ""},
-		{"password too long", password.ErrTooLong, connect.CodeInvalidArgument, ""},
-		{"unknown", errors.New("boom"), connect.CodeInternal, ""},
+		{"unauthenticated sentinel", apierrors.ErrUnauthenticated, "UNAUTHENTICATED", 401, ""},
+		{"oauth verification", services.ErrOAuthVerification, "UNAUTHENTICATED", 401, "verification_failed"},
+		{"invalid credentials", services.ErrInvalidCredentials, "UNAUTHENTICATED", 401, ""},
+		{"invalid token", models.ErrInvalidToken, "UNAUTHENTICATED", 401, ""},
+		{"email unverified", services.ErrOAuthEmailUnverified, "FAILED_PRECONDITION", 412, "email_unverified"},
+		{"email mismatch", services.ErrOAuthEmailMismatch, "FAILED_PRECONDITION", 412, "email_mismatch"},
+		{"provider linked", services.ErrOAuthProviderLinked, "ALREADY_EXISTS", 409, "provider_linked"},
+		{"email taken", models.ErrEmailTaken, "ALREADY_EXISTS", 409, ""},
+		{"conflict", models.ErrConflict, "ALREADY_EXISTS", 409, ""},
+		{"not found", models.ErrNotFound, "NOT_FOUND", 404, ""},
+		{"unavailable", models.ErrUnavailable, "UNAVAILABLE", 503, ""},
+		{"invalid input", services.ErrInvalidInput, "INVALID_ARGUMENT", 400, ""},
+		{"password too long", password.ErrTooLong, "INVALID_ARGUMENT", 400, ""},
+		{"invalid argument sentinel", apierrors.ErrInvalidArgument, "INVALID_ARGUMENT", 400, ""},
+		{"unimplemented sentinel", apierrors.ErrUnimplemented, "UNIMPLEMENTED", 501, ""},
+		{"unknown", errors.New("boom"), "INTERNAL", 500, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := apierrors.ConnectError(tc.err)
-			if connect.CodeOf(err) != tc.code {
-				t.Fatalf("code = %v, want %v (err=%v)", connect.CodeOf(err), tc.code, err)
-			}
-			var connectErr *connect.Error
-			if !errors.As(err, &connectErr) {
-				t.Fatalf("not a connect error: %T", err)
-			}
-			if got := connectErr.Meta().Get("oauth-error"); got != tc.oauthErr {
-				t.Fatalf("oauth-error meta = %q, want %q", got, tc.oauthErr)
+			info := apierrors.Classify(tc.err)
+			if info.Code != tc.code || info.HTTPStatus != tc.status || info.OAuthCode != tc.oauthCode {
+				t.Fatalf("Classify(%v) = %+v, want %s/%d/%q", tc.err, info, tc.code, tc.status, tc.oauthCode)
 			}
 		})
 	}
-
-	if err := apierrors.ConnectError(nil); err != nil {
-		t.Fatalf("ConnectError(nil) = %v, want nil", err)
-	}
 }
 
-func TestDownstreamMapping(t *testing.T) {
-	if err := apierrors.Downstream(nil); err != nil {
-		t.Fatalf("Downstream(nil) = %v, want nil", err)
-	}
+func TestWriteREST(t *testing.T) {
+	rec := httptest.NewRecorder()
+	apierrors.WriteREST(rec, services.ErrOAuthEmailMismatch)
 
-	notFound := connect.NewError(connect.CodeNotFound, errors.New("user not found"))
-	if got := apierrors.Downstream(notFound); connect.CodeOf(got) != connect.CodeNotFound {
-		t.Fatalf("not_found code = %v, want preserved", connect.CodeOf(got))
+	if rec.Code != http.StatusPreconditionFailed {
+		t.Fatalf("status = %d, want 412", rec.Code)
 	}
-
-	invalidArg := connect.NewError(connect.CodeInvalidArgument, errors.New("bad"))
-	if got := apierrors.Downstream(invalidArg); connect.CodeOf(got) != connect.CodeInvalidArgument {
-		t.Fatalf("invalid_argument code = %v, want preserved", connect.CodeOf(got))
+	var body struct {
+		Code      string `json:"code"`
+		Message   string `json:"message"`
+		OAuthCode string `json:"oauth_code"`
 	}
-
-	if got := apierrors.Downstream(errors.New("dial refused")); connect.CodeOf(got) != connect.CodeUnavailable {
-		t.Fatalf("plain error code = %v, want unavailable", connect.CodeOf(got))
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
 	}
-
-}
-
-func TestDownstreamPreservesCodes(t *testing.T) {
-	codes := []connect.Code{
-		connect.CodeCanceled, connect.CodeDeadlineExceeded, connect.CodePermissionDenied,
-		connect.CodeAlreadyExists, connect.CodeFailedPrecondition, connect.CodeResourceExhausted,
-		connect.CodeUnavailable, connect.CodeUnimplemented, connect.CodeInternal,
-		connect.CodeAborted, connect.CodeOutOfRange, connect.CodeDataLoss,
-	}
-	for _, code := range codes {
-		err := connect.NewError(code, errors.New("downstream detail"))
-		got := apierrors.Downstream(err)
-		if connect.CodeOf(got) != code {
-			t.Errorf("Downstream(%v) code = %v, want preserved %v", code, connect.CodeOf(got), code)
-		}
-		var connectErr *connect.Error
-		if errors.As(got, &connectErr) && connectErr.Message() == "downstream detail" {
-			t.Errorf("Downstream(%v) leaked downstream message", code)
-		}
-	}
-}
-
-func TestStaticErrors(t *testing.T) {
-	if connect.CodeOf(apierrors.Unauthenticated()) != connect.CodeUnauthenticated {
-		t.Fatalf("Unauthenticated code = %v", connect.CodeOf(apierrors.Unauthenticated()))
-	}
-	if connect.CodeOf(apierrors.Unimplemented()) != connect.CodeUnimplemented {
-		t.Fatalf("Unimplemented code = %v", connect.CodeOf(apierrors.Unimplemented()))
+	if body.Code != "FAILED_PRECONDITION" || body.Message != "email mismatch" || body.OAuthCode != "email_mismatch" {
+		t.Fatalf("body = %+v", body)
 	}
 }

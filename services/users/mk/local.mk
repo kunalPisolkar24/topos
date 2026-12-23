@@ -1,7 +1,7 @@
 SQLC_VERSION := v1.31.1
 SQLC_BIN := $(shell go env GOPATH)/bin/sqlc
 
-.PHONY: tidy vet env run sqlc-install sqlc-generate help-local
+.PHONY: tidy vet env run sqlc-install sqlc-generate generate help-local
 
 help-local:
 	@echo "Local commands (mk/local.mk):"
@@ -11,6 +11,7 @@ help-local:
 	@echo "  run           run the API locally on the selected plane (infra/environments/.env seeds the shell)"
 	@echo "  sqlc-install  install the pinned sqlc CLI"
 	@echo "  sqlc-generate generate Go code from migrations and queries"
+	@echo "  generate      regenerate the gqlgen server from graph/schema.graphqls"
 	@echo ""
 
 tidy:
@@ -32,3 +33,6 @@ sqlc-install:
 
 sqlc-generate:
 	$(SQLC_BIN) generate -f database/sqlc.yaml
+
+generate:
+	go run github.com/99designs/gqlgen generate
