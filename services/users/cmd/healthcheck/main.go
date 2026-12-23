@@ -25,7 +25,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "healthcheck: ready probe: %v\n", err)
 		os.Exit(1)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		fmt.Fprintf(os.Stderr, "healthcheck: ready probe: status %d\n", response.StatusCode)

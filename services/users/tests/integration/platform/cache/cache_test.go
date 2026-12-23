@@ -94,13 +94,13 @@ func TestLockAcquireReleaseAndExecute(t *testing.T) {
 	}
 }
 
-func TestClientConnectPingDisconnect(t *testing.T) {
+func TestClientNewPingDisconnect(t *testing.T) {
 	fixture := support.Redis(t)
 	ctx := context.Background()
 
-	client, err := client.Connect(ctx, fixture.Endpoint, client.PoolConfig{})
+	client, err := client.New(fixture.Endpoint, client.PoolConfig{})
 	if err != nil {
-		t.Fatalf("Connect: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	if client.Raw() == nil {
 		t.Fatal("Raw() = nil, want go-redis client")

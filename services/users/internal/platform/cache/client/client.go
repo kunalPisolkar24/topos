@@ -92,18 +92,6 @@ func applyPoolConfig(opts *driver.Options, pool PoolConfig) {
 	}
 }
 
-func Connect(ctx context.Context, endpoint string, pool PoolConfig) (*Client, error) {
-	client, err := New(endpoint, pool)
-	if err != nil {
-		return nil, err
-	}
-	if err := client.Ping(ctx); err != nil {
-		_ = client.Disconnect(ctx)
-		return nil, fmt.Errorf("redis: ping: %w", err)
-	}
-	return client, nil
-}
-
 func (c *Client) Raw() driver.UniversalClient {
 	return c.client
 }

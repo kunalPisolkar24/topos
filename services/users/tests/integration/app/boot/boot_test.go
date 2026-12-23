@@ -22,7 +22,7 @@ func TestRunReportsServerFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	port := listener.Addr().(*net.TCPAddr).Port
 
 	t.Setenv("ENV_TYPE", "dev")
@@ -47,7 +47,7 @@ func TestRunWithDownstreamAndGeoConfigured(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	port := listener.Addr().(*net.TCPAddr).Port
 
 	t.Setenv("ENV_TYPE", "dev")
@@ -72,7 +72,7 @@ func TestRunReportsDatabaseFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	port := listener.Addr().(*net.TCPAddr).Port
 
 	t.Setenv("ENV_TYPE", "dev")
@@ -97,7 +97,7 @@ func TestRunWithTelemetryEndpointDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	port := listener.Addr().(*net.TCPAddr).Port
 
 	t.Setenv("ENV_TYPE", "dev")

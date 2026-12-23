@@ -34,7 +34,7 @@ curl -s http://localhost:8090/api/v1/me \
   -H "x-api-key: local-dev-api-key-16-chars" -H "X-Session-Id: <session_id>"
 ```
 
-Docker: `make build && make up` (schema, Postgres, and Redis come up first), `make down` stops the service stack. Tests: `make test` (integration skips without Docker), `make vet`. Load: `make load-env && make load-test`. `make help` prints every target.
+Docker: `make build && make up` (schema, Postgres, and Redis come up first), `make down` stops the service stack. Tests: `make test` (integration skips without Docker), `make vet`. Quality gates: `make lint` (golangci-lint, needs the binary on PATH), `make deadcode` (unreachable production code). Load: `make load-env && make load-test`. `make help` prints every target.
 
 ## The request path
 

@@ -54,7 +54,7 @@ func (s stack) gql(t *testing.T, query string, variables map[string]any, session
 	if err != nil {
 		t.Fatalf("graphql request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var env gqlEnvelope
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
 		t.Fatalf("decode graphql response: %v (status %d)", err, resp.StatusCode)
@@ -107,7 +107,7 @@ func (s stack) me(t *testing.T, sessionID, apiKey string) (int, userData, string
 	if err != nil {
 		t.Fatalf("me request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusOK {
 		var user userData
 		if err := json.NewDecoder(resp.Body).Decode(&user); err != nil {
@@ -130,7 +130,7 @@ func TestProbes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s status = %d, want 200", path, resp.StatusCode)
 		}

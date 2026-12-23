@@ -353,7 +353,7 @@ func (f fakeVerifier) Verify(context.Context, authmodels.Provider, string) (auth
 
 func newServices(t *testing.T, store *fakeStore) (authsvc.AuthService, usersvc.UserService, sessionsvc.SessionService) {
 	t.Helper()
-	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.NewWithParams(password.DefaultParams), SessionTTL: time.Hour, Locator: geo.Null{}})
 	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: store})
 	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: store, Cache: &fakeInvalidator{}})
 	return authService, userService, sessionService
@@ -958,7 +958,7 @@ func TestServiceErrorBranches(t *testing.T) {
 
 	t.Run("geo locator failure does not block register", func(t *testing.T) {
 		store := newFakeStore()
-		authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: errLocator{}})
+		authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.NewWithParams(password.DefaultParams), SessionTTL: time.Hour, Locator: errLocator{}})
 
 		session, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 		if err != nil {

@@ -7,43 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 )
-
-func TestNullStore(t *testing.T) {
-	ctx := context.Background()
-	var null store.Null
-	found, err := null.Get(ctx, "k", new(string))
-	if err != nil || found {
-		t.Fatalf("Null.Get = (%v, %v), want miss without error", found, err)
-	}
-	if err := null.Set(ctx, "k", "v", time.Minute); err != nil {
-		t.Fatalf("Null.Set: %v", err)
-	}
-	if err := null.Delete(ctx, "k"); err != nil {
-		t.Fatalf("Null.Delete: %v", err)
-	}
-}
-
-func TestNullLimiter(t *testing.T) {
-	decision, err := limiter.Null{}.Consume(context.Background(), "id", "write", 7)
-	if err != nil || !decision.Allowed || decision.Limit != 7 || decision.Remaining != 7 {
-		t.Fatalf("Null.Consume = (%+v, %v), want allowed echoing limit", decision, err)
-	}
-}
-
-func TestNullLocker(t *testing.T) {
-	ctx := context.Background()
-	token, err := lock.Null{}.Acquire(ctx, "k", time.Minute)
-	if err != nil || token != "null" {
-		t.Fatalf("Null.Acquire = (%q, %v), want null token", token, err)
-	}
-	if err := (lock.Null{}).Release(ctx, "k", token); err != nil {
-		t.Fatalf("Null.Release: %v", err)
-	}
-}
 
 type fakeLocker struct {
 	acquireErr error

@@ -9,7 +9,7 @@ import (
 )
 
 func TestHashAndVerify(t *testing.T) {
-	hasher := password.New()
+	hasher := password.NewWithParams(password.DefaultParams)
 
 	hash, err := hasher.Hash("correct horse battery staple")
 	if err != nil {
@@ -42,7 +42,7 @@ func TestNewWithParamsCustomCost(t *testing.T) {
 	}
 
 	// Stored hashes carry their own params, so any hasher verifies them.
-	for name, hasher := range map[string]password.Hasher{"custom": custom, "default": password.New()} {
+	for name, hasher := range map[string]password.Hasher{"custom": custom, "default": password.NewWithParams(password.DefaultParams)} {
 		match, err := hasher.Verify(hash, "correct horse battery staple")
 		if err != nil || !match {
 			t.Fatalf("Verify via %s hasher = (%v, %v), want match", name, match, err)
@@ -63,7 +63,7 @@ func TestNewWithParamsZeroUsesDefaults(t *testing.T) {
 }
 
 func TestTooLongRejected(t *testing.T) {
-	hasher := password.New()
+	hasher := password.NewWithParams(password.DefaultParams)
 	long := strings.Repeat("a", password.MaxPasswordBytes+1)
 
 	if _, err := hasher.Hash(long); !errors.Is(err, password.ErrTooLong) {
@@ -79,7 +79,7 @@ func TestTooLongRejected(t *testing.T) {
 }
 
 func TestMalformedAndHostileHashesRejected(t *testing.T) {
-	hasher := password.New()
+	hasher := password.NewWithParams(password.DefaultParams)
 
 	if _, err := hasher.Verify("not-a-hash", "pw"); !errors.Is(err, password.ErrInvalidHash) {
 		t.Fatalf("Verify malformed error = %v, want ErrInvalidHash", err)
@@ -99,7 +99,7 @@ func TestMalformedAndHostileHashesRejected(t *testing.T) {
 }
 
 func TestVerifyCorruptHashPayload(t *testing.T) {
-	hasher := password.New()
+	hasher := password.NewWithParams(password.DefaultParams)
 	hash, err := hasher.Hash("pw")
 	if err != nil {
 		t.Fatalf("Hash: %v", err)

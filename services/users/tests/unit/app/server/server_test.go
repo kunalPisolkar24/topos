@@ -17,7 +17,7 @@ func TestRunReturnsListenerError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	srv := &http.Server{Addr: listener.Addr().String()}
 	if err := server.Run(srv, time.Second, zap.NewNop()); err == nil {
@@ -44,7 +44,7 @@ func TestRunDrainsOnSignal(t *testing.T) {
 	for {
 		resp, err := http.Get("http://" + addr + "/health")
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			break
 		}
 		if time.Now().After(deadline) {

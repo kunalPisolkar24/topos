@@ -37,7 +37,7 @@ func TestProbesServe(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s status = %d, want %d", path, resp.StatusCode, http.StatusOK)
 		}
@@ -51,7 +51,7 @@ func TestReadyReflectsDatabaseHealth(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET ready: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("GET ready status = %d, want 503", resp.StatusCode)
 	}

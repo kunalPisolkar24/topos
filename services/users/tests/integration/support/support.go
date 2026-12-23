@@ -329,7 +329,7 @@ func NewStack(t testing.TB) *Stack {
 	}
 
 	locator := geo.Null{}
-	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedAuth, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedAuth, Hasher: password.NewWithParams(password.DefaultParams), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: cachedUsers})
 	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: cachedSessions, Cache: cachedUsers})
 	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedAuth, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})

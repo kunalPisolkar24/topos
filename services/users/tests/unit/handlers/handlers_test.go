@@ -317,7 +317,6 @@ func (f fakeVerifier) Verify(context.Context, authmodels.Provider, string) (auth
 type fakeInvalidator struct{ err error }
 
 func (f fakeInvalidator) Invalidate(context.Context, uuid.UUID) error { return f.err }
-func (f *fakeInvalidator) invalidateErr() error                       { return f.err }
 
 type testStack struct {
 	baseURL     string
@@ -329,7 +328,7 @@ type testStack struct {
 func newStack(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
 	t.Helper()
 	store := newFakeStore()
-	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.NewWithParams(password.DefaultParams), SessionTTL: time.Hour, Locator: geo.Null{}})
 	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
 	invalidator := &fakeInvalidator{}
 	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: store})
@@ -396,7 +395,7 @@ func (s testStack) gql(t *testing.T, query string, variables map[string]any, ses
 	if err != nil {
 		t.Fatalf("graphql request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var env gqlEnvelope
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
 		t.Fatalf("decode graphql response: %v (status %d)", err, resp.StatusCode)
@@ -474,7 +473,7 @@ func (s testStack) me(t *testing.T, sessionID string) meResult {
 	if err != nil {
 		t.Fatalf("me request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	result := meResult{Status: resp.StatusCode}
 	if resp.StatusCode == http.StatusOK {
 		if err := json.NewDecoder(resp.Body).Decode(&result.User); err != nil {
@@ -503,7 +502,7 @@ func (s testStack) cleanup(t *testing.T, batchLimit int) (int, string, int) {
 	if err != nil {
 		t.Fatalf("cleanup request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var out struct {
 		Deleted int    `json:"deleted"`
 		Code    string `json:"code"`

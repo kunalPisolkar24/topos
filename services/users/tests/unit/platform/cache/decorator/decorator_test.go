@@ -48,6 +48,14 @@ func (f *fakeStore) Delete(_ context.Context, ks ...string) error {
 	return nil
 }
 
+type noopLocker struct{}
+
+func (noopLocker) Acquire(context.Context, string, time.Duration) (string, error) {
+	return "noop", nil
+}
+
+func (noopLocker) Release(context.Context, string, string) error { return nil }
+
 type recordingTelemetry struct {
 	observability.NullTelemetry
 	ops []string
@@ -60,7 +68,7 @@ func (r *recordingTelemetry) RecordCacheOp(operation string, result observabilit
 func testBase(store *fakeStore, telemetry observability.Telemetry) decorator.Base {
 	return decorator.New(decorator.Config{
 		Store:        store,
-		Locker:       lock.Null{},
+		Locker:       noopLocker{},
 		Policy:       lock.NewPolicy(time.Minute),
 		Flights:      coalescer.NewFlightGroup(),
 		QueryTimeout: time.Second,

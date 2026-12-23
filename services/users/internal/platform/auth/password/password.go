@@ -28,10 +28,6 @@ type argon2Hasher struct {
 
 var _ Hasher = (*argon2Hasher)(nil)
 
-func New() Hasher {
-	return NewWithParams(DefaultParams)
-}
-
 // NewWithParams builds a hasher for new hashes at the given cost; a zero
 // field falls back to its default. Callers are expected to pass values
 // within the same bounds Verify enforces (see withinBounds) — the boot

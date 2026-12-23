@@ -10,17 +10,22 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
 )
 
-func TestConnectRejectsBadEndpoint(t *testing.T) {
-	if _, err := client.Connect(context.Background(), "://bad", client.PoolConfig{}); err == nil {
-		t.Fatal("Connect(bad url) succeeded, want error")
+func TestNewRejectsBadEndpoint(t *testing.T) {
+	if _, err := client.New("://bad", client.PoolConfig{}); err == nil {
+		t.Fatal("New(bad url) succeeded, want error")
 	}
 }
 
-func TestConnectClosedPortFails(t *testing.T) {
+func TestNewClosedPortPingFails(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := client.Connect(ctx, "redis://127.0.0.1:1", client.PoolConfig{}); err == nil {
-		t.Fatal("Connect(closed port) succeeded, want error")
+	conn, err := client.New("redis://127.0.0.1:1", client.PoolConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer func() { _ = conn.Disconnect(ctx) }()
+	if err := conn.Ping(ctx); err == nil {
+		t.Fatal("Ping(closed port) succeeded, want error")
 	}
 }
 
@@ -48,14 +53,17 @@ func TestNewSelectsClusterClientForRedissScheme(t *testing.T) {
 	}
 }
 
-func TestConnectFailsLoudOnUnreachableRediss(t *testing.T) {
+func TestNewUnreachableRedissPingFails(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	conn, err := client.Connect(ctx, "rediss://127.0.0.1:1", client.PoolConfig{})
-	if err == nil {
-		_ = conn.Disconnect(context.Background())
-		t.Fatal("Connect = nil error, want a failure against a closed port")
+	conn, err := client.New("rediss://127.0.0.1:1", client.PoolConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer func() { _ = conn.Disconnect(ctx) }()
+	if err := conn.Ping(ctx); err == nil {
+		t.Fatal("Ping = nil error, want a failure against a closed port")
 	}
 }
 

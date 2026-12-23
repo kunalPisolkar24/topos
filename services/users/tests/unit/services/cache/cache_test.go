@@ -349,6 +349,14 @@ func (heldLocker) Acquire(context.Context, string, time.Duration) (string, error
 
 func (heldLocker) Release(context.Context, string, string) error { return nil }
 
+type noopLocker struct{}
+
+func (noopLocker) Acquire(context.Context, string, time.Duration) (string, error) {
+	return "noop", nil
+}
+
+func (noopLocker) Release(context.Context, string, string) error { return nil }
+
 func testUser(email string) usersmodels.User {
 	return usersmodels.User{
 		ID: uuid.New(), Email: email, Username: "ada_lovelace",
@@ -376,15 +384,15 @@ func testConfig(store *fakeStore, locker lock.Locker, policy lock.Policy) decora
 }
 
 func newCachedUsers(repo *fakeRepo, store *fakeStore) *svccache.CachedUsers {
-	return svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
+	return svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(store, noopLocker{}, lock.NewPolicy(time.Minute))})
 }
 
 func newCachedSessions(repo *fakeRepo, store *fakeStore) *svccache.CachedSessions {
-	return svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
+	return svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: testConfig(store, noopLocker{}, lock.NewPolicy(time.Minute))})
 }
 
 func newCachedAuth(repo *fakeRepo, store *fakeStore) *svccache.CachedAuth {
-	return svccache.NewCachedAuth(svccache.CachedAuthDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
+	return svccache.NewCachedAuth(svccache.CachedAuthDependencies{Repo: repo, Config: testConfig(store, noopLocker{}, lock.NewPolicy(time.Minute))})
 }
 
 func TestCachedUsersHitAndNegative(t *testing.T) {

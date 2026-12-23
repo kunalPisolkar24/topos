@@ -124,7 +124,7 @@ func postGraphQL(t *testing.T, baseURL, query string, variables map[string]any, 
 	if err != nil {
 		t.Fatalf("post graphql: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var env gqlEnvelope
 	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
 		t.Fatalf("decode (status %d): %v", resp.StatusCode, err)
