@@ -43,10 +43,13 @@ type Session struct {
 type User struct {
 	ID              uuid.UUID
 	Email           string
+	Username        string
 	Name            pgtype.Text
 	FirstName       pgtype.Text
 	LastName        pgtype.Text
-	Image           pgtype.Text
+	AvatarUrl       pgtype.Text
+	Bio             pgtype.Text
+	BannerUrl       pgtype.Text
 	EmailVerifiedAt pgtype.Timestamptz
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz

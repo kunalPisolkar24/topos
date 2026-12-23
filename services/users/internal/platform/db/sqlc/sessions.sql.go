@@ -221,7 +221,10 @@ SELECT register_oauth_user(
     $17,
     $18,
     $19,
-    $20
+    $20,
+    $21,
+    $22,
+    $23
 )
 `
 
@@ -229,11 +232,14 @@ type RegisterOAuthUserParams struct {
 	ID                uuid.UUID
 	IdentityID        uuid.UUID
 	Email             string
+	Username          string
 	EmailVerifiedAt   pgtype.Timestamptz
 	FirstName         string
 	LastName          string
 	Name              string
-	Image             string
+	AvatarUrl         string
+	Bio               string
+	BannerUrl         string
 	Provider          string
 	ProviderAccountID string
 	SessionID         uuid.UUID
@@ -253,11 +259,14 @@ func (q *Queries) RegisterOAuthUser(ctx context.Context, arg RegisterOAuthUserPa
 		arg.ID,
 		arg.IdentityID,
 		arg.Email,
+		arg.Username,
 		arg.EmailVerifiedAt,
 		arg.FirstName,
 		arg.LastName,
 		arg.Name,
-		arg.Image,
+		arg.AvatarUrl,
+		arg.Bio,
+		arg.BannerUrl,
 		arg.Provider,
 		arg.ProviderAccountID,
 		arg.SessionID,
@@ -293,7 +302,10 @@ SELECT register_user(
     $15,
     $16,
     $17,
-    $18
+    $18,
+    $19,
+    $20,
+    $21
 )
 `
 
@@ -301,11 +313,14 @@ type RegisterUserParams struct {
 	ID             uuid.UUID
 	IdentityID     uuid.UUID
 	Email          string
+	Username       string
 	PasswordHash   string
 	FirstName      string
 	LastName       string
 	Name           string
-	Image          string
+	AvatarUrl      string
+	Bio            string
+	BannerUrl      string
 	SessionID      uuid.UUID
 	ExpiresAt      pgtype.Timestamptz
 	IpAddress      netip.Addr
@@ -323,11 +338,14 @@ func (q *Queries) RegisterUser(ctx context.Context, arg RegisterUserParams) erro
 		arg.ID,
 		arg.IdentityID,
 		arg.Email,
+		arg.Username,
 		arg.PasswordHash,
 		arg.FirstName,
 		arg.LastName,
 		arg.Name,
-		arg.Image,
+		arg.AvatarUrl,
+		arg.Bio,
+		arg.BannerUrl,
 		arg.SessionID,
 		arg.ExpiresAt,
 		arg.IpAddress,

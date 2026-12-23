@@ -33,10 +33,13 @@ func (q *Queries) GetCredentialsByEmail(ctx context.Context, email string) (GetC
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT u.id::uuid AS id,
        u.email::text AS email,
+       u.username::text AS username,
        u.name::text AS name,
        u.first_name::text AS first_name,
        u.last_name::text AS last_name,
-       u.image::text AS image,
+       u.avatar_url::text AS avatar_url,
+       u.bio::text AS bio,
+       u.banner_url::text AS banner_url,
        u.email_verified_at::timestamptz AS email_verified_at,
        u.created_at::timestamptz AS created_at,
        u.updated_at::timestamptz AS updated_at
@@ -46,10 +49,13 @@ FROM users_get_by_email($1) AS u
 type GetUserByEmailRow struct {
 	ID              uuid.UUID
 	Email           string
+	Username        string
 	Name            string
 	FirstName       string
 	LastName        string
-	Image           string
+	AvatarUrl       string
+	Bio             string
+	BannerUrl       string
 	EmailVerifiedAt pgtype.Timestamptz
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
@@ -61,10 +67,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Username,
 		&i.Name,
 		&i.FirstName,
 		&i.LastName,
-		&i.Image,
+		&i.AvatarUrl,
+		&i.Bio,
+		&i.BannerUrl,
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -75,10 +84,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 const getUserByID = `-- name: GetUserByID :one
 SELECT u.id::uuid AS id,
        u.email::text AS email,
+       u.username::text AS username,
        u.name::text AS name,
        u.first_name::text AS first_name,
        u.last_name::text AS last_name,
-       u.image::text AS image,
+       u.avatar_url::text AS avatar_url,
+       u.bio::text AS bio,
+       u.banner_url::text AS banner_url,
        u.email_verified_at::timestamptz AS email_verified_at,
        u.created_at::timestamptz AS created_at,
        u.updated_at::timestamptz AS updated_at
@@ -88,10 +100,13 @@ FROM users_get_by_id($1) AS u
 type GetUserByIDRow struct {
 	ID              uuid.UUID
 	Email           string
+	Username        string
 	Name            string
 	FirstName       string
 	LastName        string
-	Image           string
+	AvatarUrl       string
+	Bio             string
+	BannerUrl       string
 	EmailVerifiedAt pgtype.Timestamptz
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
@@ -103,10 +118,64 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Username,
 		&i.Name,
 		&i.FirstName,
 		&i.LastName,
-		&i.Image,
+		&i.AvatarUrl,
+		&i.Bio,
+		&i.BannerUrl,
+		&i.EmailVerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT u.id::uuid AS id,
+       u.email::text AS email,
+       u.username::text AS username,
+       u.name::text AS name,
+       u.first_name::text AS first_name,
+       u.last_name::text AS last_name,
+       u.avatar_url::text AS avatar_url,
+       u.bio::text AS bio,
+       u.banner_url::text AS banner_url,
+       u.email_verified_at::timestamptz AS email_verified_at,
+       u.created_at::timestamptz AS created_at,
+       u.updated_at::timestamptz AS updated_at
+FROM users_get_by_username($1) AS u
+`
+
+type GetUserByUsernameRow struct {
+	ID              uuid.UUID
+	Email           string
+	Username        string
+	Name            string
+	FirstName       string
+	LastName        string
+	AvatarUrl       string
+	Bio             string
+	BannerUrl       string
+	EmailVerifiedAt pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (GetUserByUsernameRow, error) {
+	row := q.db.QueryRow(ctx, getUserByUsername, username)
+	var i GetUserByUsernameRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.Name,
+		&i.FirstName,
+		&i.LastName,
+		&i.AvatarUrl,
+		&i.Bio,
+		&i.BannerUrl,
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -134,25 +203,34 @@ SELECT users_update_profile(
     $2,
     $3,
     $4,
-    $5
+    $5,
+    $6,
+    $7,
+    $8
 )
 `
 
 type UpdateUserProfileParams struct {
 	ID        uuid.UUID
+	Username  string
 	Name      string
 	FirstName string
 	LastName  string
-	Image     string
+	AvatarUrl string
+	Bio       string
+	BannerUrl string
 }
 
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) error {
 	_, err := q.db.Exec(ctx, updateUserProfile,
 		arg.ID,
+		arg.Username,
 		arg.Name,
 		arg.FirstName,
 		arg.LastName,
-		arg.Image,
+		arg.AvatarUrl,
+		arg.Bio,
+		arg.BannerUrl,
 	)
 	return err
 }
