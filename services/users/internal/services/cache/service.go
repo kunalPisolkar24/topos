@@ -1,65 +1,43 @@
 package cache
 
 import (
-	"go.uber.org/zap"
-
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 )
 
 func NewCachedUsers(deps CachedUsersDependencies) *CachedUsers {
-	if deps.Logger == nil {
-		deps.Logger = zap.NewNop()
-	}
 	return &CachedUsers{
 		repo: deps.Repo,
-		base: base{
-			store:             deps.Store,
-			locker:            deps.Locker,
-			policy:            deps.Policy,
-			telemetry:         deps.Telemetry,
-			logger:            deps.Logger,
-			queryTimeout:      deps.QueryTimeout,
-			negativeOp:        observability.CacheOperationUserNegative,
-			putOp:             observability.CacheOperationUserPut,
-			invalidateOp:      observability.CacheOperationUserInvalidate,
-			invalidateWarning: "cache: invalidation failed",
-		},
-		flights: deps.Flights,
+		Base: decorator.New(deps.Config, decorator.Operations{
+			Get:               observability.CacheOperationUserGet,
+			Pointer:           observability.CacheOperationUserPointer,
+			Negative:          observability.CacheOperationUserNegative,
+			Put:               observability.CacheOperationUserPut,
+			Invalidate:        observability.CacheOperationUserInvalidate,
+			InvalidateWarning: "cache: invalidation failed",
+		}),
 	}
 }
 
 func NewCachedSessions(deps CachedSessionsDependencies) *CachedSessions {
-	if deps.Logger == nil {
-		deps.Logger = zap.NewNop()
-	}
 	return &CachedSessions{
 		repo: deps.Repo,
-		base: base{
-			store:             deps.Store,
-			locker:            deps.Locker,
-			policy:            deps.Policy,
-			telemetry:         deps.Telemetry,
-			logger:            deps.Logger,
-			queryTimeout:      deps.QueryTimeout,
-			negativeOp:        observability.CacheOperationSessionNegative,
-			putOp:             observability.CacheOperationSessionPut,
-			invalidateOp:      observability.CacheOperationSessionInvalidate,
-			invalidateWarning: "cache: session invalidation failed",
-		},
-		flights: deps.Flights,
+		Base: decorator.New(deps.Config, decorator.Operations{
+			Get:               observability.CacheOperationSessionGet,
+			Epoch:             observability.CacheOperationSessionEpoch,
+			Negative:          observability.CacheOperationSessionNegative,
+			Put:               observability.CacheOperationSessionPut,
+			Invalidate:        observability.CacheOperationSessionInvalidate,
+			InvalidateWarning: "cache: session invalidation failed",
+		}),
 	}
 }
 
-func NewCachedRegistrations(deps CachedRegistrationsDependencies) *CachedRegistrations {
-	if deps.Logger == nil {
-		deps.Logger = zap.NewNop()
-	}
-	return &CachedRegistrations{
+func NewCachedAuth(deps CachedAuthDependencies) *CachedAuth {
+	return &CachedAuth{
 		repo: deps.Repo,
-		base: base{
-			store:        deps.Store,
-			logger:       deps.Logger,
-			queryTimeout: deps.QueryTimeout,
-		},
+		Base: decorator.New(deps.Config, decorator.Operations{
+			InvalidateWarning: "cache: registration invalidation failed",
+		}),
 	}
 }

@@ -4,23 +4,23 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 
 	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
 )
 
-type CachedRegistrations struct {
+type CachedAuth struct {
 	repo authrepo.RegistrationRepository
-	base
+	decorator.Base
 }
 
-var _ authrepo.RegistrationRepository = (*CachedRegistrations)(nil)
+var _ authrepo.RegistrationRepository = (*CachedAuth)(nil)
 
-func (s *CachedRegistrations) RegisterUser(ctx context.Context, user usersmodels.User, session sessionsmodels.Session, identityID uuid.UUID) error {
-	if err := s.query(ctx, func(ctx context.Context) error {
+func (s *CachedAuth) RegisterUser(ctx context.Context, user usersmodels.User, session sessionsmodels.Session, identityID uuid.UUID) error {
+	if err := s.Query(ctx, func(ctx context.Context) error {
 		return s.repo.RegisterUser(ctx, user, session, identityID)
 	}); err != nil {
 		return err
@@ -30,8 +30,8 @@ func (s *CachedRegistrations) RegisterUser(ctx context.Context, user usersmodels
 	return nil
 }
 
-func (s *CachedRegistrations) RegisterOAuthUser(ctx context.Context, in authrepo.RegisterOAuthUserInput) error {
-	if err := s.query(ctx, func(ctx context.Context) error {
+func (s *CachedAuth) RegisterOAuthUser(ctx context.Context, in authrepo.RegisterOAuthUserInput) error {
+	if err := s.Query(ctx, func(ctx context.Context) error {
 		return s.repo.RegisterOAuthUser(ctx, in)
 	}); err != nil {
 		return err
@@ -41,7 +41,7 @@ func (s *CachedRegistrations) RegisterOAuthUser(ctx context.Context, in authrepo
 	return nil
 }
 
-func (s *CachedRegistrations) invalidateUserPointers(ctx context.Context, email, username string) {
+func (s *CachedAuth) invalidateUserPointers(ctx context.Context, email, username string) {
 	keysToDelete := []string{}
 	emailResource := keys.EmailResource(email)
 	keysToDelete = append(keysToDelete, keys.DataKey(emailResource), keys.MissKey(emailResource))
@@ -49,7 +49,5 @@ func (s *CachedRegistrations) invalidateUserPointers(ctx context.Context, email,
 		usernameResource := keys.UsernameResource(username)
 		keysToDelete = append(keysToDelete, keys.DataKey(usernameResource), keys.MissKey(usernameResource))
 	}
-	if err := s.store.Delete(ctx, keysToDelete...); err != nil {
-		s.logger.Warn("cache: registration invalidation failed", zap.Error(err))
-	}
+	s.InvalidateKeys(ctx, keysToDelete...)
 }

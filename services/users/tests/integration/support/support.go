@@ -34,7 +34,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
@@ -311,11 +311,17 @@ func NewStack(t testing.TB) *Stack {
 
 	repo := repository.New(sqlc.New(pg.Pool), pg.Pool)
 	telemetry := observability.NullTelemetry{}
-	policy := lock.NewPolicy(10 * time.Second)
-	flights := coalescer.NewFlightGroup()
-	cachedUsers := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
-	cachedSessions := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
-	cachedRegistrations := svccache.NewCachedRegistrations(svccache.CachedRegistrationsDependencies{Repo: repo, Store: rd.Plane.Store, QueryTimeout: 3 * time.Second})
+	cacheCfg := decorator.Config{
+		Store:        rd.Plane.Store,
+		Locker:       rd.Plane.Locker,
+		Policy:       lock.NewPolicy(10 * time.Second),
+		Flights:      rd.Plane.Flights,
+		QueryTimeout: 3 * time.Second,
+		Telemetry:    telemetry,
+	}
+	cachedUsers := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: cacheCfg})
+	cachedSessions := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: cacheCfg})
+	cachedAuth := svccache.NewCachedAuth(svccache.CachedAuthDependencies{Repo: repo, Config: cacheCfg})
 
 	verifier, err := oauth.New("integration-google-client-id", zap.NewNop())
 	if err != nil {
@@ -323,10 +329,10 @@ func NewStack(t testing.TB) *Stack {
 	}
 
 	locator := geo.Null{}
-	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedRegistrations, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedAuth, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: cachedUsers})
 	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: cachedSessions, Cache: cachedUsers})
-	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedRegistrations, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedAuth, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
 	toucher := activity.New(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour})

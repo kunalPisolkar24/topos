@@ -7,6 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
@@ -16,6 +17,7 @@ type Plane struct {
 	Store   store.Store
 	Locker  lock.Locker
 	Limiter limiter.Limiter
+	Flights coalescer.Coalescer
 }
 
 // New builds the Redis-backed plane. A malformed endpoint is a permanent
@@ -37,5 +39,6 @@ func New(ctx context.Context, endpoint string, pool client.PoolConfig, logger *z
 		Store:   store.NewRedis(conn),
 		Locker:  lock.NewRedis(conn),
 		Limiter: limiter.NewRedis(conn),
+		Flights: coalescer.NewFlightGroup(),
 	}, conn.Disconnect, nil
 }

@@ -24,6 +24,9 @@ func assertRedisPlane(t *testing.T, plane setup.Plane) {
 	if _, ok := plane.Limiter.(*limiter.Redis); !ok {
 		t.Fatalf("limiter = %T, want *limiter.Redis", plane.Limiter)
 	}
+	if plane.Flights == nil {
+		t.Fatal("flights = nil, want coalescer.FlightGroup")
+	}
 }
 
 func TestNewReturnsRedisPlaneWhenRedisUnreachable(t *testing.T) {

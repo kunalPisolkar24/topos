@@ -17,6 +17,7 @@ import (
 	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
 	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
@@ -363,16 +364,27 @@ func testSession(userID uuid.UUID) sessionsmodels.Session {
 	}
 }
 
+func testConfig(store *fakeStore, locker lock.Locker, policy lock.Policy) decorator.Config {
+	return decorator.Config{
+		Store:        store,
+		Locker:       locker,
+		Policy:       policy,
+		Flights:      coalescer.NewFlightGroup(),
+		QueryTimeout: 3 * time.Second,
+		Telemetry:    observability.NullTelemetry{},
+	}
+}
+
 func newCachedUsers(repo *fakeRepo, store *fakeStore) *svccache.CachedUsers {
-	return svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: store, Locker: lock.Null{}, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	return svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
 }
 
 func newCachedSessions(repo *fakeRepo, store *fakeStore) *svccache.CachedSessions {
-	return svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Store: store, Locker: lock.Null{}, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	return svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
 }
 
-func newCachedRegistrations(repo *fakeRepo, store *fakeStore) *svccache.CachedRegistrations {
-	return svccache.NewCachedRegistrations(svccache.CachedRegistrationsDependencies{Repo: repo, Store: store, QueryTimeout: 3 * time.Second})
+func newCachedAuth(repo *fakeRepo, store *fakeStore) *svccache.CachedAuth {
+	return svccache.NewCachedAuth(svccache.CachedAuthDependencies{Repo: repo, Config: testConfig(store, lock.Null{}, lock.NewPolicy(time.Minute))})
 }
 
 func TestCachedUsersHitAndNegative(t *testing.T) {
@@ -499,7 +511,7 @@ func TestCachedUsersContendedLockFallsBack(t *testing.T) {
 	user := testUser("ada@example.com")
 	repo.seedUser(user)
 	policy := lock.Policy{TTL: time.Minute, MaxAttempts: 2, BaseDelay: time.Millisecond, MaxDelay: 2 * time.Millisecond}
-	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: newFakeStore(), Locker: heldLocker{}, Policy: policy, QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(newFakeStore(), heldLocker{}, policy)})
 
 	got, err := cached.GetUserByID(ctx, user.ID)
 	if err != nil || got.Email != "ada@example.com" {
@@ -580,11 +592,11 @@ func TestCachedSessionsLifecycle(t *testing.T) {
 	}
 }
 
-func TestCachedRegistrationsRegisterInvalidatesEmailKeys(t *testing.T) {
+func TestCachedAuthRegisterInvalidatesEmailKeys(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
 	store := newFakeStore()
-	cached := newCachedRegistrations(repo, store)
+	cached := newCachedAuth(repo, store)
 
 	email := keys.EmailResource("ada@example.com")
 	if err := store.Set(ctx, keys.DataKey(email), "stale", time.Hour); err != nil {
@@ -603,11 +615,11 @@ func TestCachedRegistrationsRegisterInvalidatesEmailKeys(t *testing.T) {
 	}
 }
 
-func TestCachedRegistrationsRegisterOAuthUserInvalidates(t *testing.T) {
+func TestCachedAuthRegisterOAuthUserInvalidates(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
 	store := newFakeStore()
-	cached := newCachedRegistrations(repo, store)
+	cached := newCachedAuth(repo, store)
 
 	email := keys.EmailResource("grace@example.com")
 	_ = store.Set(ctx, keys.DataKey(email), "stale", time.Hour)
@@ -707,7 +719,7 @@ func TestCachedSessionsLockedDoubleCheckNegative(t *testing.T) {
 	locker := seedingLocker{onAcquire: func() {
 		_ = store.Set(context.Background(), missKey, "1", time.Minute)
 	}}
-	cached := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Store: store, Locker: locker, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: testConfig(store, locker, lock.NewPolicy(time.Minute))})
 
 	if _, err := cached.GetSessionByID(ctx, session.ID); !errors.Is(err, models.ErrInvalidToken) {
 		t.Fatalf("GetSessionByID error = %v, want ErrInvalidToken from locked double-check", err)
@@ -807,7 +819,7 @@ func TestCachedSessionsLockedDoubleCheckHit(t *testing.T) {
 		}
 		_ = store.Set(context.Background(), keys.DataKey(resource), envelope, time.Minute)
 	}}
-	cached := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Store: store, Locker: locker, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Config: testConfig(store, locker, lock.NewPolicy(time.Minute))})
 
 	lookup, err := cached.GetSessionByID(ctx, session.ID)
 	if err != nil || lookup.Session.ID != session.ID {
@@ -936,7 +948,7 @@ func TestCachedUsersLockedDoubleCheckHit(t *testing.T) {
 		envelope := map[string]any{"v": 2, "user": user}
 		_ = store.Set(context.Background(), keys.DataKey(resource), envelope, time.Minute)
 	}}
-	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: store, Locker: locker, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(store, locker, lock.NewPolicy(time.Minute))})
 
 	got, err := cached.GetUserByID(ctx, user.ID)
 	if err != nil || got.ID != user.ID {
@@ -1041,7 +1053,7 @@ func TestCachedUsersLockedDoubleCheckNegative(t *testing.T) {
 	locker := seedingLocker{onAcquire: func() {
 		_ = store.Set(context.Background(), missKey, "1", time.Minute)
 	}}
-	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: store, Locker: locker, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Config: testConfig(store, locker, lock.NewPolicy(time.Minute))})
 
 	if _, err := cached.GetUserByID(ctx, user.ID); !errors.Is(err, models.ErrNotFound) {
 		t.Fatalf("GetUserByID double-check error = %v, want ErrNotFound", err)
@@ -1068,10 +1080,10 @@ func TestCachedSessionsStoreGetErrorFallsThrough(t *testing.T) {
 	}
 }
 
-func TestCachedRegistrationsOAuthRegisterError(t *testing.T) {
+func TestCachedAuthOAuthRegisterError(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
-	cached := newCachedRegistrations(repo, newFakeStore())
+	cached := newCachedAuth(repo, newFakeStore())
 	boom := errors.New("db down")
 
 	repo.registerOAuthErr = boom
