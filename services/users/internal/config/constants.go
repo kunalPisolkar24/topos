@@ -15,6 +15,15 @@ const (
 	defaultRateLimitWriteMax  = 20
 	defaultLogLevel           = "info"
 
+	defaultArgon2MemoryKiB   = 19 * 1024
+	defaultArgon2Iterations  = 2
+	defaultArgon2Parallelism = 1
+	// Caps mirror the password package's verify bounds: a configured cost
+	// above them would mint hashes that Verify then rejects.
+	maxArgon2MemoryKiB   = 64 * 1024
+	maxArgon2Iterations  = 10
+	maxArgon2Parallelism = 4
+
 	defaultPostgresMaxConns          = 10
 	defaultPostgresMinIdleConns      = 2
 	defaultPostgresMaxConnIdleTime   = 30 * time.Minute

@@ -7,27 +7,59 @@ import (
 	"github.com/alexedwards/argon2id"
 )
 
-var params = &argon2id.Params{
+// Params holds the tunable Argon2id cost knobs for new hashes. Memory is
+// in kibibytes, as encoded in the hash (m=19456 for the defaults).
+type Params struct {
+	Memory      uint32
+	Iterations  uint32
+	Parallelism uint8
+}
+
+// DefaultParams is the OWASP-baseline cost applied when a field is unset.
+var DefaultParams = Params{
 	Memory:      19 * 1024,
 	Iterations:  2,
 	Parallelism: 1,
-	SaltLength:  16,
-	KeyLength:   32,
 }
 
-type argon2Hasher struct{}
+type argon2Hasher struct {
+	params *argon2id.Params
+}
 
 var _ Hasher = (*argon2Hasher)(nil)
 
 func New() Hasher {
-	return &argon2Hasher{}
+	return NewWithParams(DefaultParams)
 }
 
-func (*argon2Hasher) Hash(password string) (string, error) {
+// NewWithParams builds a hasher for new hashes at the given cost; a zero
+// field falls back to its default. Callers are expected to pass values
+// within the same bounds Verify enforces (see withinBounds) — the boot
+// config is the gate that guarantees this in production.
+func NewWithParams(p Params) Hasher {
+	if p.Memory == 0 {
+		p.Memory = DefaultParams.Memory
+	}
+	if p.Iterations == 0 {
+		p.Iterations = DefaultParams.Iterations
+	}
+	if p.Parallelism == 0 {
+		p.Parallelism = DefaultParams.Parallelism
+	}
+	return &argon2Hasher{params: &argon2id.Params{
+		Memory:      p.Memory,
+		Iterations:  p.Iterations,
+		Parallelism: p.Parallelism,
+		SaltLength:  saltLength,
+		KeyLength:   keyLength,
+	}}
+}
+
+func (h *argon2Hasher) Hash(password string) (string, error) {
 	if len(password) > MaxPasswordBytes {
 		return "", ErrTooLong
 	}
-	hash, err := argon2id.CreateHash(password, params)
+	hash, err := argon2id.CreateHash(password, h.params)
 	if err != nil {
 		return "", fmt.Errorf("password: create hash: %w", err)
 	}

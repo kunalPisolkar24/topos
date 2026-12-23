@@ -36,6 +36,9 @@ type Config struct {
 	LockTTL                   time.Duration
 	RateLimitReadMax          int
 	RateLimitWriteMax         int
+	Argon2MemoryKiB           int
+	Argon2Iterations          int
+	Argon2Parallelism         int
 	GeoTrackingEnabled        bool
 	IPGeolocationAPIKey       string
 	OTelEndpoint              string
@@ -59,6 +62,9 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
+		Argon2MemoryKiB:    defaultArgon2MemoryKiB,
+		Argon2Iterations:   defaultArgon2Iterations,
+		Argon2Parallelism:  defaultArgon2Parallelism,
 		LogLevel:           defaultLogLevel,
 
 		PostgresMaxConns:          defaultPostgresMaxConns,
@@ -125,6 +131,9 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, fmt.Errorf("config: LOCK_TTL must exceed QUERY_TIMEOUT by at least %s", lockTTLSlack)
 	}
 	if err := resolveRateLimits(source, &cfg); err != nil {
+		return Config{}, err
+	}
+	if err := resolveArgon2(source, &cfg); err != nil {
 		return Config{}, err
 	}
 	if err := resolveGeoTracking(source, &cfg); err != nil {
@@ -225,6 +234,37 @@ func resolveRateLimits(source Source, cfg *Config) error {
 
 func resolveRateLimitMax(source Source, key string, fallback int) (int, error) {
 	return resolvePositiveInt(source, key, fallback)
+}
+
+// resolveArgon2 reads the Argon2id cost for new password hashes; absent
+// keys keep the defaults seeded in Resolve. Values above the caps fail
+// the boot rather than mint hashes Verify would reject.
+func resolveArgon2(source Source, cfg *Config) error {
+	memory, err := resolvePositiveInt(source, "ARGON2_MEMORY_KIB", cfg.Argon2MemoryKiB)
+	if err != nil {
+		return err
+	}
+	if memory > maxArgon2MemoryKiB {
+		return fmt.Errorf("config: ARGON2_MEMORY_KIB must not exceed %d; got %d", maxArgon2MemoryKiB, memory)
+	}
+	iterations, err := resolvePositiveInt(source, "ARGON2_ITERATIONS", cfg.Argon2Iterations)
+	if err != nil {
+		return err
+	}
+	if iterations > maxArgon2Iterations {
+		return fmt.Errorf("config: ARGON2_ITERATIONS must not exceed %d; got %d", maxArgon2Iterations, iterations)
+	}
+	parallelism, err := resolvePositiveInt(source, "ARGON2_PARALLELISM", cfg.Argon2Parallelism)
+	if err != nil {
+		return err
+	}
+	if parallelism > maxArgon2Parallelism {
+		return fmt.Errorf("config: ARGON2_PARALLELISM must not exceed %d; got %d", maxArgon2Parallelism, parallelism)
+	}
+	cfg.Argon2MemoryKiB = memory
+	cfg.Argon2Iterations = iterations
+	cfg.Argon2Parallelism = parallelism
+	return nil
 }
 
 // resolvePositiveInt parses an optional positive count: absent or blank

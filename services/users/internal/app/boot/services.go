@@ -42,7 +42,8 @@ func newCachedSessions(cfg config.Config, deps *dependencies, policy lock.Policy
 }
 
 func newAuthService(cfg config.Config, deps *dependencies, users *authcache.CachedUsers, sessions *authcache.CachedSessions) *auth.AuthService {
-	return auth.NewAuthService(auth.Dependencies{Users: users, Sessions: sessions, Hasher: password.New(), SessionTTL: cfg.SessionTTL, Locator: deps.locator, Logger: deps.logger})
+	hasher := password.NewWithParams(password.Params{Memory: uint32(cfg.Argon2MemoryKiB), Iterations: uint32(cfg.Argon2Iterations), Parallelism: uint8(cfg.Argon2Parallelism)})
+	return auth.NewAuthService(auth.Dependencies{Users: users, Sessions: sessions, Hasher: hasher, SessionTTL: cfg.SessionTTL, Locator: deps.locator, Logger: deps.logger})
 }
 
 func newOAuthService(cfg config.Config, deps *dependencies, users *authcache.CachedUsers, sessions *authcache.CachedSessions) *auth.OAuthService {

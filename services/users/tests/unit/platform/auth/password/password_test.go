@@ -30,6 +30,38 @@ func TestHashAndVerify(t *testing.T) {
 	}
 }
 
+func TestNewWithParamsCustomCost(t *testing.T) {
+	custom := password.NewWithParams(password.Params{Memory: 8 * 1024, Iterations: 3, Parallelism: 2})
+
+	hash, err := custom.Hash("correct horse battery staple")
+	if err != nil {
+		t.Fatalf("Hash: %v", err)
+	}
+	if !strings.Contains(hash, "$m=8192,t=3,p=2$") {
+		t.Fatalf("hash = %q, want encoded m=8192,t=3,p=2", hash)
+	}
+
+	// Stored hashes carry their own params, so any hasher verifies them.
+	for name, hasher := range map[string]password.Hasher{"custom": custom, "default": password.New()} {
+		match, err := hasher.Verify(hash, "correct horse battery staple")
+		if err != nil || !match {
+			t.Fatalf("Verify via %s hasher = (%v, %v), want match", name, match, err)
+		}
+	}
+}
+
+func TestNewWithParamsZeroUsesDefaults(t *testing.T) {
+	hasher := password.NewWithParams(password.Params{})
+
+	hash, err := hasher.Hash("pw")
+	if err != nil {
+		t.Fatalf("Hash: %v", err)
+	}
+	if !strings.Contains(hash, "$m=19456,t=2,p=1$") {
+		t.Fatalf("hash = %q, want default m=19456,t=2,p=1", hash)
+	}
+}
+
 func TestTooLongRejected(t *testing.T) {
 	hasher := password.New()
 	long := strings.Repeat("a", password.MaxPasswordBytes+1)
