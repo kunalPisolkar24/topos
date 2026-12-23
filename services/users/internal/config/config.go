@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 )
 
 // Config is the typed boot contract; plane keys without a field are ignored.
@@ -62,9 +64,9 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
-		Argon2MemoryKiB:    defaultArgon2MemoryKiB,
-		Argon2Iterations:   defaultArgon2Iterations,
-		Argon2Parallelism:  defaultArgon2Parallelism,
+		Argon2MemoryKiB:    int(password.DefaultParams.Memory),
+		Argon2Iterations:   int(password.DefaultParams.Iterations),
+		Argon2Parallelism:  int(password.DefaultParams.Parallelism),
 		LogLevel:           defaultLogLevel,
 
 		PostgresMaxConns:          defaultPostgresMaxConns,
@@ -244,22 +246,22 @@ func resolveArgon2(source Source, cfg *Config) error {
 	if err != nil {
 		return err
 	}
-	if memory > maxArgon2MemoryKiB {
-		return fmt.Errorf("config: ARGON2_MEMORY_KIB must not exceed %d; got %d", maxArgon2MemoryKiB, memory)
+	if memory > password.MaxMemoryKiB {
+		return fmt.Errorf("config: ARGON2_MEMORY_KIB must not exceed %d; got %d", password.MaxMemoryKiB, memory)
 	}
 	iterations, err := resolvePositiveInt(source, "ARGON2_ITERATIONS", cfg.Argon2Iterations)
 	if err != nil {
 		return err
 	}
-	if iterations > maxArgon2Iterations {
-		return fmt.Errorf("config: ARGON2_ITERATIONS must not exceed %d; got %d", maxArgon2Iterations, iterations)
+	if iterations > password.MaxIterations {
+		return fmt.Errorf("config: ARGON2_ITERATIONS must not exceed %d; got %d", password.MaxIterations, iterations)
 	}
 	parallelism, err := resolvePositiveInt(source, "ARGON2_PARALLELISM", cfg.Argon2Parallelism)
 	if err != nil {
 		return err
 	}
-	if parallelism > maxArgon2Parallelism {
-		return fmt.Errorf("config: ARGON2_PARALLELISM must not exceed %d; got %d", maxArgon2Parallelism, parallelism)
+	if parallelism > password.MaxParallelism {
+		return fmt.Errorf("config: ARGON2_PARALLELISM must not exceed %d; got %d", password.MaxParallelism, parallelism)
 	}
 	cfg.Argon2MemoryKiB = memory
 	cfg.Argon2Iterations = iterations

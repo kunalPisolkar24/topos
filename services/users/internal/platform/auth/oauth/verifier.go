@@ -43,7 +43,7 @@ func NewWithEndpoints(googleClientID, certsURL, userURL, emailURL string, logger
 	}
 
 	keys, err := keyfunc.NewDefaultOverrideCtx(context.Background(), []string{certsURL}, keyfunc.Override{
-		HTTPTimeout:     5 * time.Second,
+		HTTPTimeout:     providerTimeout,
 		RefreshInterval: time.Hour,
 		RefreshErrorHandlerFunc: func(string) func(context.Context, error) {
 			return func(_ context.Context, err error) {
@@ -58,7 +58,7 @@ func NewWithEndpoints(googleClientID, certsURL, userURL, emailURL string, logger
 	return &Verifier{
 		googleClientID: googleClientID,
 		googleKeys:     keys,
-		httpClient:     &http.Client{Timeout: 5 * time.Second},
+		httpClient:     &http.Client{Timeout: providerTimeout},
 		githubUserURL:  userURL,
 		githubEmailURL: emailURL,
 		logger:         logger,

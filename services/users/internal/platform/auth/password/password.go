@@ -55,9 +55,16 @@ func NewWithParams(p Params) Hasher {
 	}}
 }
 
-func (h *argon2Hasher) Hash(password string) (string, error) {
+func checkLength(password string) error {
 	if len(password) > MaxPasswordBytes {
-		return "", ErrTooLong
+		return ErrTooLong
+	}
+	return nil
+}
+
+func (h *argon2Hasher) Hash(password string) (string, error) {
+	if err := checkLength(password); err != nil {
+		return "", err
 	}
 	hash, err := argon2id.CreateHash(password, h.params)
 	if err != nil {
@@ -67,8 +74,8 @@ func (h *argon2Hasher) Hash(password string) (string, error) {
 }
 
 func (*argon2Hasher) Verify(hash, password string) (bool, error) {
-	if len(password) > MaxPasswordBytes {
-		return false, ErrTooLong
+	if err := checkLength(password); err != nil {
+		return false, err
 	}
 	decoded, _, _, err := argon2id.DecodeHash(hash)
 	if err != nil {
@@ -87,9 +94,9 @@ func (*argon2Hasher) Verify(hash, password string) (bool, error) {
 }
 
 func withinBounds(p *argon2id.Params) bool {
-	return p.Memory > 0 && p.Memory <= maxMemory &&
-		p.Iterations > 0 && p.Iterations <= maxIterations &&
-		p.Parallelism > 0 && p.Parallelism <= maxParallelism &&
+	return p.Memory > 0 && p.Memory <= MaxMemoryKiB &&
+		p.Iterations > 0 && p.Iterations <= MaxIterations &&
+		p.Parallelism > 0 && p.Parallelism <= MaxParallelism &&
 		p.SaltLength > 0 && p.SaltLength <= maxSaltLength &&
 		p.KeyLength > 0 && p.KeyLength <= maxKeyLength
 }
