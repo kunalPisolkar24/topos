@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments;usersv1";
+
+service PaymentWorkerService {
+  rpc IngestEvent(IngestEventRequest) returns (IngestEventResponse);
+  rpc ProcessBatch(ProcessBatchRequest) returns (ProcessBatchResponse);
+  rpc Sweep(PaymentSweepRequest) returns (PaymentSweepResponse);
+  rpc Cleanup(PaymentCleanupRequest) returns (PaymentCleanupResponse);
+}
+
+message IngestEventRequest {
+  string event_id = 1;
+  string environment = 2;
+  string event_type = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  string notification_id = 5;
+  string source = 6;
+  string user_id = 7;
+  string customer_id = 8;
+  string subscription_id = 9;
+  string transaction_id = 10;
+  bytes payload = 11;
+}
+
+message IngestEventResponse {
+  bool inserted = 1;
+}
+
+message ProcessBatchRequest {
+  int32 batch_limit = 1;
+  google.protobuf.Duration lease = 2;
+}
+
+message ProcessBatchResponse {
+  int32 applied = 1;
+  int32 stale = 2;
+  int32 ignored = 3;
+  int32 retried = 4;
+  int32 orphaned = 5;
+}
+
+message PaymentSweepRequest {
+  string environment = 1;
+  int32 batch_limit = 2;
+  google.protobuf.Timestamp sweep_time = 3;
+}
+
+message PaymentSweepResponse {
+  int32 canceled = 1;
+}
+
+message PaymentCleanupRequest {
+  google.protobuf.Duration older_than = 1;
+  int32 batch_limit = 2;
+}
+
+message PaymentCleanupResponse {
+  int32 deleted = 1;
+}

@@ -1,0 +1,3 @@
+!infra/environments/.env.example
+infra/environments/.env.load
+!infra/environments/.env.load.example

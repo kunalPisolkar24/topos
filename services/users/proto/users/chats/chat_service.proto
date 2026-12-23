@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "chats/chat.proto";
+import "chats/chat_service.proto";
+import "chats/message.proto";
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/chats;usersv1";
+
+service ChatService {
+  rpc CreateChat(chats.v1.CreateChatRequest) returns (chats.v1.Chat);
+  rpc GetChat(chats.v1.GetChatRequest) returns (chats.v1.Chat);
+  rpc ListChats(chats.v1.ListChatsRequest) returns (chats.v1.ListChatsResponse);
+  rpc RenameChat(chats.v1.RenameChatRequest) returns (chats.v1.ChatSummary);
+  rpc DeleteChat(chats.v1.DeleteChatRequest) returns (google.protobuf.Empty);
+  rpc SaveUserMessage(chats.v1.SaveUserMessageRequest) returns (chats.v1.Message);
+  rpc SaveAnalysisMessage(chats.v1.SaveAnalysisMessageRequest) returns (chats.v1.Message);
+  rpc GetChatHistory(chats.v1.GetChatHistoryRequest) returns (chats.v1.GetChatHistoryResponse);
+}

@@ -1,0 +1,4 @@
+services:
+  users:
+    image: kunalpisolkar/detect-ai-users:ci
+    pull_policy: never

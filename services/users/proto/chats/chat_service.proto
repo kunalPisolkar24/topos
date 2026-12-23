@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package chats.v1;
+
+import "chats/analysis.proto";
+import "chats/chat.proto";
+import "chats/message.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/chats;chatv1";
+
+service ChatService {
+  rpc CreateChat(CreateChatRequest) returns (Chat);
+  rpc GetChat(GetChatRequest) returns (Chat);
+  rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
+  rpc RenameChat(RenameChatRequest) returns (ChatSummary);
+  rpc DeleteChat(DeleteChatRequest) returns (google.protobuf.Empty);
+
+  rpc SaveUserMessage(SaveUserMessageRequest) returns (Message);
+  rpc SaveAnalysisMessage(SaveAnalysisMessageRequest) returns (Message);
+  rpc GetChatHistory(GetChatHistoryRequest) returns (GetChatHistoryResponse);
+}
+
+message ListChatsResponse {
+  repeated ChatSummary chats = 1;
+  string next_cursor = 2; // empty = no more pages
+}
+
+message CreateChatRequest {
+  string initial_message = 1;
+}
+
+message GetChatRequest {
+  string chat_id = 1;
+}
+
+message ListChatsRequest {
+  int32 limit = 1; // optional; server default and hard cap
+  string cursor = 2; // opaque; empty = first page
+}
+
+message RenameChatRequest {
+  string chat_id = 1;
+  string title = 2;
+}
+
+message DeleteChatRequest {
+  string chat_id = 1;
+}
+
+message SaveUserMessageRequest {
+  string chat_id = 1;
+  string content = 2;
+  string message_id = 3; // optional; server-generated fallback
+  google.protobuf.Timestamp created_at = 4; // optional; immutable after insert
+}
+
+message SaveAnalysisMessageRequest {
+  string chat_id = 1;
+  string message_id = 2; // optional on first save; the stable identity for every later state write
+  google.protobuf.Timestamp created_at = 3; // optional; immutable after insert
+  AnalysisState state = 4;
+  Model model = 5;
+  string source_message_id = 6;
+  string error = 7; // required for FAILED
+  AnalysisResult analysis = 8; // required for COMPLETED
+}
+
+message GetChatHistoryRequest {
+  string chat_id = 1;
+  string cursor = 2; // opaque; empty = first page
+  int32 limit = 3; // optional; default 50, hard cap 200
+}
+
+message GetChatHistoryResponse {
+  repeated Message messages = 1; // newest-first
+  string next_cursor = 2; // empty = end of history
+}

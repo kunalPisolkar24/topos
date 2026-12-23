@@ -1,0 +1,84 @@
+services:
+  chats:
+    profiles:
+      - downstream
+    image: detectai-chats:latest
+    container_name: users-load-chats
+    build:
+      context: ../../../chats
+      dockerfile: Dockerfile
+    restart: "no"
+    stop_grace_period: 15s
+    env_file:
+      - ../../../chats/infra/environments/.env
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      PORT: "8091"
+      API_KEY: "local-dev-chats-key-16c"
+      MONGO_URI: "mongodb://host.docker.internal:27017"
+      REDIS_ENDPOINT: "redis://host.docker.internal:6379"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    networks:
+      - loadnet
+
+  inference:
+    profiles:
+      - downstream
+    image: detectai-inference:cpu
+    container_name: users-load-inference
+    build:
+      context: ../../../inference
+      dockerfile: Dockerfile
+      target: cpu
+    restart: "no"
+    stop_grace_period: 130s
+    env_file:
+      - ../../../inference/infra/environments/.env
+    environment:
+      API_KEY: "local-dev-inference-key16c"
+      MODEL_CACHE_DIR: /models
+    volumes:
+      - ../../../inference/models:/models
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import grpc, os; from grpc_health.v1 import health_pb2, health_pb2_grpc as h; r = h.HealthStub(grpc.insecure_channel('127.0.0.1:' + os.getenv('GRPC_PORT', '50051'))).Check(health_pb2.HealthCheckRequest(), timeout=5); raise SystemExit(0 if r.status == health_pb2.HealthCheckResponse.SERVING else 1)\""]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+    networks:
+      - loadnet
+
+  users:
+    environment:
+      CHATS_URL: "http://chats:8091"
+      CHATS_API_KEY: "local-dev-chats-key-16c"
+      INFERENCE_URL: "http://inference:50051"
+      INFERENCE_API_KEY: "local-dev-inference-key16c"
+
+  k6:
+    depends_on:
+      users:
+        condition: service_healthy
+      chats:
+        condition: service_healthy
+      inference:
+        condition: service_healthy

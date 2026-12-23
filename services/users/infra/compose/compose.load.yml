@@ -1,0 +1,40 @@
+name: users-load
+
+include:
+  - compose.yml
+  - compose.k6.yml
+
+services:
+  users:
+    container_name: users-load
+    restart: "no"
+    ports: !override []
+    environment:
+      ENV_TYPE: dev
+      RATE_LIMIT_READ_MAX: "120"
+      RATE_LIMIT_WRITE_MAX: "120"
+      CHATS_URL: ""
+      CHATS_API_KEY: ""
+      INFERENCE_URL: ""
+      INFERENCE_API_KEY: ""
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - loadnet
+
+  k6:
+    depends_on:
+      users:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+networks:
+  loadnet:

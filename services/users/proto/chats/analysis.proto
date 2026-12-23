@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package chats.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/chats;chatv1";
+
+enum Model {
+  MODEL_UNSPECIFIED = 0;
+  MODEL_SPARK = 1;
+  MODEL_FLARE = 2;
+}
+
+enum AnalysisState {
+  ANALYSIS_STATE_UNSPECIFIED = 0;
+  ANALYSIS_STATE_RUNNING = 1;
+  ANALYSIS_STATE_COMPLETED = 2;
+  ANALYSIS_STATE_FAILED = 3;
+  ANALYSIS_STATE_CANCELLED = 4;
+}
+
+enum Label {
+  LABEL_UNSPECIFIED = 0;
+  LABEL_AI = 1;
+  LABEL_HUMAN = 2;
+}
+
+message Analysis {
+  AnalysisState state = 1;
+  Model model = 2;
+  string source_message_id = 3;
+  string error = 4; // set on FAILED and CANCELLED
+  AnalysisResult result = 5; // set on COMPLETED
+}
+
+message AnalysisResult {
+  Label label = 1;
+  double confidence = 2;
+  Scores scores = 3;
+  repeated Highlight highlights = 4;
+  google.protobuf.Struct raw = 5; // capped at the service layer
+}
+
+message Scores {
+  double ai = 1;
+  double human = 2;
+}
+
+message Highlight {
+  int32 char_start = 1;
+  int32 char_end = 2;
+  double ai_confidence = 3;
+  Label label = 4;
+}

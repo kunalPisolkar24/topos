@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package users.v1;
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user;usersv1";
+
+message Usage {
+  int32 daily_count = 1;
+  int64 total_count = 2;
+  int32 remaining = 3;
+  int32 daily_limit = 4;
+  bool premium = 5;
+}

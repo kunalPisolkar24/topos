@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments;usersv1";
+
+message PaymentTransaction {
+  string id = 1;
+  string status = 2;
+  string subscription_id = 3;
+  string customer_id = 4;
+  string address_id = 5;
+  string origin = 6;
+  string invoice_number = 7;
+  string currency_code = 8;
+  int64 subtotal_minor = 9;
+  int64 discount_minor = 10;
+  int64 tax_minor = 11;
+  int64 total_minor = 12;
+  google.protobuf.Timestamp billed_at = 13;
+  string environment = 14;
+  bool invoice_available = 15;
+}

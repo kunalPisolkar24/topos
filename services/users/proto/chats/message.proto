@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package chats.v1;
+
+import "chats/analysis.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/chats;chatv1";
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_USER = 1;
+  ROLE_ASSISTANT = 2;
+}
+
+message Message {
+  string id = 1;
+  string chat_id = 2;
+  Role role = 3;
+  string content = 4; // empty on analysis messages
+  Analysis analysis = 5; // set on analysis messages
+  google.protobuf.Timestamp created_at = 6;
+}

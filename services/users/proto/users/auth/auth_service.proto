@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "users/user/oauth.proto";
+import "users/user/user.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth;usersv1";
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (AuthSession);
+  rpc Login(LoginRequest) returns (AuthSession);
+  rpc OAuthSignIn(OAuthSignInRequest) returns (AuthSession);
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string first_name = 3;
+  string last_name = 4;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message AuthSession {
+  string session_id = 1;
+  User user = 2;
+}

@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "users/payments/payment_method.proto";
+import "users/payments/subscription.proto";
+import "users/payments/transaction.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments;usersv1";
+
+service PaymentService {
+  rpc GetSubscription(GetSubscriptionRequest) returns (GetSubscriptionResponse);
+  rpc ListTransactions(ListTransactionsRequest) returns (ListTransactionsResponse);
+  rpc ListPaymentMethods(ListPaymentMethodsRequest) returns (ListPaymentMethodsResponse);
+  rpc GetUpdatePaymentMethodTransaction(GetUpdatePaymentMethodTransactionRequest) returns (GetUpdatePaymentMethodTransactionResponse);
+  rpc GetTransactionInvoiceURL(GetTransactionInvoiceURLRequest) returns (GetTransactionInvoiceURLResponse);
+  rpc CancelSubscription(CancelSubscriptionRequest) returns (CancelSubscriptionResponse);
+  rpc PauseSubscription(PauseSubscriptionRequest) returns (PauseSubscriptionResponse);
+  rpc ResumeSubscription(ResumeSubscriptionRequest) returns (ResumeSubscriptionResponse);
+  rpc RemoveScheduledChange(RemoveScheduledChangeRequest) returns (RemoveScheduledChangeResponse);
+  rpc UpdatePaymentAddress(UpdatePaymentAddressRequest) returns (UpdatePaymentAddressResponse);
+}
+
+message GetSubscriptionRequest {}
+
+message GetSubscriptionResponse {
+  Subscription subscription = 1;
+}
+
+message ListTransactionsRequest {
+  int32 offset = 1;
+  int32 page_size = 2;
+  repeated string statuses = 3;
+  google.protobuf.Timestamp billed_from = 4;
+  google.protobuf.Timestamp billed_to = 5;
+  string invoice_contains = 6;
+  string environment = 7;
+}
+
+message ListTransactionsResponse {
+  repeated PaymentTransaction transactions = 1;
+  int64 total_count = 2;
+  int32 offset = 3;
+  int32 page_size = 4;
+}
+
+message ListPaymentMethodsRequest {
+  string environment = 1;
+}
+
+message ListPaymentMethodsResponse {
+  repeated PaymentMethod payment_methods = 1;
+}
+
+message GetUpdatePaymentMethodTransactionRequest {}
+
+message GetUpdatePaymentMethodTransactionResponse {
+  string transaction_id = 1;
+}
+
+message GetTransactionInvoiceURLRequest {
+  string transaction_id = 1;
+  string environment = 2;
+}
+
+message GetTransactionInvoiceURLResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message CancelSubscriptionRequest {
+  SubscriptionEffectiveFrom effective_from = 1;
+}
+
+message CancelSubscriptionResponse {
+  Subscription subscription = 1;
+}
+
+message PauseSubscriptionRequest {
+  SubscriptionEffectiveFrom effective_from = 1;
+  google.protobuf.Timestamp resume_at = 2;
+  OnResume on_resume = 3;
+}
+
+message PauseSubscriptionResponse {
+  Subscription subscription = 1;
+}
+
+message ResumeSubscriptionRequest {
+  oneof effective_from {
+    google.protobuf.Empty immediately = 1;
+    google.protobuf.Timestamp at = 2;
+  }
+  OnResume on_resume = 3;
+}
+
+message ResumeSubscriptionResponse {
+  Subscription subscription = 1;
+}
+
+message RemoveScheduledChangeRequest {}
+
+message RemoveScheduledChangeResponse {
+  Subscription subscription = 1;
+}
+
+message UpdatePaymentAddressRequest {
+  string first_line = 1;
+  string second_line = 2;
+  string region = 3;
+  string city = 4;
+  string postal_code = 5;
+  string country_code = 6;
+}
+
+message UpdatePaymentAddressResponse {
+  Subscription subscription = 1;
+}

@@ -1,0 +1,38 @@
+name: users
+
+services:
+  users:
+    image: detectai-users:latest
+    container_name: detectai-users
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 15s
+    env_file:
+      - ../environments/.env
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      PORT: "8090"
+      GOMEMLIMIT: "192MiB"
+      DATABASE_URL: "postgresql://users:local-dev-password-16-chars@host.docker.internal:5432/users_db?sslmode=disable"
+      REDIS_ENDPOINT: "redis://host.docker.internal:6379"
+      CHATS_URL: "http://host.docker.internal:8091"
+      INFERENCE_URL: "http://host.docker.internal:50051"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+    ports:
+      - "${PORT:-8090}:8090"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M

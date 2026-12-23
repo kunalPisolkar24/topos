@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user;usersv1";
+
+enum OAuthProvider {
+  OAUTH_PROVIDER_UNSPECIFIED = 0;
+  OAUTH_PROVIDER_GOOGLE = 1;
+  OAUTH_PROVIDER_GITHUB = 2;
+}
+
+message OAuthSignInRequest {
+  OAuthProvider provider = 1;
+  oneof proof {
+    string id_token = 2;
+    string access_token = 3;
+  }
+}
+
+message LinkOAuthAccountRequest {
+  OAuthProvider provider = 1;
+  oneof proof {
+    string id_token = 2;
+    string access_token = 3;
+  }
+}
+
+message LinkedAccount {
+  OAuthProvider provider = 1;
+  string provider_email = 2;
+  google.protobuf.Timestamp connected_at = 3;
+}

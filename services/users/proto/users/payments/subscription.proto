@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package users.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments;usersv1";
+
+message Subscription {
+  string id = 1;
+  string status = 2;
+  string price_id = 3;
+  string customer_id = 4;
+  string address_id = 5;
+  string environment = 6;
+  string currency_code = 7;
+  google.protobuf.Timestamp current_period_start = 8;
+  google.protobuf.Timestamp current_period_end = 9;
+  google.protobuf.Timestamp next_billed_at = 10;
+  google.protobuf.Timestamp scheduled_effective_at = 11;
+  google.protobuf.Timestamp scheduled_resume_at = 12;
+  google.protobuf.Timestamp cancel_requested_at = 13;
+  google.protobuf.Timestamp canceled_at = 14;
+  google.protobuf.Timestamp paused_at = 15;
+  google.protobuf.Timestamp started_at = 16;
+  string scheduled_action = 17;
+  BillingAddress address = 18;
+}
+
+message BillingAddress {
+  string address_id = 1;
+  string country_code = 2;
+  string first_line = 3;
+  string second_line = 4;
+  string region = 5;
+  string city = 6;
+  string postal_code = 7;
+  string description = 8;
+  string status = 9;
+}
+
+enum SubscriptionEffectiveFrom {
+  SUBSCRIPTION_EFFECTIVE_FROM_UNSPECIFIED = 0;
+  SUBSCRIPTION_EFFECTIVE_FROM_NEXT_BILLING_PERIOD = 1;
+  SUBSCRIPTION_EFFECTIVE_FROM_IMMEDIATELY = 2;
+}
+
+enum OnResume {
+  ON_RESUME_UNSPECIFIED = 0;
+  ON_RESUME_START_NEW_BILLING_PERIOD = 1;
+  ON_RESUME_CONTINUE_EXISTING_BILLING_PERIOD = 2;
+}
