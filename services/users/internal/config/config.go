@@ -221,11 +221,11 @@ func resolveGeoTracking(source Source, cfg *Config) error {
 }
 
 func resolveRateLimits(source Source, cfg *Config) error {
-	read, err := resolveRateLimitMax(source, "RATE_LIMIT_READ_MAX", defaultRateLimitReadMax)
+	read, err := resolvePositiveInt(source, "RATE_LIMIT_READ_MAX", defaultRateLimitReadMax)
 	if err != nil {
 		return err
 	}
-	write, err := resolveRateLimitMax(source, "RATE_LIMIT_WRITE_MAX", defaultRateLimitWriteMax)
+	write, err := resolvePositiveInt(source, "RATE_LIMIT_WRITE_MAX", defaultRateLimitWriteMax)
 	if err != nil {
 		return err
 	}
@@ -234,39 +234,39 @@ func resolveRateLimits(source Source, cfg *Config) error {
 	return nil
 }
 
-func resolveRateLimitMax(source Source, key string, fallback int) (int, error) {
-	return resolvePositiveInt(source, key, fallback)
-}
-
 // resolveArgon2 reads the Argon2id cost for new password hashes; absent
 // keys keep the defaults seeded in Resolve. Values above the caps fail
 // the boot rather than mint hashes Verify would reject.
 func resolveArgon2(source Source, cfg *Config) error {
-	memory, err := resolvePositiveInt(source, "ARGON2_MEMORY_KIB", cfg.Argon2MemoryKiB)
+	memory, err := resolveCappedInt(source, "ARGON2_MEMORY_KIB", cfg.Argon2MemoryKiB, password.MaxMemoryKiB)
 	if err != nil {
 		return err
 	}
-	if memory > password.MaxMemoryKiB {
-		return fmt.Errorf("config: ARGON2_MEMORY_KIB must not exceed %d; got %d", password.MaxMemoryKiB, memory)
-	}
-	iterations, err := resolvePositiveInt(source, "ARGON2_ITERATIONS", cfg.Argon2Iterations)
+	iterations, err := resolveCappedInt(source, "ARGON2_ITERATIONS", cfg.Argon2Iterations, password.MaxIterations)
 	if err != nil {
 		return err
 	}
-	if iterations > password.MaxIterations {
-		return fmt.Errorf("config: ARGON2_ITERATIONS must not exceed %d; got %d", password.MaxIterations, iterations)
-	}
-	parallelism, err := resolvePositiveInt(source, "ARGON2_PARALLELISM", cfg.Argon2Parallelism)
+	parallelism, err := resolveCappedInt(source, "ARGON2_PARALLELISM", cfg.Argon2Parallelism, password.MaxParallelism)
 	if err != nil {
 		return err
-	}
-	if parallelism > password.MaxParallelism {
-		return fmt.Errorf("config: ARGON2_PARALLELISM must not exceed %d; got %d", password.MaxParallelism, parallelism)
 	}
 	cfg.Argon2MemoryKiB = memory
 	cfg.Argon2Iterations = iterations
 	cfg.Argon2Parallelism = parallelism
 	return nil
+}
+
+// resolveCappedInt reads a positive count like resolvePositiveInt and
+// additionally rejects values above max.
+func resolveCappedInt(source Source, key string, fallback, max int) (int, error) {
+	value, err := resolvePositiveInt(source, key, fallback)
+	if err != nil {
+		return 0, err
+	}
+	if value > max {
+		return 0, fmt.Errorf("config: %s must not exceed %d; got %d", key, max, value)
+	}
+	return value, nil
 }
 
 // resolvePositiveInt parses an optional positive count: absent or blank
@@ -327,21 +327,30 @@ func redisEndpointShaped(endpoint string) bool {
 	return strings.HasPrefix(endpoint, "redis://") || strings.HasPrefix(endpoint, "rediss://")
 }
 
+// resolvePoolPair reads a pool's max/min counts, absent keys keeping the
+// seeded defaults in *max/*min, and rejects min above max.
+func resolvePoolPair(source Source, maxKey, minKey string, max, min *int) error {
+	resolvedMax, err := resolvePositiveInt(source, maxKey, *max)
+	if err != nil {
+		return err
+	}
+	*max = resolvedMax
+	resolvedMin, err := resolvePositiveInt(source, minKey, *min)
+	if err != nil {
+		return err
+	}
+	*min = resolvedMin
+	if *min > *max {
+		return fmt.Errorf("config: %s (%d) must not exceed %s (%d)", minKey, *min, maxKey, *max)
+	}
+	return nil
+}
+
 // resolvePostgresPool reads the pgxpool tuning; absent keys keep the
 // defaults seeded in Resolve, so a plane that sets none boots unchanged.
 func resolvePostgresPool(source Source, cfg *Config) error {
-	maxConns, err := resolvePositiveInt(source, "POSTGRES_MAX_CONNS", cfg.PostgresMaxConns)
-	if err != nil {
+	if err := resolvePoolPair(source, "POSTGRES_MAX_CONNS", "POSTGRES_MIN_IDLE_CONNS", &cfg.PostgresMaxConns, &cfg.PostgresMinIdleConns); err != nil {
 		return err
-	}
-	cfg.PostgresMaxConns = maxConns
-	minIdle, err := resolvePositiveInt(source, "POSTGRES_MIN_IDLE_CONNS", cfg.PostgresMinIdleConns)
-	if err != nil {
-		return err
-	}
-	cfg.PostgresMinIdleConns = minIdle
-	if cfg.PostgresMinIdleConns > cfg.PostgresMaxConns {
-		return fmt.Errorf("config: POSTGRES_MIN_IDLE_CONNS (%d) must not exceed POSTGRES_MAX_CONNS (%d)", cfg.PostgresMinIdleConns, cfg.PostgresMaxConns)
 	}
 	if err := resolveDuration(source, "POSTGRES_MAX_CONN_IDLE_TIME", &cfg.PostgresMaxConnIdleTime); err != nil {
 		return err
@@ -358,18 +367,8 @@ func resolvePostgresPool(source Source, cfg *Config) error {
 // resolveRedisPool reads the go-redis pool tuning under the same
 // absent-keeps-default rule as the Postgres pool.
 func resolveRedisPool(source Source, cfg *Config) error {
-	poolSize, err := resolvePositiveInt(source, "REDIS_POOL_SIZE", cfg.RedisPoolSize)
-	if err != nil {
+	if err := resolvePoolPair(source, "REDIS_POOL_SIZE", "REDIS_MIN_IDLE_CONNS", &cfg.RedisPoolSize, &cfg.RedisMinIdleConns); err != nil {
 		return err
-	}
-	cfg.RedisPoolSize = poolSize
-	minIdle, err := resolvePositiveInt(source, "REDIS_MIN_IDLE_CONNS", cfg.RedisMinIdleConns)
-	if err != nil {
-		return err
-	}
-	cfg.RedisMinIdleConns = minIdle
-	if cfg.RedisMinIdleConns > cfg.RedisPoolSize {
-		return fmt.Errorf("config: REDIS_MIN_IDLE_CONNS (%d) must not exceed REDIS_POOL_SIZE (%d)", cfg.RedisMinIdleConns, cfg.RedisPoolSize)
 	}
 	if err := resolveDuration(source, "REDIS_CONN_MAX_IDLE_TIME", &cfg.RedisConnMaxIdleTime); err != nil {
 		return err
