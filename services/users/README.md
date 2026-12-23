@@ -80,7 +80,7 @@ services/users/
 │   ├── app/boot             composition root: config → telemetry → Postgres → Redis plane → clients → router
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, /graphql mount, REST session routes, middleware wiring
-│   ├── handlers/            REST auth handlers (me, cleanup); probes, apierrors, middlewares/
+│   ├── handlers/            REST handlers by domain (users/, sessions/), shared dto/, probes, apierrors, middlewares/
 │   ├── services/            shared errors; auth/, users/, sessions/ use cases; cache/ decorators
 │   ├── repository/          sqlc-backed Postgres stores (auth/, users/, sessions/), transactions, utils
 │   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup/decorator/util) · client (geo/device) · auth (oauth/password) · observability

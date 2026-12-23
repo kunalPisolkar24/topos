@@ -4,10 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"net/http"
-	"strconv"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,40 +15,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 )
-
-type logSlot struct {
-	key   string
-	until time.Time
-}
-
-// logGate suppresses duplicate refusal log lines until an identity's budget has
-// recovered. A fixed ring keeps the gate bounded no matter how many identities
-// are refused; duplicate lines across replicas are bounded by the replica count.
-type logGate struct {
-	mu    sync.Mutex
-	slots []logSlot
-	next  int
-}
-
-func newLogGate() *logGate {
-	return &logGate{slots: make([]logSlot, refusalLogSlots)}
-}
-
-func (g *logGate) allow(key string, hold time.Duration, now time.Time) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	for _, slot := range g.slots {
-		if slot.key == key && slot.until.After(now) {
-			return false
-		}
-	}
-	if hold <= 0 {
-		hold = time.Second
-	}
-	g.slots[g.next] = logSlot{key: key, until: now.Add(hold)}
-	g.next = (g.next + 1) % len(g.slots)
-	return true
-}
 
 // RateLimiter carries the shared limiter state. The check fails open: a
 // cache fault lets the call through.
@@ -130,38 +93,4 @@ func logRefusal(ctx context.Context, logger *zap.Logger, identity string, select
 		zap.Int("remaining", decision.Remaining),
 		zap.Int("limit", decision.Limit),
 		zap.Int64("retry_after_ms", decision.RetryAfter.Milliseconds()))
-}
-
-type refusalBody struct {
-	Code         string `json:"code"`
-	Message      string `json:"message"`
-	RetryAfterMs int64  `json:"retryAfterMs"`
-	Limit        int    `json:"limit"`
-	Remaining    int    `json:"remaining"`
-}
-
-// WriteRefusal answers a *Refusal with HTTP 429 and the budget headers.
-func WriteRefusal(w http.ResponseWriter, err error) {
-	refusal, ok := err.(*Refusal)
-	if !ok {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	decision := refusal.Decision
-	retryAfter := decision.RetryAfter
-	if retryAfter < time.Second {
-		retryAfter = time.Second
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
-	w.Header().Set("X-RateLimit-Limit", strconv.Itoa(decision.Limit))
-	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(decision.Remaining))
-	w.WriteHeader(http.StatusTooManyRequests)
-	_ = json.NewEncoder(w).Encode(refusalBody{
-		Code:         "RATE_LIMITED",
-		Message:      errRateLimitExceeded.Error(),
-		RetryAfterMs: decision.RetryAfter.Milliseconds(),
-		Limit:        decision.Limit,
-		Remaining:    decision.Remaining,
-	})
 }

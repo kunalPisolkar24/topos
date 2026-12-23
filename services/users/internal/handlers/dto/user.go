@@ -1,4 +1,6 @@
-package auth
+// Package dto holds presentation shapes shared by the REST handlers and
+// the GraphQL mappers, so domain-to-wire conversion lives in one place.
+package dto
 
 import (
 	"database/sql"
@@ -7,7 +9,7 @@ import (
 	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
 )
 
-type userDTO struct {
+type User struct {
 	ID            string  `json:"id"`
 	Email         string  `json:"email"`
 	Username      string  `json:"username"`
@@ -21,27 +23,23 @@ type userDTO struct {
 	CreatedAt     string  `json:"createdAt"`
 }
 
-type cleanupRequest struct {
-	BatchLimit int `json:"batch_limit"`
-}
-
-func userResponse(user usersmodels.User) userDTO {
-	return userDTO{
+func FromUser(user usersmodels.User) User {
+	return User{
 		ID:            user.ID.String(),
 		Email:         user.Email,
 		Username:      user.Username,
-		Name:          stringPtr(user.Name),
-		FirstName:     stringPtr(user.FirstName),
-		LastName:      stringPtr(user.LastName),
-		AvatarURL:     stringPtr(user.AvatarURL),
-		Bio:           stringPtr(user.Bio),
-		BannerURL:     stringPtr(user.BannerURL),
+		Name:          StringPtr(user.Name),
+		FirstName:     StringPtr(user.FirstName),
+		LastName:      StringPtr(user.LastName),
+		AvatarURL:     StringPtr(user.AvatarURL),
+		Bio:           StringPtr(user.Bio),
+		BannerURL:     StringPtr(user.BannerURL),
 		EmailVerified: user.EmailVerifiedAt.Valid,
 		CreatedAt:     user.CreatedAt.Format(time.RFC3339Nano),
 	}
 }
 
-func stringPtr(s sql.NullString) *string {
+func StringPtr(s sql.NullString) *string {
 	if !s.Valid {
 		return nil
 	}

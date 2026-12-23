@@ -2,13 +2,13 @@ package graph
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/dto"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
@@ -20,14 +20,6 @@ func formatTime(t time.Time) string {
 	return t.Format(time.RFC3339Nano)
 }
 
-func stringPtr(s sql.NullString) *string {
-	if !s.Valid {
-		return nil
-	}
-	value := s.String
-	return &value
-}
-
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -36,18 +28,19 @@ func deref(s *string) string {
 }
 
 func userModel(user usersmodels.User) *model.User {
+	presented := dto.FromUser(user)
 	return &model.User{
-		ID:            user.ID.String(),
-		Email:         user.Email,
-		Username:      user.Username,
-		Name:          stringPtr(user.Name),
-		FirstName:     stringPtr(user.FirstName),
-		LastName:      stringPtr(user.LastName),
-		AvatarURL:     stringPtr(user.AvatarURL),
-		Bio:           stringPtr(user.Bio),
-		BannerURL:     stringPtr(user.BannerURL),
-		EmailVerified: user.EmailVerifiedAt.Valid,
-		CreatedAt:     formatTime(user.CreatedAt),
+		ID:            presented.ID,
+		Email:         presented.Email,
+		Username:      presented.Username,
+		Name:          presented.Name,
+		FirstName:     presented.FirstName,
+		LastName:      presented.LastName,
+		AvatarURL:     presented.AvatarURL,
+		Bio:           presented.Bio,
+		BannerURL:     presented.BannerURL,
+		EmailVerified: presented.EmailVerified,
+		CreatedAt:     presented.CreatedAt,
 	}
 }
 
@@ -89,7 +82,7 @@ func providerModel(provider authmodels.Provider) model.OAuthProvider {
 func linkedAccountModel(identity authmodels.Identity) *model.LinkedAccount {
 	return &model.LinkedAccount{
 		Provider:      providerModel(identity.Provider),
-		ProviderEmail: stringPtr(identity.ProviderEmail),
+		ProviderEmail: dto.StringPtr(identity.ProviderEmail),
 		ConnectedAt:   formatTime(identity.CreatedAt),
 	}
 }

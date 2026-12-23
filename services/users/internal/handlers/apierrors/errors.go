@@ -64,12 +64,6 @@ func Classify(err error) Info {
 	}
 }
 
-type restErrorBody struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	OAuthCode string `json:"oauth_code,omitempty"`
-}
-
 // WriteREST answers err with its classified HTTP status and a JSON body.
 func WriteREST(w http.ResponseWriter, err error) {
 	info := Classify(err)
