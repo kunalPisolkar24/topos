@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,7 +21,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
-type AuthService struct {
+type authService struct {
 	users         usersrepo.UserRepository
 	sessions      sessionsrepo.SessionRepository
 	registrations authrepo.RegistrationRepository
@@ -32,79 +31,79 @@ type AuthService struct {
 	logger        *zap.Logger
 }
 
-func (s *AuthService) Register(ctx context.Context, in services.RegisterInput) (services.AuthSession, error) {
+func (s *authService) Register(ctx context.Context, in RegisterInput) (AuthSession, error) {
 	email, rawPassword, firstName, lastName, client := in.Email, in.Password, in.FirstName, in.LastName, in.Client
-	email = strings.ToLower(strings.TrimSpace(email))
-	username := normalizeUsername(in.Username)
-	if email == "" || rawPassword == "" || len(rawPassword) > password.MaxPasswordBytes || !validUsername(username) {
-		return services.AuthSession{}, services.ErrInvalidInput
+	email = normalizeEmail(email)
+	username := authmodels.NormalizeUsername(in.Username)
+	if email == "" || rawPassword == "" || len(rawPassword) > password.MaxPasswordBytes || !authmodels.ValidUsername(username) {
+		return AuthSession{}, services.ErrInvalidInput
 	}
 
 	hash, err := s.hasher.Hash(rawPassword)
 	if err != nil {
-		return services.AuthSession{}, fmt.Errorf("services: hash password: %w", err)
+		return AuthSession{}, fmt.Errorf("services: hash password: %w", err)
 	}
 
 	user := authmodels.User{
 		ID:           uuid.New(),
 		Email:        email,
 		Username:     username,
-		FirstName:    sql.NullString{String: firstName, Valid: firstName != ""},
-		LastName:     sql.NullString{String: lastName, Valid: lastName != ""},
+		FirstName:    nullableString(firstName),
+		LastName:     nullableString(lastName),
 		PasswordHash: sql.NullString{String: hash, Valid: true},
 	}
 	session, err := newSession(ctx, user.ID, client, s.locator, s.sessionTTL, s.logger)
 	if err != nil {
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 	if err := s.registrations.RegisterUser(ctx, user, session, uuid.New()); err != nil {
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 
 	user.PasswordHash = sql.NullString{}
-	return services.AuthSession{SessionID: session.ID, User: user}, nil
+	return AuthSession{SessionID: session.ID, User: user}, nil
 }
 
-func (s *AuthService) Login(ctx context.Context, in services.LoginInput) (services.AuthSession, error) {
+func (s *authService) Login(ctx context.Context, in LoginInput) (AuthSession, error) {
 	email, rawPassword, client := in.Email, in.Password, in.Client
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = normalizeEmail(email)
 	if email == "" || rawPassword == "" || len(rawPassword) > password.MaxPasswordBytes {
-		return services.AuthSession{}, services.ErrInvalidCredentials
+		return AuthSession{}, services.ErrInvalidCredentials
 	}
 
 	credentials, err := s.users.GetCredentialsByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, models.ErrNotFound) {
-			return services.AuthSession{}, services.ErrInvalidCredentials
+			return AuthSession{}, services.ErrInvalidCredentials
 		}
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 	if credentials.PasswordHash == "" {
-		return services.AuthSession{}, services.ErrInvalidCredentials
+		return AuthSession{}, services.ErrInvalidCredentials
 	}
 
 	matches, err := s.hasher.Verify(credentials.PasswordHash, rawPassword)
 	if err != nil {
-		return services.AuthSession{}, fmt.Errorf("services: verify password: %w", err)
+		return AuthSession{}, fmt.Errorf("services: verify password: %w", err)
 	}
 	if !matches {
-		return services.AuthSession{}, services.ErrInvalidCredentials
+		return AuthSession{}, services.ErrInvalidCredentials
 	}
 
 	user, err := s.users.GetUserByID(ctx, credentials.UserID)
 	if err != nil {
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 
 	session, err := newSession(ctx, user.ID, client, s.locator, s.sessionTTL, s.logger)
 	if err != nil {
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 	if err := s.sessions.CreateSession(ctx, session); err != nil {
-		return services.AuthSession{}, err
+		return AuthSession{}, err
 	}
 
-	return services.AuthSession{SessionID: session.ID, User: user}, nil
+	return AuthSession{SessionID: session.ID, User: user}, nil
 }
 
 func newSession(ctx context.Context, userID uuid.UUID, client authmodels.ClientInfo, locator geo.Locator, sessionTTL time.Duration, logger *zap.Logger) (authmodels.Session, error) {

@@ -7,17 +7,19 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	authmw "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 // REST holds the plain-HTTP handlers that stay off GraphQL: the
 // high-frequency profile read and the session cleanup sweep.
 type REST struct {
-	users services.UserService
+	users    usersvc.UserService
+	sessions sessionsvc.SessionService
 }
 
-func NewREST(users services.UserService) *REST {
-	return &REST{users: users}
+func NewREST(users usersvc.UserService, sessions sessionsvc.SessionService) *REST {
+	return &REST{users: users, sessions: sessions}
 }
 
 // Me returns the authenticated caller's user details.
@@ -41,7 +43,7 @@ func (r *REST) Me(c *gin.Context) {
 
 // Cleanup deletes one batch of expired sessions.
 func (r *REST) Cleanup(c *gin.Context) {
-	if r.users == nil {
+	if r.sessions == nil {
 		apierrors.WriteREST(c.Writer, apierrors.ErrUnimplemented)
 		return
 	}
@@ -50,7 +52,7 @@ func (r *REST) Cleanup(c *gin.Context) {
 		apierrors.WriteREST(c.Writer, apierrors.ErrInvalidArgument)
 		return
 	}
-	deleted, err := r.users.Cleanup(c.Request.Context(), req.BatchLimit)
+	deleted, err := r.sessions.Cleanup(c.Request.Context(), req.BatchLimit)
 	if err != nil {
 		apierrors.WriteREST(c.Writer, err)
 		return

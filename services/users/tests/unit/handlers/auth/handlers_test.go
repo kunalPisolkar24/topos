@@ -28,6 +28,8 @@ import (
 	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
 	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
+	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 const testAPIKey = "users-inbound-key-16"
@@ -328,18 +330,20 @@ func newStack(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
 	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
 	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
 	invalidator := &fakeInvalidator{}
-	userService := authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: invalidator})
+	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: store})
+	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: store, Cache: invalidator})
 
 	toucher := activity.New(activity.Dependencies{Touch: store, Logger: zap.NewNop(), SessionTTL: time.Hour, SessionMaxLifetime: 2 * time.Hour})
-	gql := graph.NewServer(graph.NewResolver(authService, userService, oauthService), graph.MiddlewareDeps{Sessions: store, Activity: toucher, Telemetry: observability.NullTelemetry{}})
+	gql := graph.NewServer(graph.NewResolver(authService, userService, sessionService, oauthService), graph.MiddlewareDeps{Sessions: store, Activity: toucher, Telemetry: observability.NullTelemetry{}})
 	engine := router.New(router.Dependencies{
-		GraphQL:   gql,
-		Users:     userService,
-		APIKey:    testAPIKey,
-		Sessions:  store,
-		Activity:  toucher,
-		Telemetry: observability.NullTelemetry{},
-		Logger:    zap.NewNop(),
+		GraphQL:        gql,
+		Users:          userService,
+		SessionService: sessionService,
+		APIKey:         testAPIKey,
+		Sessions:       store,
+		Activity:       toucher,
+		Telemetry:      observability.NullTelemetry{},
+		Logger:         zap.NewNop(),
 	})
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)

@@ -11,7 +11,7 @@ import (
 )
 
 func registerREST(r *gin.Engine, deps Dependencies, toucher *activity.Toucher, shared []gin.HandlerFunc) {
-	rest := authhandlers.NewREST(deps.Users)
+	rest := authhandlers.NewREST(deps.Users, deps.SessionService)
 
 	protected := r.Group(apiPrefix)
 	protected.Use(shared...)

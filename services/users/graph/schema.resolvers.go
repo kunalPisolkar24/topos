@@ -12,7 +12,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 // Register is the resolver for the register field.
@@ -20,7 +21,7 @@ func (r *mutationResolver) Register(ctx context.Context, input model.RegisterInp
 	if r.Auth == nil {
 		return nil, apierrors.ErrUnimplemented
 	}
-	session, err := r.Auth.Register(ctx, services.RegisterInput{
+	session, err := r.Auth.Register(ctx, authsvc.RegisterInput{
 		Email:     input.Email,
 		Password:  input.Password,
 		Username:  input.Username,
@@ -39,7 +40,7 @@ func (r *mutationResolver) Login(ctx context.Context, email string, password str
 	if r.Auth == nil {
 		return nil, apierrors.ErrUnimplemented
 	}
-	session, err := r.Auth.Login(ctx, services.LoginInput{
+	session, err := r.Auth.Login(ctx, authsvc.LoginInput{
 		Email:    email,
 		Password: password,
 		Client:   client.ClientInfoFrom(ctx),
@@ -59,7 +60,7 @@ func (r *mutationResolver) OauthSignIn(ctx context.Context, provider model.OAuth
 	if err != nil {
 		return nil, err
 	}
-	session, err := r.OAuth.SignIn(ctx, services.SignInInput{
+	session, err := r.OAuth.SignIn(ctx, authsvc.SignInInput{
 		Provider:   credential.provider,
 		Credential: credential.token,
 		Client:     client.ClientInfoFrom(ctx),
@@ -72,14 +73,14 @@ func (r *mutationResolver) OauthSignIn(ctx context.Context, provider model.OAuth
 
 // Logout is the resolver for the logout field.
 func (r *mutationResolver) Logout(ctx context.Context) (bool, error) {
-	if r.Users == nil {
+	if r.SessionService == nil {
 		return false, apierrors.ErrUnimplemented
 	}
 	userID, sessionID, err := authenticatedIDs(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := r.Users.Logout(ctx, userID, sessionID); err != nil {
+	if err := r.SessionService.Logout(ctx, userID, sessionID); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -87,14 +88,14 @@ func (r *mutationResolver) Logout(ctx context.Context) (bool, error) {
 
 // LogoutAll is the resolver for the logoutAll field.
 func (r *mutationResolver) LogoutAll(ctx context.Context) (bool, error) {
-	if r.Users == nil {
+	if r.SessionService == nil {
 		return false, apierrors.ErrUnimplemented
 	}
 	userID, _, err := authenticatedIDs(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := r.Users.LogoutAll(ctx, userID); err != nil {
+	if err := r.SessionService.LogoutAll(ctx, userID); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -102,7 +103,7 @@ func (r *mutationResolver) LogoutAll(ctx context.Context) (bool, error) {
 
 // RevokeSession is the resolver for the revokeSession field.
 func (r *mutationResolver) RevokeSession(ctx context.Context, sessionID string) (bool, error) {
-	if r.Users == nil {
+	if r.SessionService == nil {
 		return false, apierrors.ErrUnimplemented
 	}
 	userID, _, err := authenticatedIDs(ctx)
@@ -113,7 +114,7 @@ func (r *mutationResolver) RevokeSession(ctx context.Context, sessionID string) 
 	if err != nil {
 		return false, apierrors.ErrInvalidArgument
 	}
-	if err := r.Users.RevokeSession(ctx, userID, id); err != nil {
+	if err := r.SessionService.RevokeSession(ctx, userID, id); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -128,7 +129,7 @@ func (r *mutationResolver) UpdateProfile(ctx context.Context, input model.Update
 	if err != nil {
 		return nil, err
 	}
-	user, err := r.Users.UpdateProfile(ctx, userID, services.UpdateProfileInput{
+	user, err := r.Users.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{
 		Username:  deref(input.Username),
 		FirstName: deref(input.FirstName),
 		LastName:  deref(input.LastName),
@@ -155,7 +156,7 @@ func (r *mutationResolver) LinkOAuthAccount(ctx context.Context, provider model.
 	if err != nil {
 		return nil, err
 	}
-	linked, err := r.OAuth.Link(ctx, services.LinkInput{
+	linked, err := r.OAuth.Link(ctx, authsvc.LinkInput{
 		UserID:     userID,
 		Provider:   credential.provider,
 		Credential: credential.token,
@@ -168,14 +169,14 @@ func (r *mutationResolver) LinkOAuthAccount(ctx context.Context, provider model.
 
 // Sessions is the resolver for the sessions field.
 func (r *queryResolver) Sessions(ctx context.Context) ([]*model.Session, error) {
-	if r.Users == nil {
+	if r.SessionService == nil {
 		return nil, apierrors.ErrUnimplemented
 	}
 	userID, currentID, err := authenticatedIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	sessions, err := r.Users.ListSessions(ctx, userID, currentID)
+	sessions, err := r.SessionService.ListSessions(ctx, userID, currentID)
 	if err != nil {
 		return nil, err
 	}

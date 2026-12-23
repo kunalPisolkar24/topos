@@ -12,27 +12,14 @@ import (
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
 
 type CachedSessions struct {
-	repo         sessionsrepo.SessionRepository
-	store        store.Store
-	locker       lock.Locker
-	policy       lock.Policy
-	queryTimeout time.Duration
-	flights      coalescer.Coalescer
-	telemetry    observability.Telemetry
-	logger       *zap.Logger
-}
-
-func (s *CachedSessions) recordCache(operation string, result observability.CacheResult, start time.Time) {
-	if s.telemetry != nil {
-		s.telemetry.RecordCacheOp(operation, result, time.Since(start))
-	}
+	repo sessionsrepo.SessionRepository
+	base
+	flights coalescer.Coalescer
 }
 
 var _ sessionsrepo.SessionRepository = (*CachedSessions)(nil)
@@ -45,10 +32,9 @@ func (s *CachedSessions) GetSessionByID(ctx context.Context, id uuid.UUID) (auth
 }
 
 func (s *CachedSessions) CreateSession(ctx context.Context, session authmodels.Session) error {
-	_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, s.repo.CreateSession(ctx, session)
+	return s.query(ctx, func(ctx context.Context) error {
+		return s.repo.CreateSession(ctx, session)
 	})
-	return err
 }
 
 func (s *CachedSessions) TouchSession(ctx context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
@@ -66,10 +52,9 @@ func (s *CachedSessions) ListSessionsForUser(ctx context.Context, userID, curren
 func (s *CachedSessions) RevokeSession(ctx context.Context, id, userID uuid.UUID) error {
 	resource := keys.SessionResource(id.String())
 	return s.write(ctx, resource, func(ctx context.Context) error {
-		_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, s.repo.RevokeSession(ctx, id, userID)
-		})
-		if err != nil {
+		if err := s.query(ctx, func(ctx context.Context) error {
+			return s.repo.RevokeSession(ctx, id, userID)
+		}); err != nil {
 			return err
 		}
 		s.invalidate(ctx, keys.DataKey(resource))
@@ -81,10 +66,9 @@ func (s *CachedSessions) RevokeSession(ctx context.Context, id, userID uuid.UUID
 func (s *CachedSessions) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID) error {
 	resource := keys.SessionEpochResource(userID.String())
 	return s.write(ctx, resource, func(ctx context.Context) error {
-		_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, s.repo.RevokeAllSessionsForUser(ctx, userID)
-		})
-		if err != nil {
+		if err := s.query(ctx, func(ctx context.Context) error {
+			return s.repo.RevokeAllSessionsForUser(ctx, userID)
+		}); err != nil {
 			return err
 		}
 
@@ -105,39 +89,28 @@ func (s *CachedSessions) CleanupExpiredSessions(ctx context.Context, limit int) 
 }
 
 func (s *CachedSessions) read(ctx context.Context, resource string, id uuid.UUID) (authmodels.SessionLookup, error) {
-	missKey := keys.MissKey(resource)
-	if s.missing(ctx, missKey) {
-		return authmodels.SessionLookup{}, models.ErrInvalidToken
-	}
-	if lookup, epoch, ok := s.cached(ctx, resource); ok && s.epochMatches(ctx, lookup.Session.UserID, epoch) {
-		return lookup, nil
-	}
-
-	return lock.Execute(ctx, s.locker, keys.LockKey(resource), s.policy, s.logger, func(ctx context.Context) (authmodels.SessionLookup, error) {
-		if s.missing(ctx, missKey) {
-			return authmodels.SessionLookup{}, models.ErrInvalidToken
-		}
-		if lookup, epoch, ok := s.cached(ctx, resource); ok && s.epochMatches(ctx, lookup.Session.UserID, epoch) {
-			return lookup, nil
-		}
-
-		lookup, err := within(ctx, s.queryTimeout, func(ctx context.Context) (authmodels.SessionLookup, error) {
-			return s.repo.GetSessionByID(ctx, id)
-		})
-		if err != nil {
-			if errors.Is(err, models.ErrInvalidToken) || errors.Is(err, models.ErrNotFound) {
-				s.markMissing(ctx, resource)
+	return readThrough(ctx, &s.base, resource, models.ErrInvalidToken,
+		func(ctx context.Context) (authmodels.SessionLookup, bool) {
+			lookup, epoch, ok := s.cached(ctx, resource)
+			if !ok || !s.epochMatches(ctx, lookup.Session.UserID, epoch) {
+				return authmodels.SessionLookup{}, false
 			}
-			return authmodels.SessionLookup{}, err
-		}
-		if lookup.Session.RevokedAt.Valid || !lookup.Session.ExpiresAt.After(time.Now()) {
-			s.markMissing(ctx, resource)
-			return lookup, nil
-		}
-
-		s.putSession(ctx, resource, lookup)
-		return lookup, nil
-	})
+			return lookup, true
+		},
+		func(ctx context.Context) (authmodels.SessionLookup, error) {
+			return s.repo.GetSessionByID(ctx, id)
+		},
+		func(ctx context.Context, lookup authmodels.SessionLookup) {
+			if lookup.Session.RevokedAt.Valid || !lookup.Session.ExpiresAt.After(time.Now()) {
+				s.markMissing(ctx, resource)
+				return
+			}
+			s.putSession(ctx, resource, lookup)
+		},
+		func(err error) bool {
+			return errors.Is(err, models.ErrInvalidToken) || errors.Is(err, models.ErrNotFound)
+		},
+	)
 }
 
 func (s *CachedSessions) cached(ctx context.Context, resource string) (authmodels.SessionLookup, string, bool) {
@@ -205,53 +178,4 @@ func (s *CachedSessions) putSession(ctx context.Context, resource string, lookup
 		Epoch:   epoch,
 		Lookup:  lookup,
 	}, ttl)
-}
-
-func (s *CachedSessions) write(ctx context.Context, resource string, fn func(context.Context) error) error {
-	_, err := lock.Execute(ctx, s.locker, keys.LockKey(resource), s.policy, s.logger, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, fn(ctx)
-	})
-	return err
-}
-
-func (s *CachedSessions) missing(ctx context.Context, key string) bool {
-	start := time.Now()
-	var marker string
-	found, err := s.store.Get(ctx, key, &marker)
-	if err != nil {
-		s.recordCache(observability.CacheOperationSessionNegative, observability.CacheError, start)
-		s.logger.Warn("cache: read failed", zap.String("key", key), zap.Error(err))
-		return false
-	}
-	marked := found && marker == missingMarker
-	result := observability.CacheMiss
-	if marked {
-		result = observability.CacheHit
-	}
-	s.recordCache(observability.CacheOperationSessionNegative, result, start)
-	return marked
-}
-
-func (s *CachedSessions) markMissing(ctx context.Context, resource string) {
-	s.put(ctx, keys.MissKey(resource), missingMarker, keys.NegativeTTL)
-}
-
-func (s *CachedSessions) put(ctx context.Context, key string, value any, ttl time.Duration) {
-	start := time.Now()
-	if err := s.store.Set(ctx, key, value, ttl); err != nil {
-		s.recordCache(observability.CacheOperationSessionPut, observability.CacheError, start)
-		s.logger.Warn("cache: write failed", zap.String("key", key), zap.Error(err))
-		return
-	}
-	s.recordCache(observability.CacheOperationSessionPut, observability.CacheOK, start)
-}
-
-func (s *CachedSessions) invalidate(ctx context.Context, cacheKeys ...string) {
-	start := time.Now()
-	if err := s.store.Delete(ctx, cacheKeys...); err != nil {
-		s.recordCache(observability.CacheOperationSessionInvalidate, observability.CacheError, start)
-		s.logger.Warn("cache: session invalidation failed", zap.Strings("keys", cacheKeys), zap.Error(err))
-		return
-	}
-	s.recordCache(observability.CacheOperationSessionInvalidate, observability.CacheOK, start)
 }

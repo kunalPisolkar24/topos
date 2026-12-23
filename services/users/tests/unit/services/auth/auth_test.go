@@ -21,6 +21,8 @@ import (
 	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
+	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 type fakeStore struct {
@@ -347,11 +349,12 @@ func (f fakeVerifier) Verify(context.Context, authmodels.Provider, string) (auth
 	return f.profile, f.err
 }
 
-func newServices(t *testing.T, store *fakeStore) (*authsvc.AuthService, *authsvc.UserService) {
+func newServices(t *testing.T, store *fakeStore) (authsvc.AuthService, usersvc.UserService, sessionsvc.SessionService) {
 	t.Helper()
 	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
-	userService := authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: &fakeInvalidator{}})
-	return authService, userService
+	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: store})
+	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: store, Cache: &fakeInvalidator{}})
+	return authService, userService, sessionService
 }
 
 func clientInfo() authmodels.ClientInfo {
@@ -360,10 +363,10 @@ func clientInfo() authmodels.ClientInfo {
 
 func TestRegisterAndLogin(t *testing.T) {
 	store := newFakeStore()
-	authService, _ := newServices(t, store)
+	authService, _, _ := newServices(t, store)
 	ctx := context.Background()
 
-	session, err := authService.Register(ctx, services.RegisterInput{Email: "  Ada@Example.COM ", Password: "correct-horse-1", Username: "Ada_Lovelace", FirstName: "Ada", LastName: "Lovelace", Client: clientInfo()})
+	session, err := authService.Register(ctx, authsvc.RegisterInput{Email: "  Ada@Example.COM ", Password: "correct-horse-1", Username: "Ada_Lovelace", FirstName: "Ada", LastName: "Lovelace", Client: clientInfo()})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
@@ -371,11 +374,11 @@ func TestRegisterAndLogin(t *testing.T) {
 		t.Fatalf("session user = %+v, want normalized email/username and cleared hash", session.User)
 	}
 
-	if _, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, models.ErrConflict) {
+	if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, models.ErrConflict) {
 		t.Fatalf("duplicate Register error = %v, want ErrConflict", err)
 	}
 
-	login, err := authService.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()})
+	login, err := authService.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()})
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
@@ -386,7 +389,7 @@ func TestRegisterAndLogin(t *testing.T) {
 
 func TestRegisterValidation(t *testing.T) {
 	store := newFakeStore()
-	authService, _ := newServices(t, store)
+	authService, _, _ := newServices(t, store)
 	ctx := context.Background()
 
 	cases := []struct {
@@ -400,14 +403,14 @@ func TestRegisterValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := authService.Register(ctx, services.RegisterInput{Email: tc.email, Password: tc.password, Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
+			if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: tc.email, Password: tc.password, Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
 				t.Fatalf("Register error = %v, want ErrInvalidInput", err)
 			}
 		})
 	}
 
 	for _, username := range []string{"", "ab", "bad-name!", strings.Repeat("a", 31)} {
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "a@example.com", Password: "password-123", Username: username, Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "a@example.com", Password: "password-123", Username: username, Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("Register username %q error = %v, want ErrInvalidInput", username, err)
 		}
 	}
@@ -415,10 +418,10 @@ func TestRegisterValidation(t *testing.T) {
 
 func TestLoginFailures(t *testing.T) {
 	store := newFakeStore()
-	authService, _ := newServices(t, store)
+	authService, _, _ := newServices(t, store)
 	ctx := context.Background()
 
-	if _, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+	if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 
@@ -433,7 +436,7 @@ func TestLoginFailures(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := authService.Login(ctx, services.LoginInput{Email: tc.email, Password: tc.password, Client: clientInfo()}); !errors.Is(err, services.ErrInvalidCredentials) {
+			if _, err := authService.Login(ctx, authsvc.LoginInput{Email: tc.email, Password: tc.password, Client: clientInfo()}); !errors.Is(err, services.ErrInvalidCredentials) {
 				t.Fatalf("Login error = %v, want ErrInvalidCredentials", err)
 			}
 		})
@@ -446,17 +449,17 @@ func TestLoginFailures(t *testing.T) {
 		store.users[id] = user
 	}
 	store.mu.Unlock()
-	if _, err := authService.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidCredentials) {
+	if _, err := authService.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidCredentials) {
 		t.Fatalf("passwordless Login error = %v, want ErrInvalidCredentials", err)
 	}
 }
 
 func TestRegisterSessionValidityAndLogoutRevocation(t *testing.T) {
 	store := newFakeStore()
-	authService, userService := newServices(t, store)
+	authService, _, sessionService := newServices(t, store)
 	ctx := context.Background()
 
-	registered, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
+	registered, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
@@ -476,7 +479,7 @@ func TestRegisterSessionValidityAndLogoutRevocation(t *testing.T) {
 		t.Fatal("GetSessionByID for unknown session succeeded, want error")
 	}
 
-	if err := userService.Logout(ctx, registered.User.ID, registered.SessionID); err != nil {
+	if err := sessionService.Logout(ctx, registered.User.ID, registered.SessionID); err != nil {
 		t.Fatalf("Logout: %v", err)
 	}
 	if stored := store.sessions[registered.SessionID]; !stored.RevokedAt.Valid {
@@ -486,10 +489,10 @@ func TestRegisterSessionValidityAndLogoutRevocation(t *testing.T) {
 
 func TestUserServiceFlows(t *testing.T) {
 	store := newFakeStore()
-	authService, userService := newServices(t, store)
+	authService, userService, sessionService := newServices(t, store)
 	ctx := context.Background()
 
-	registered, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
+	registered, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
@@ -500,7 +503,7 @@ func TestUserServiceFlows(t *testing.T) {
 		t.Fatalf("GetMe = (%+v, %v)", me, err)
 	}
 
-	sessions, err := userService.ListSessions(ctx, userID, registered.SessionID)
+	sessions, err := sessionService.ListSessions(ctx, userID, registered.SessionID)
 	if err != nil || len(sessions) != 1 {
 		t.Fatalf("ListSessions = (%+v, %v), want 1", sessions, err)
 	}
@@ -508,17 +511,17 @@ func TestUserServiceFlows(t *testing.T) {
 		t.Fatalf("ListSessions currentID = %v, want %v", store.lastCurrentID, registered.SessionID)
 	}
 
-	if _, err := userService.Cleanup(ctx, 0); !errors.Is(err, services.ErrInvalidInput) {
+	if _, err := sessionService.Cleanup(ctx, 0); !errors.Is(err, services.ErrInvalidInput) {
 		t.Fatalf("Cleanup(0) error = %v, want ErrInvalidInput", err)
 	}
-	if _, err := userService.Cleanup(ctx, 10001); !errors.Is(err, services.ErrInvalidInput) {
+	if _, err := sessionService.Cleanup(ctx, 10001); !errors.Is(err, services.ErrInvalidInput) {
 		t.Fatalf("Cleanup(10001) error = %v, want ErrInvalidInput", err)
 	}
-	if deleted, err := userService.Cleanup(ctx, 10); err != nil || deleted != 0 {
+	if deleted, err := sessionService.Cleanup(ctx, 10); err != nil || deleted != 0 {
 		t.Fatalf("Cleanup = (%d, %v), want 0 live sessions deleted", deleted, err)
 	}
 
-	if err := userService.LogoutAll(ctx, userID); err != nil {
+	if err := sessionService.LogoutAll(ctx, userID); err != nil {
 		t.Fatalf("LogoutAll: %v", err)
 	}
 	if stored := store.sessions[registered.SessionID]; !stored.RevokedAt.Valid {
@@ -534,7 +537,7 @@ func TestOAuthSignInFlows(t *testing.T) {
 		FirstName: "Grace", LastName: "Hopper", Name: "Grace Hopper",
 	}
 
-	newOAuth := func(t *testing.T, store *fakeStore, verifier fakeVerifier) *authsvc.OAuthService {
+	newOAuth := func(t *testing.T, store *fakeStore, verifier fakeVerifier) authsvc.OAuthService {
 		t.Helper()
 		return authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
 	}
@@ -542,7 +545,7 @@ func TestOAuthSignInFlows(t *testing.T) {
 	t.Run("registers a new user", func(t *testing.T) {
 		store := newFakeStore()
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		session, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+		session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("SignIn: %v", err)
 		}
@@ -556,12 +559,12 @@ func TestOAuthSignInFlows(t *testing.T) {
 
 	t.Run("derived username skips a taken handle", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "other@example.com", Password: "correct-horse-1", Username: "grace", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "other@example.com", Password: "correct-horse-1", Username: "grace", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		session, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+		session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("SignIn: %v", err)
 		}
@@ -573,11 +576,11 @@ func TestOAuthSignInFlows(t *testing.T) {
 	t.Run("returning linked user", func(t *testing.T) {
 		store := newFakeStore()
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); err != nil {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); err != nil {
 			t.Fatalf("first SignIn: %v", err)
 		}
 		usersBefore := len(store.users)
-		session, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+		session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("second SignIn: %v", err)
 		}
@@ -589,12 +592,12 @@ func TestOAuthSignInFlows(t *testing.T) {
 
 	t.Run("links by email and verifies it", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		session, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+		session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("SignIn link: %v", err)
 		}
@@ -608,13 +611,13 @@ func TestOAuthSignInFlows(t *testing.T) {
 
 	t.Run("provider linked conflict", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		store.createIdentErr = models.ErrConflict
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthProviderLinked) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthProviderLinked) {
 			t.Fatalf("SignIn error = %v, want ErrOAuthProviderLinked", err)
 		}
 	})
@@ -623,7 +626,7 @@ func TestOAuthSignInFlows(t *testing.T) {
 		store := newFakeStore()
 		store.oauthConflictOnce = true
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		session, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+		session, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("SignIn race: %v", err)
 		}
@@ -635,29 +638,29 @@ func TestOAuthSignInFlows(t *testing.T) {
 	t.Run("verifier failure and validation", func(t *testing.T) {
 		store := newFakeStore()
 		failing := newOAuth(t, store, fakeVerifier{err: errors.New("google down")})
-		if _, err := failing.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthVerification) {
+		if _, err := failing.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthVerification) {
 			t.Fatalf("verifier failure error = %v, want ErrOAuthVerification", err)
 		}
 
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderCredential, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderCredential, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("credential provider error = %v, want ErrInvalidInput", err)
 		}
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "  ", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "  ", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("blank credential error = %v, want ErrInvalidInput", err)
 		}
 
 		unverified := profile
 		unverified.EmailVerified = false
 		svc = newOAuth(t, store, fakeVerifier{profile: unverified})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthEmailUnverified) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrOAuthEmailUnverified) {
 			t.Fatalf("unverified error = %v, want ErrOAuthEmailUnverified", err)
 		}
 
 		blankSubject := profile
 		blankSubject.ProviderAccountID = ""
 		svc = newOAuth(t, store, fakeVerifier{profile: blankSubject})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("blank subject error = %v, want ErrInvalidInput", err)
 		}
 	})
@@ -665,11 +668,11 @@ func TestOAuthSignInFlows(t *testing.T) {
 
 func TestUserServiceUpdateProfile(t *testing.T) {
 	ctx := context.Background()
-	setup := func(t *testing.T) (*fakeStore, *authsvc.UserService, uuid.UUID) {
+	setup := func(t *testing.T) (*fakeStore, usersvc.UserService, uuid.UUID) {
 		t.Helper()
 		store := newFakeStore()
-		authService, userService := newServices(t, store)
-		registered, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
+		authService, userService, _ := newServices(t, store)
+		registered, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("Register: %v", err)
 		}
@@ -681,7 +684,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 
 	t.Run("derives display name and preserves avatar", func(t *testing.T) {
 		_, userService, userID := setup(t)
-		updated, err := userService.UpdateProfile(ctx, userID, services.UpdateProfileInput{FirstName: " Ada ", LastName: "Lovelace"})
+		updated, err := userService.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{FirstName: " Ada ", LastName: "Lovelace"})
 		if err != nil {
 			t.Fatalf("UpdateProfile: %v", err)
 		}
@@ -698,7 +701,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 
 	t.Run("updates username and profile fields", func(t *testing.T) {
 		_, userService, userID := setup(t)
-		updated, err := userService.UpdateProfile(ctx, userID, services.UpdateProfileInput{
+		updated, err := userService.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{
 			Username: " Countess_Ada ", FirstName: "Ada", LastName: "Lovelace",
 			AvatarURL: "https://example.com/a.png", Bio: "first programmer",
 			BannerURL: "https://example.com/b.png",
@@ -713,7 +716,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 	})
 
 	t.Run("rejects invalid username and profile fields", func(t *testing.T) {
-		cases := []services.UpdateProfileInput{
+		cases := []usersvc.UpdateProfileInput{
 			{FirstName: "Ada", LastName: "Lovelace", Username: "ab"},
 			{FirstName: "Ada", LastName: "Lovelace", Username: "bad-name!"},
 			{FirstName: "Ada", LastName: "Lovelace", Bio: strings.Repeat("a", 281)},
@@ -742,7 +745,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 		}
 		for _, tc := range cases {
 			store, userService, userID := setup(t)
-			if _, err := userService.UpdateProfile(ctx, userID, services.UpdateProfileInput{FirstName: tc[0], LastName: tc[1]}); !errors.Is(err, services.ErrInvalidInput) {
+			if _, err := userService.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{FirstName: tc[0], LastName: tc[1]}); !errors.Is(err, services.ErrInvalidInput) {
 				t.Fatalf("UpdateProfile(%q, %q) error = %v, want ErrInvalidInput", tc[0], tc[1], err)
 			}
 			if store.users[userID].FirstName.Valid {
@@ -754,7 +757,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 	t.Run("accepts fifty character names", func(t *testing.T) {
 		_, userService, userID := setup(t)
 		first := strings.Repeat("a", 50)
-		updated, err := userService.UpdateProfile(ctx, userID, services.UpdateProfileInput{FirstName: first, LastName: "Lovelace"})
+		updated, err := userService.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{FirstName: first, LastName: "Lovelace"})
 		if err != nil {
 			t.Fatalf("UpdateProfile: %v", err)
 		}
@@ -767,7 +770,7 @@ func TestUserServiceUpdateProfile(t *testing.T) {
 		store, userService, userID := setup(t)
 		boom := errors.New("db down")
 		store.updateProfileErr = boom
-		if _, err := userService.UpdateProfile(ctx, userID, services.UpdateProfileInput{FirstName: "Ada", LastName: "Lovelace"}); !errors.Is(err, boom) {
+		if _, err := userService.UpdateProfile(ctx, userID, usersvc.UpdateProfileInput{FirstName: "Ada", LastName: "Lovelace"}); !errors.Is(err, boom) {
 			t.Fatalf("UpdateProfile error = %v, want boom", err)
 		}
 	})
@@ -780,14 +783,14 @@ func TestOAuthLinkFlows(t *testing.T) {
 		Email: "Mixed@Example.com", EmailVerified: true,
 		FirstName: "Mixed", LastName: "Case", Name: "Mixed Case",
 	}
-	newOAuth := func(t *testing.T, store *fakeStore, verifier fakeVerifier) *authsvc.OAuthService {
+	newOAuth := func(t *testing.T, store *fakeStore, verifier fakeVerifier) authsvc.OAuthService {
 		t.Helper()
 		return authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
 	}
 	registerUser := func(t *testing.T, store *fakeStore, email string) uuid.UUID {
 		t.Helper()
-		authService, _ := newServices(t, store)
-		registered, err := authService.Register(ctx, services.RegisterInput{Email: email, Password: "correct-horse-1", Username: "mixed_case", FirstName: "", LastName: "", Client: clientInfo()})
+		authService, _, _ := newServices(t, store)
+		registered, err := authService.Register(ctx, authsvc.RegisterInput{Email: email, Password: "correct-horse-1", Username: "mixed_case", FirstName: "", LastName: "", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("Register: %v", err)
 		}
@@ -810,7 +813,7 @@ func TestOAuthLinkFlows(t *testing.T) {
 		}
 
 		sessionsBefore := len(store.sessions)
-		linked, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
+		linked, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
 		if err != nil {
 			t.Fatalf("Link: %v", err)
 		}
@@ -829,10 +832,10 @@ func TestOAuthLinkFlows(t *testing.T) {
 		store := newFakeStore()
 		userID := registerUser(t, store, "mixed@example.com")
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); err != nil {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); err != nil {
 			t.Fatalf("first Link: %v", err)
 		}
-		linked, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
+		linked, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
 		if err != nil {
 			t.Fatalf("second Link: %v", err)
 		}
@@ -850,7 +853,7 @@ func TestOAuthLinkFlows(t *testing.T) {
 			ProviderEmail:     sql.NullString{String: "mixed@example.com", Valid: true},
 		}
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthProviderLinked) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthProviderLinked) {
 			t.Fatalf("Link error = %v, want ErrOAuthProviderLinked", err)
 		}
 		listed, err := svc.ListLinkedAccounts(ctx, userID)
@@ -863,13 +866,13 @@ func TestOAuthLinkFlows(t *testing.T) {
 		store := newFakeStore()
 		userID := registerUser(t, store, "mixed@example.com")
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); err != nil {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); err != nil {
 			t.Fatalf("first Link: %v", err)
 		}
 		second := profile
 		second.ProviderAccountID = "google-2"
 		svc = newOAuth(t, store, fakeVerifier{profile: second})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthProviderLinked) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthProviderLinked) {
 			t.Fatalf("second Link error = %v, want ErrOAuthProviderLinked", err)
 		}
 		linked, err := svc.ListLinkedAccounts(ctx, userID)
@@ -885,7 +888,7 @@ func TestOAuthLinkFlows(t *testing.T) {
 		mismatched.ProviderAccountID = "google-9"
 		mismatched.Email = "other@example.com"
 		svc := newOAuth(t, store, fakeVerifier{profile: mismatched})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthEmailMismatch) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthEmailMismatch) {
 			t.Fatalf("Link error = %v, want ErrOAuthEmailMismatch", err)
 		}
 		listed, err := svc.ListLinkedAccounts(ctx, userID)
@@ -899,22 +902,22 @@ func TestOAuthLinkFlows(t *testing.T) {
 		userID := registerUser(t, store, "mixed@example.com")
 
 		failing := newOAuth(t, store, fakeVerifier{err: errors.New("google down")})
-		if _, err := failing.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthVerification) {
+		if _, err := failing.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthVerification) {
 			t.Fatalf("verifier failure error = %v, want ErrOAuthVerification", err)
 		}
 
 		svc := newOAuth(t, store, fakeVerifier{profile: profile})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderCredential, Credential: "token"}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderCredential, Credential: "token"}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("credential provider error = %v, want ErrInvalidInput", err)
 		}
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "  "}); !errors.Is(err, services.ErrInvalidInput) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "  "}); !errors.Is(err, services.ErrInvalidInput) {
 			t.Fatalf("blank credential error = %v, want ErrInvalidInput", err)
 		}
 
 		unverified := profile
 		unverified.EmailVerified = false
 		svc = newOAuth(t, store, fakeVerifier{profile: unverified})
-		if _, err := svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthEmailUnverified) {
+		if _, err := svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"}); !errors.Is(err, services.ErrOAuthEmailUnverified) {
 			t.Fatalf("unverified error = %v, want ErrOAuthEmailUnverified", err)
 		}
 	})
@@ -933,8 +936,8 @@ func TestServiceErrorBranches(t *testing.T) {
 		store := newFakeStore()
 		boom := errors.New("insert failed")
 		store.registerErr = boom
-		authService, _ := newServices(t, store)
-		_, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
+		authService, _, _ := newServices(t, store)
+		_, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 		if !errors.Is(err, boom) {
 			t.Fatalf("Register error = %v, want boom", err)
 		}
@@ -944,8 +947,8 @@ func TestServiceErrorBranches(t *testing.T) {
 		store := newFakeStore()
 		boom := errors.New("db down")
 		store.credErr = boom
-		authService, _ := newServices(t, store)
-		_, err := authService.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()})
+		authService, _, _ := newServices(t, store)
+		_, err := authService.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()})
 		if !errors.Is(err, boom) {
 			t.Fatalf("Login error = %v, want boom (not ErrInvalidCredentials)", err)
 		}
@@ -955,7 +958,7 @@ func TestServiceErrorBranches(t *testing.T) {
 		store := newFakeStore()
 		authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: errLocator{}})
 
-		session, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
+		session, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()})
 		if err != nil {
 			t.Fatalf("Register with failing locator: %v", err)
 		}
@@ -978,19 +981,19 @@ func TestAuthServiceErrorBranches(t *testing.T) {
 	t.Run("register hasher error", func(t *testing.T) {
 		store := newFakeStore()
 		svc := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: failingHasher{err: boom}, SessionTTL: time.Minute, Locator: geo.Null{}})
-		if _, err := svc.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := svc.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("Register error = %v, want boom", err)
 		}
 	})
 
 	t.Run("login user fetch error", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		store.getUserErr = boom
-		if _, err := authService.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := authService.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("Login error = %v, want boom", err)
 		}
 	})
@@ -1002,20 +1005,20 @@ func TestAuthServiceRemainingErrorBranches(t *testing.T) {
 
 	t.Run("login session create failure", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		store.createSessionErr = boom
-		if _, err := authService.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := authService.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("Login error = %v, want boom", err)
 		}
 	})
 
 	t.Run("oauth link verify failure", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		store.setVerifiedErr = boom
@@ -1024,15 +1027,15 @@ func TestAuthServiceRemainingErrorBranches(t *testing.T) {
 			Email: "grace@example.com", EmailVerified: true,
 		}}
 		svc := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("SignIn error = %v, want boom", err)
 		}
 	})
 
 	t.Run("oauth identity user fetch failure", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "grace@example.com", Password: "correct-horse-1", Username: "grace_hopper", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		profile := authmodels.OAuthProfile{
@@ -1040,11 +1043,11 @@ func TestAuthServiceRemainingErrorBranches(t *testing.T) {
 			Email: "grace@example.com", EmailVerified: true,
 		}
 		svc := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: fakeVerifier{profile: profile}, SessionTTL: time.Hour, Locator: geo.Null{}})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); err != nil {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); err != nil {
 			t.Fatalf("link SignIn: %v", err)
 		}
 		store.getUserErr = boom
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("returning SignIn error = %v, want boom", err)
 		}
 	})
@@ -1064,12 +1067,12 @@ func TestAuthServiceMoreErrorBranches(t *testing.T) {
 
 	t.Run("login verify error propagates", func(t *testing.T) {
 		store := newFakeStore()
-		authService, _ := newServices(t, store)
-		if _, err := authService.Register(ctx, services.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
+		authService, _, _ := newServices(t, store)
+		if _, err := authService.Register(ctx, authsvc.RegisterInput{Email: "ada@example.com", Password: "correct-horse-1", Username: "ada_lovelace", FirstName: "", LastName: "", Client: clientInfo()}); err != nil {
 			t.Fatalf("Register: %v", err)
 		}
 		svc := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: verifyFailHasher{err: boom}, SessionTTL: time.Minute, Locator: geo.Null{}})
-		if _, err := svc.Login(ctx, services.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := svc.Login(ctx, authsvc.LoginInput{Email: "ada@example.com", Password: "correct-horse-1", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("Login verify error = %v, want boom", err)
 		}
 	})
@@ -1082,7 +1085,7 @@ func TestAuthServiceMoreErrorBranches(t *testing.T) {
 			Email: "new@example.com", EmailVerified: true,
 		}}
 		svc := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: nil})
-		if _, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
+		if _, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "tok", Client: clientInfo()}); !errors.Is(err, boom) {
 			t.Fatalf("SignIn register error = %v, want boom", err)
 		}
 	})
@@ -1095,11 +1098,11 @@ func TestOAuthErrorBranches(t *testing.T) {
 		Provider: authmodels.ProviderGoogle, ProviderAccountID: "google-1",
 		Email: "Grace@Example.com", EmailVerified: true, FirstName: "Grace",
 	}
-	newSvc := func(store *fakeStore) *authsvc.OAuthService {
+	newSvc := func(store *fakeStore) authsvc.OAuthService {
 		return authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: fakeVerifier{profile: profile}, SessionTTL: time.Hour, Locator: geo.Null{}})
 	}
-	signIn := func(svc *authsvc.OAuthService) error {
-		_, err := svc.SignIn(ctx, services.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
+	signIn := func(svc authsvc.OAuthService) error {
+		_, err := svc.SignIn(ctx, authsvc.SignInInput{Provider: authmodels.ProviderGoogle, Credential: "token", Client: clientInfo()})
 		return err
 	}
 	seedIdentity := func(store *fakeStore, userID uuid.UUID) {
@@ -1196,8 +1199,8 @@ func TestOAuthErrorBranches(t *testing.T) {
 	})
 
 	t.Run("link branches", func(t *testing.T) {
-		link := func(svc *authsvc.OAuthService, userID uuid.UUID) ([]authmodels.Identity, error) {
-			return svc.Link(ctx, services.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
+		link := func(svc authsvc.OAuthService, userID uuid.UUID) ([]authmodels.Identity, error) {
+			return svc.Link(ctx, authsvc.LinkInput{UserID: userID, Provider: authmodels.ProviderGoogle, Credential: "token"})
 		}
 
 		t.Run("user fetch failure", func(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 )
 
 func formatTime(t time.Time) string {
@@ -49,7 +49,7 @@ func userModel(user authmodels.User) *model.User {
 	}
 }
 
-func authPayloadModel(session services.AuthSession) *model.AuthPayload {
+func authPayloadModel(session authsvc.AuthSession) *model.AuthPayload {
 	return &model.AuthPayload{
 		SessionID: session.SessionID.String(),
 		User:      userModel(session.User),

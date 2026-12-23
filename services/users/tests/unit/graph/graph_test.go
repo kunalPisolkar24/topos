@@ -24,7 +24,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 const testAPIKey = "test-api-key-0123456789"
@@ -35,8 +35,7 @@ var (
 )
 
 type stubUserService struct {
-	user     authmodels.User
-	sessions []authmodels.SessionSummary
+	user authmodels.User
 }
 
 func (s stubUserService) GetMe(_ context.Context, id uuid.UUID) (authmodels.User, error) {
@@ -45,16 +44,21 @@ func (s stubUserService) GetMe(_ context.Context, id uuid.UUID) (authmodels.User
 	}
 	return s.user, nil
 }
-func (s stubUserService) Logout(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-func (s stubUserService) UpdateProfile(context.Context, uuid.UUID, services.UpdateProfileInput) (authmodels.User, error) {
+func (s stubUserService) UpdateProfile(context.Context, uuid.UUID, usersvc.UpdateProfileInput) (authmodels.User, error) {
 	return s.user, nil
 }
-func (s stubUserService) ListSessions(context.Context, uuid.UUID, uuid.UUID) ([]authmodels.SessionSummary, error) {
+
+type stubSessionService struct {
+	sessions []authmodels.SessionSummary
+}
+
+func (s stubSessionService) Logout(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (s stubSessionService) ListSessions(context.Context, uuid.UUID, uuid.UUID) ([]authmodels.SessionSummary, error) {
 	return s.sessions, nil
 }
-func (s stubUserService) RevokeSession(context.Context, uuid.UUID, uuid.UUID) error { return nil }
-func (s stubUserService) LogoutAll(context.Context, uuid.UUID) error                { return nil }
-func (s stubUserService) Cleanup(context.Context, int) (int, error)                 { return 0, nil }
+func (s stubSessionService) RevokeSession(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (s stubSessionService) LogoutAll(context.Context, uuid.UUID) error                { return nil }
+func (s stubSessionService) Cleanup(context.Context, int) (int, error)                 { return 0, nil }
 
 type stubSessions struct{}
 
@@ -137,18 +141,19 @@ func newGraphStack(t *testing.T, telemetry observability.Telemetry, limiter limi
 			EmailVerifiedAt: sql.NullTime{Time: time.Now(), Valid: true},
 			CreatedAt:       time.Now(),
 		},
-		sessions: []authmodels.SessionSummary{{ID: testSessionID}},
 	}
+	sessions := stubSessionService{sessions: []authmodels.SessionSummary{{ID: testSessionID}}}
 	rateLimiter := ratelimit.NewRateLimiter(limiter, ratelimit.Limits{Read: 5, Write: 5}, zap.NewNop(), telemetry)
-	gql := graph.NewServer(graph.NewResolver(nil, users, nil), graph.MiddlewareDeps{Sessions: stubSessions{}, RateLimiter: rateLimiter, Telemetry: telemetry})
+	gql := graph.NewServer(graph.NewResolver(nil, users, sessions, nil), graph.MiddlewareDeps{Sessions: stubSessions{}, RateLimiter: rateLimiter, Telemetry: telemetry})
 	engine := router.New(router.Dependencies{
-		GraphQL:     gql,
-		Users:       users,
-		APIKey:      testAPIKey,
-		Sessions:    stubSessions{},
-		RateLimiter: rateLimiter,
-		Telemetry:   telemetry,
-		Logger:      zap.NewNop(),
+		GraphQL:        gql,
+		Users:          users,
+		SessionService: sessions,
+		APIKey:         testAPIKey,
+		Sessions:       stubSessions{},
+		RateLimiter:    rateLimiter,
+		Telemetry:      telemetry,
+		Logger:         zap.NewNop(),
 	})
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)
@@ -247,7 +252,7 @@ func TestFieldMiddlewareProtectsSessions(t *testing.T) {
 }
 
 func TestNilResolversUnimplemented(t *testing.T) {
-	resolver := graph.NewResolver(nil, nil, nil)
+	resolver := graph.NewResolver(nil, nil, nil, nil)
 	ctx := context.Background()
 
 	if _, err := resolver.Mutation().Register(ctx, model.RegisterInput{}); !errors.Is(err, apierrors.ErrUnimplemented) {

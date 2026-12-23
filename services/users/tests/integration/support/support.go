@@ -42,8 +42,10 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
-	authcache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth/cache"
+	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
+	svccache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/cache"
+	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 const (
@@ -310,9 +312,9 @@ func NewStack(t testing.TB) *Stack {
 	telemetry := observability.NullTelemetry{}
 	policy := lock.NewPolicy(10 * time.Second)
 	flights := coalescer.NewFlightGroup()
-	cachedUsers := authcache.NewCachedUsers(authcache.CachedUsersDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
-	cachedSessions := authcache.NewCachedSessions(authcache.CachedSessionsDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
-	cachedRegistrations := authcache.NewCachedRegistrations(authcache.CachedRegistrationsDependencies{Repo: repo, Store: rd.Plane.Store, QueryTimeout: 3 * time.Second})
+	cachedUsers := svccache.NewCachedUsers(svccache.CachedUsersDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
+	cachedSessions := svccache.NewCachedSessions(svccache.CachedSessionsDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
+	cachedRegistrations := svccache.NewCachedRegistrations(svccache.CachedRegistrationsDependencies{Repo: repo, Store: rd.Plane.Store, QueryTimeout: 3 * time.Second})
 
 	verifier, err := oauth.New("integration-google-client-id", zap.NewNop())
 	if err != nil {
@@ -320,14 +322,15 @@ func NewStack(t testing.TB) *Stack {
 	}
 
 	locator := geo.Null{}
-	authService := auth.NewAuthService(auth.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedRegistrations, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
-	userService := auth.NewUserService(auth.UserDependencies{Users: cachedUsers, Sessions: cachedSessions, Cache: cachedUsers})
-	oauthService := auth.NewOAuthService(auth.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedRegistrations, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedRegistrations, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	userService := usersvc.NewUserService(usersvc.UserDependencies{Users: cachedUsers})
+	sessionService := sessionsvc.NewSessionService(sessionsvc.SessionDependencies{Sessions: cachedSessions, Cache: cachedUsers})
+	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedRegistrations, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
 	toucher := activity.New(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour})
-	gql := graph.NewServer(graph.NewResolver(authService, userService, oauthService), graph.MiddlewareDeps{Sessions: cachedSessions, Activity: toucher, RateLimiter: rateLimiter, Telemetry: telemetry})
-	engine := router.New(router.Dependencies{Database: pg.Client, GraphQL: gql, Users: userService, APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, Activity: toucher, Telemetry: telemetry, Logger: discard})
+	gql := graph.NewServer(graph.NewResolver(authService, userService, sessionService, oauthService), graph.MiddlewareDeps{Sessions: cachedSessions, Activity: toucher, RateLimiter: rateLimiter, Telemetry: telemetry})
+	engine := router.New(router.Dependencies{Database: pg.Client, GraphQL: gql, Users: userService, SessionService: sessionService, APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, Activity: toucher, Telemetry: telemetry, Logger: discard})
 
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)

@@ -2,31 +2,26 @@ package cache
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
 )
 
 type CachedRegistrations struct {
-	repo         authrepo.RegistrationRepository
-	store        store.Store
-	queryTimeout time.Duration
-	logger       *zap.Logger
+	repo authrepo.RegistrationRepository
+	base
 }
 
 var _ authrepo.RegistrationRepository = (*CachedRegistrations)(nil)
 
 func (s *CachedRegistrations) RegisterUser(ctx context.Context, user authmodels.User, session authmodels.Session, identityID uuid.UUID) error {
-	_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, s.repo.RegisterUser(ctx, user, session, identityID)
-	})
-	if err != nil {
+	if err := s.query(ctx, func(ctx context.Context) error {
+		return s.repo.RegisterUser(ctx, user, session, identityID)
+	}); err != nil {
 		return err
 	}
 
@@ -35,10 +30,9 @@ func (s *CachedRegistrations) RegisterUser(ctx context.Context, user authmodels.
 }
 
 func (s *CachedRegistrations) RegisterOAuthUser(ctx context.Context, in authrepo.RegisterOAuthUserInput) error {
-	_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, s.repo.RegisterOAuthUser(ctx, in)
-	})
-	if err != nil {
+	if err := s.query(ctx, func(ctx context.Context) error {
+		return s.repo.RegisterOAuthUser(ctx, in)
+	}); err != nil {
 		return err
 	}
 

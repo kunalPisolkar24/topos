@@ -10,17 +10,19 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
 )
 
 type Dependencies struct {
-	Database    db.Database
-	GraphQL     http.Handler
-	Users       services.UserService
-	APIKey      string
-	Sessions    auth.SessionLookup
-	RateLimiter *ratelimit.RateLimiter
-	Activity    *activity.Toucher
-	Telemetry   observability.Telemetry
-	Logger      *zap.Logger
+	Database       db.Database
+	GraphQL        http.Handler
+	Users          usersvc.UserService
+	SessionService sessionsvc.SessionService
+	APIKey         string
+	Sessions       auth.SessionLookup
+	RateLimiter    *ratelimit.RateLimiter
+	Activity       *activity.Toucher
+	Telemetry      observability.Telemetry
+	Logger         *zap.Logger
 }

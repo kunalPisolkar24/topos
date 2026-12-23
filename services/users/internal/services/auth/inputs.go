@@ -3,15 +3,43 @@ package auth
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
 	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
+
+type RegisterInput struct {
+	Email     string
+	Password  string
+	Username  string
+	FirstName string
+	LastName  string
+	Client    authmodels.ClientInfo
+}
+
+type LoginInput struct {
+	Email    string
+	Password string
+	Client   authmodels.ClientInfo
+}
+
+type SignInInput struct {
+	Provider   authmodels.Provider
+	Credential string
+	Client     authmodels.ClientInfo
+}
+
+type LinkInput struct {
+	UserID     uuid.UUID
+	Provider   authmodels.Provider
+	Credential string
+}
 
 type Dependencies struct {
 	Users         usersrepo.UserRepository
@@ -21,13 +49,6 @@ type Dependencies struct {
 	SessionTTL    time.Duration
 	Locator       geo.Locator
 	Logger        *zap.Logger
-}
-
-type UserDependencies struct {
-	Users    usersrepo.UserRepository
-	Sessions sessionsrepo.SessionRepository
-	Cache    services.UserCacheInvalidator
-	Logger   *zap.Logger
 }
 
 type OAuthDependencies struct {

@@ -81,7 +81,7 @@ services/users/
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, /graphql mount, REST session routes, middleware wiring
 │   ├── handlers/            REST auth handlers (me, cleanup); probes, apierrors, middlewares/
-│   ├── services/            shared contracts; auth/ (+cache/)
+│   ├── services/            shared errors; auth/, users/, sessions/ use cases; cache/ decorators
 │   ├── repository/          sqlc-backed Postgres stores (auth/, users/, sessions/), transactions, utils
 │   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
