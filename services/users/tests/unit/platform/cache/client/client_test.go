@@ -1,4 +1,4 @@
-package cache_test
+package client_test
 
 import (
 	"context"

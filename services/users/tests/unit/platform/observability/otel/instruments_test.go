@@ -1,10 +1,9 @@
-package observability_test
+package otel_test
 
 import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"go.uber.org/zap"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	otelobs "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/otel"
