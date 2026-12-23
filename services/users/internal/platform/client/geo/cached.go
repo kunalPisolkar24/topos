@@ -7,29 +7,29 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 )
 
 type Cached struct {
-	locator   Locator
-	store     store.Store
-	ttl       time.Duration
-	telemetry observability.Telemetry
-	logger    *zap.Logger
+	locator Locator
+	ttl     time.Duration
+	decorator.Base
 }
 
 func NewCached(locator Locator, cache store.Store, ttl time.Duration, telemetry observability.Telemetry, logger *zap.Logger) *Cached {
-	if logger == nil {
-		logger = zap.NewNop()
-	}
-	return &Cached{locator: locator, store: cache, ttl: ttl, telemetry: telemetry, logger: logger}
-}
-
-func (c *Cached) recordCache(operation string, result observability.CacheResult, start time.Time) {
-	if c.telemetry != nil {
-		c.telemetry.RecordCacheOp(operation, result, time.Since(start))
+	return &Cached{
+		locator: locator,
+		ttl:     ttl,
+		Base: decorator.New(
+			decorator.Config{Store: cache, Telemetry: telemetry, Logger: logger},
+			decorator.Operations{
+				Get: observability.CacheOperationGeoGet,
+				Put: observability.CacheOperationGeoPut,
+			},
+		),
 	}
 }
 
@@ -40,29 +40,14 @@ func (c *Cached) Locate(ctx context.Context, ip netip.Addr) (Location, error) {
 	key := keys.DataKey(keys.GeoIPResource(ip.String()))
 
 	var location Location
-	getStart := time.Now()
-	found, err := c.store.Get(ctx, key, &location)
-	switch {
-	case err != nil:
-		c.recordCache(observability.CacheOperationGeoGet, observability.CacheError, getStart)
-		observability.FromContext(ctx, c.logger).Warn("geo: cache read failed", zap.Error(err))
-	case found:
-		c.recordCache(observability.CacheOperationGeoGet, observability.CacheHit, getStart)
+	if _, ok, _ := decorator.TryGet(ctx, &c.Base, c.Ops.Get, key, &location, nil); ok {
 		return location, nil
-	default:
-		c.recordCache(observability.CacheOperationGeoGet, observability.CacheMiss, getStart)
 	}
 
-	location, err = c.locator.Locate(ctx, ip)
+	location, err := c.locator.Locate(ctx, ip)
 	if err != nil {
 		return Location{}, err
 	}
-	setStart := time.Now()
-	if err := c.store.Set(ctx, key, location, c.ttl); err != nil {
-		c.recordCache(observability.CacheOperationGeoPut, observability.CacheError, setStart)
-		observability.FromContext(ctx, c.logger).Warn("geo: cache write failed", zap.Error(err))
-	} else {
-		c.recordCache(observability.CacheOperationGeoPut, observability.CacheOK, setStart)
-	}
+	c.Put(ctx, key, location, c.ttl)
 	return location, nil
 }
