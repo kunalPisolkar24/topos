@@ -1,6 +1,6 @@
 import { check, fail } from "k6";
 
-import { getRuntimeConfig } from "../lib/config.js";
+import { getRuntimeConfig, readPositiveInt } from "../lib/config.js";
 import {
   checkHealth,
   expectGraphQLRejection,
@@ -25,11 +25,16 @@ import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 const metrics = createRpcMetrics("users_smoke");
 const expectations = createExpectationMetrics("users_smoke");
 
+const p95ThresholdMs = readPositiveInt("USERS_LOAD_P95_MS", 500);
+const p99ThresholdMs = readPositiveInt("USERS_LOAD_P99_MS", 1000);
+
 export const options = {
   vus: 1,
   iterations: 1,
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   thresholds: {
     checks: ["rate==1"],
+    users_smoke_duration: [`p(95)<${p95ThresholdMs}`, `p(99)<${p99ThresholdMs}`],
   },
   tags: {
     service: "users",

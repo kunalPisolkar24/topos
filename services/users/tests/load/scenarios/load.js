@@ -45,6 +45,7 @@ export const options = {
       },
     },
   },
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   thresholds: {
     checks: [`rate>=${minSuccessRate}`],
     users_load_success_rate: [`rate>=${minSuccessRate}`],
