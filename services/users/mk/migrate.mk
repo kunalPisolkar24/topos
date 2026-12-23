@@ -1,7 +1,10 @@
 MIGRATE_VERSION := v4.20.1
 MIGRATE_BIN := $(shell go env GOPATH)/bin/migrate
 MIGRATIONS_PATH := database/migrations
-MIGRATE_ARGS := -path $(MIGRATIONS_PATH) -database "$$DATABASE_URL"
+# Migrations run against DATABASE_URL_MIGRATE (the direct Aurora writer
+# endpoint in prod, never the RDS Proxy URL); unset or empty falls back to
+# DATABASE_URL, which is the same direct endpoint in local dev.
+MIGRATE_ARGS := -path $(MIGRATIONS_PATH) -database "$${DATABASE_URL_MIGRATE:-$$DATABASE_URL}"
 
 .PHONY: migrate-install migrate-check migrate-up migrate-down migrate-version migrate-create help-migrate
 

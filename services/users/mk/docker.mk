@@ -34,8 +34,9 @@ build:
 
 migrate-up-image: build
 	@set -a; . infra/environments/.env; set +a; \
-	docker run --rm --network host -e DATABASE_URL="$$DATABASE_URL" $(PROJECT) \
-		/app/migrate -path /migrations -database "$$DATABASE_URL" up
+	DATABASE_URL_MIGRATE="$${DATABASE_URL_MIGRATE:-$$DATABASE_URL}"; export DATABASE_URL_MIGRATE; \
+	docker run --rm --network host -e DATABASE_URL="$$DATABASE_URL_MIGRATE" $(PROJECT) \
+		/app/migrate -path /migrations -database "$$DATABASE_URL_MIGRATE" up
 
 up: db-up cache-up migrate-up
 	$(COMPOSE) up --build -d

@@ -1,4 +1,24 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  # The mocked apply run needs ARN-shaped values where the provider validates
+  # formats (proxy role_arn / auth secret_arn); random mock strings fail.
+  mock_resource "aws_iam_role" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:role/topos-dev-users-proxy"
+    }
+  }
+
+  mock_resource "aws_rds_cluster" {
+    defaults = {
+      id = "topos-dev-users"
+    }
+  }
+
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = {
+      arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:topos-dev-users-proxy-auth"
+    }
+  }
+}
 mock_provider "mongodbatlas" {}
 
 variables {
@@ -143,6 +163,22 @@ run "proxy_can_be_disabled_per_cluster" {
   assert {
     condition     = length(module.aurora[0].proxy_endpoints) == 0 && length(module.aurora[0].proxy_connection_urls) == 0
     error_message = "No proxy is planned for an opted-out cluster."
+  }
+}
+
+# URL contents embed the endpoint, which is only known after apply; this run
+# stays on the mocked apply so the TLS suffix can be asserted.
+run "connection_urls_require_tls" {
+  command = apply
+
+  assert {
+    condition     = endswith(module.aurora[0].proxy_connection_urls["topos-dev-users"], "?sslmode=require")
+    error_message = "The proxy connection URL requires TLS (the proxy sets require_tls)."
+  }
+
+  assert {
+    condition     = endswith(module.aurora[0].connection_urls["topos-dev-users"], "?sslmode=require")
+    error_message = "The direct connection URL (migrations) also requires TLS."
   }
 }
 

@@ -33,6 +33,7 @@ func Connect(ctx context.Context, dsn string, tuning PoolConfig, tracer pgx.Quer
 		return nil, fmt.Errorf("postgres: connect: %w", err)
 	}
 	applyPoolConfig(cfg, tuning)
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	cfg.ConnConfig.Tracer = tracer
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

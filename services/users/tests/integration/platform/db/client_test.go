@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
 )
@@ -83,6 +85,9 @@ func TestConnectAppliesPoolConfig(t *testing.T) {
 	defer func() { _ = client.Disconnect(ctx) }()
 
 	cfg := client.Pool().Config()
+	if cfg.ConnConfig.DefaultQueryExecMode != pgx.QueryExecModeSimpleProtocol {
+		t.Fatalf("DefaultQueryExecMode = %v, want QueryExecModeSimpleProtocol (RDS Proxy pins sessions on prepared statements)", cfg.ConnConfig.DefaultQueryExecMode)
+	}
 	if cfg.MaxConns != 7 || cfg.MinIdleConns != 3 ||
 		cfg.MaxConnIdleTime != 29*time.Minute || cfg.MaxConnLifetime != 59*time.Minute ||
 		cfg.HealthCheckPeriod != 2*time.Minute || cfg.ConnConfig.ConnectTimeout != 9*time.Second {

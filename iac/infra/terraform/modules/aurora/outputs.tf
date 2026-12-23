@@ -18,7 +18,7 @@ output "connection_urls" {
   sensitive   = true
   value = {
     for key, cluster in aws_rds_cluster.this :
-    key => "postgresql://${var.master_username}:${var.master_password}@${cluster.endpoint}:${cluster.port}/${var.clusters[key].database_name}"
+    key => "postgresql://${var.master_username}:${var.master_password}@${cluster.endpoint}:${cluster.port}/${var.clusters[key].database_name}?sslmode=require"
   }
 }
 
@@ -32,7 +32,7 @@ output "proxy_connection_urls" {
   sensitive   = true
   value = {
     for key, proxy in aws_db_proxy.this :
-    key => "postgresql://${var.master_username}:${var.master_password}@${proxy.endpoint}:${var.clusters[key].port}/${var.clusters[key].database_name}"
+    key => "postgresql://${var.master_username}:${var.master_password}@${proxy.endpoint}:${var.clusters[key].port}/${var.clusters[key].database_name}?sslmode=require"
   }
 }
 

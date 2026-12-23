@@ -139,7 +139,7 @@ resource "aws_db_proxy" "this" {
     auth_scheme = "SECRETS"
     secret_arn  = aws_secretsmanager_secret.proxy[each.key].arn
     username    = var.master_username
-    iam_auth    = "NONE"
+    iam_auth    = "DISABLED"
     description = "Master credentials for ${each.value.name} via Secrets Manager"
   }
 }
