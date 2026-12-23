@@ -14,7 +14,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
@@ -22,14 +21,13 @@ import (
 )
 
 type dependencies struct {
-	dbClient     *db.Client
-	repo         *repository.Postgres
-	plane        setup.Plane
-	verifier     *oauth.Verifier
-	locator      geo.Locator
-	paddleClient paddle.Client
-	telemetry    observability.Telemetry
-	logger       *zap.Logger
+	dbClient  *db.Client
+	repo      *repository.Postgres
+	plane     setup.Plane
+	verifier  *oauth.Verifier
+	locator   geo.Locator
+	telemetry observability.Telemetry
+	logger    *zap.Logger
 }
 
 func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycle, telemetry observability.Telemetry, logger *zap.Logger) (*dependencies, error) {
@@ -54,32 +52,15 @@ func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycl
 	if err != nil {
 		return nil, err
 	}
-	paddleClient, err := newPaddleClient(cfg, telemetry)
-	if err != nil {
-		return nil, err
-	}
-
 	return &dependencies{
-		dbClient:     dbClient,
-		repo:         newRepository(dbClient),
-		plane:        plane,
-		verifier:     verifier,
-		locator:      locator,
-		paddleClient: paddleClient,
-		telemetry:    telemetry,
-		logger:       logger,
+		dbClient:  dbClient,
+		repo:      newRepository(dbClient),
+		plane:     plane,
+		verifier:  verifier,
+		locator:   locator,
+		telemetry: telemetry,
+		logger:    logger,
 	}, nil
-}
-
-func newPaddleClient(cfg config.Config, telemetry observability.Telemetry) (paddle.Client, error) {
-	if cfg.PaddleAPIKey == "" {
-		return paddle.Null{}, nil
-	}
-	client, err := paddle.New(cfg.PaddleAPIKey, cfg.PaddleTimeout, telemetry)
-	if err != nil {
-		return nil, fmt.Errorf("boot: paddle client: %w", err)
-	}
-	return client, nil
 }
 
 func newGeoLocator(cfg config.Config, plane setup.Plane, lifecycle *lifecycle, telemetry observability.Telemetry, logger *zap.Logger) (geo.Locator, error) {

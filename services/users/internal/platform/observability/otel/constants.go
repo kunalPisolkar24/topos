@@ -22,7 +22,6 @@ const (
 	InstrumentDownstreamDuration  = "users_downstream_duration_seconds"
 	InstrumentUsageLimitRefusals  = "users_usage_limit_refusals_total"
 	InstrumentUsageCharges        = "users_usage_charges_total"
-	InstrumentPaymentEvents       = "users_payment_events_total"
 )
 
 const (

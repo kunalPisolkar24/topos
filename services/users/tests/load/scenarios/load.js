@@ -5,17 +5,14 @@ import {
   checkReadiness,
   getMe,
   getUsage,
-  ingestEvent,
   listSessions,
   loginUser,
   logoutAll,
   logoutUser,
-  processBatch,
   registerUser,
   revokeSession,
-  sweepPayments,
 } from "../lib/connect.js";
-import { isoTime, paddlePayload, pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
+import { pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
 import { createReadinessMetrics, createRpcMetrics } from "../lib/metrics.js";
 import { check } from "k6";
 
@@ -86,65 +83,6 @@ function sessionWorkflow(config, common, email) {
   return login.sessionId;
 }
 
-function ingestWorkflow(config, common, userId, stamp) {
-  for (let i = 0; i < 2; i += 1) {
-    const subscriptionId = `sub_${stamp}_${i}`;
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${stamp}_ingest_${i}`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.created",
-        occurredAtIso: isoTime(Date.now()),
-        userId,
-        subscriptionId,
-        payload: paddlePayload({
-          id: subscriptionId,
-          subscriptionId,
-          status: "active",
-          endsAtIso: isoTime(Date.now() + 24 * 60 * 60 * 1000),
-          userId,
-        }),
-      },
-    });
-  }
-}
-
-function batchWorkflow(config, common, sessionId, userId, stamp) {
-  const subscriptionId = `sub_${stamp}_batch`;
-  ingestEvent({
-    ...common,
-    event: {
-      eventId: `evt_${stamp}_batch`,
-      environment: config.paymentEnvironment,
-      eventType: "subscription.created",
-      occurredAtIso: isoTime(Date.now()),
-      userId,
-      subscriptionId,
-      payload: paddlePayload({
-        id: subscriptionId,
-        subscriptionId,
-        status: "active",
-        // Already due: a sweep from any concurrent arrival may cancel it
-        // first, so batch assertions stay shape-only.
-        endsAtIso: isoTime(Date.now() - 60 * 1000),
-        userId,
-      }),
-    },
-  });
-  processBatch({ ...common, batchLimit: config.paymentBatchLimit, lease: "60s" });
-  sweepPayments({
-    ...common,
-    environment: config.paymentEnvironment,
-    batchLimit: config.paymentBatchLimit,
-    sweepTimeIso: isoTime(Date.now()),
-  });
-  getUsage({ ...common, sessionId });
-}
-
-// One arrival is one self-contained account: register, run one weighted
-// workflow by DB-op profile, then log the account out (revoked sessions stay
-// as tagged rows; there is no delete-user RPC).
 export function loadScenario(data) {
   const config = getRuntimeConfig();
   const suffix = (data && data.suffix) || runSuffix();
@@ -165,14 +103,11 @@ export function loadScenario(data) {
     return;
   }
   const sessionId = registered.sessionId;
-  const userId = registered.userId;
 
   const pairs = [
     [config.mix.read, "read"],
     [config.mix.auth, "auth"],
     [config.mix.session, "session"],
-    [config.mix.ingest, "ingest"],
-    [config.mix.batch, "batch"],
   ];
   const workflow = pickWeighted(pairs);
 
@@ -189,10 +124,6 @@ export function loadScenario(data) {
       revokeSession({ ...common, sessionId, targetSessionId: second });
       getMe({ ...common, sessionId });
     }
-  } else if (workflow === "ingest") {
-    ingestWorkflow(config, common, userId, stamp);
-  } else if (workflow === "batch") {
-    batchWorkflow(config, common, sessionId, userId, stamp);
   }
 
   if (!terminalLogoutAll) {

@@ -5,8 +5,6 @@ import { healthCheck, postRaw, procedureUrl, readinessCheck, request } from "./t
 
 const AUTH = "users.v1.AuthService";
 const USER = "users.v1.UserService";
-const PAYMENT = "users.v1.PaymentService";
-const PAYMENT_WORKER = "users.v1.PaymentWorkerService";
 
 export function bodyObject(res) {
   try {
@@ -403,143 +401,6 @@ export function userCleanup({ baseUrl, apiKey, batchLimit, timeout, timeoutMs, m
   return result;
 }
 
-// --- PaymentWorkerService --------------------------------------------------
-
-export function ingestEvent({ baseUrl, apiKey, event, timeout, timeoutMs, metrics, scenario }) {
-  const payloadText = typeof event.payload === "string" ? event.payload : JSON.stringify(event.payload);
-  const result = call({
-    baseUrl,
-    service: PAYMENT_WORKER,
-    method: "IngestEvent",
-    body: {
-      event_id: event.eventId,
-      environment: event.environment,
-      event_type: event.eventType,
-      occurred_at: event.occurredAtIso,
-      user_id: event.userId || "",
-      customer_id: event.customerId || "",
-      subscription_id: event.subscriptionId || "",
-      payload: b64encode(payloadText),
-    },
-    apiKey,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "ingest",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries an inserted flag": (r) => boolField(r, "inserted") !== null,
-    },
-  });
-  result.inserted = result.passed ? boolField(result.res, "inserted") : null;
-  return result;
-}
-
-// Ingest-side validation rejection: the event never reaches the store, so
-// the row scores on the expectation metric like other expected refusals.
-export function expectIngestRejection({ baseUrl, apiKey, event, timeout, metrics, scenario }) {
-  const payloadText = typeof event.payload === "string" ? event.payload : JSON.stringify(event.payload);
-  return expectRejection({
-    baseUrl,
-    service: PAYMENT_WORKER,
-    method: "IngestEvent",
-    body: {
-      event_id: event.eventId,
-      environment: event.environment,
-      event_type: event.eventType,
-      occurred_at: event.occurredAtIso,
-      user_id: event.userId || "",
-      customer_id: event.customerId || "",
-      subscription_id: event.subscriptionId || "",
-      payload: b64encode(payloadText),
-    },
-    apiKey,
-    timeout,
-    metrics,
-    scenario,
-    op: "ingest",
-    expectedStatus: 400,
-    expectedCode: "invalid_argument",
-  });
-}
-
-export function processBatch({ baseUrl, apiKey, batchLimit, lease, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: PAYMENT_WORKER,
-    method: "ProcessBatch",
-    body: { batch_limit: batchLimit, lease },
-    apiKey,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "process",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries outcome counts": (r) =>
-        countField(r, "applied") !== null &&
-        countField(r, "stale") !== null &&
-        countField(r, "ignored") !== null &&
-        countField(r, "retried") !== null &&
-        countField(r, "orphaned") !== null,
-    },
-  });
-  result.counts = result.passed
-    ? {
-        applied: countField(result.res, "applied"),
-        stale: countField(result.res, "stale"),
-        ignored: countField(result.res, "ignored"),
-        retried: countField(result.res, "retried"),
-        orphaned: countField(result.res, "orphaned"),
-      }
-    : null;
-  return result;
-}
-
-export function sweepPayments({ baseUrl, apiKey, environment, batchLimit, sweepTimeIso, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: PAYMENT_WORKER,
-    method: "Sweep",
-    body: { environment, batch_limit: batchLimit, sweep_time: sweepTimeIso },
-    apiKey,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "sweep",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries a canceled count": (r) => countField(r, "canceled") !== null,
-    },
-  });
-  result.canceled = result.passed ? countField(result.res, "canceled") : null;
-  return result;
-}
-
-export function paymentCleanup({ baseUrl, apiKey, olderThan, batchLimit, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: PAYMENT_WORKER,
-    method: "Cleanup",
-    body: { older_than: olderThan, batch_limit: batchLimit },
-    apiKey,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "paymentcleanup",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries a deleted count": (r) => countField(r, "deleted") !== null,
-    },
-  });
-  result.deleted = result.passed ? countField(result.res, "deleted") : null;
-  return result;
-}
-
 // --- Probes ------------------------------------------------------------------
 
 export function checkHealth({ baseUrl, timeout, scenario }) {
@@ -570,4 +431,4 @@ export function checkReadiness({ baseUrl, timeout, metrics, scenario }) {
 }
 
 // Service name constants for expectRejection rows.
-export const SERVICES = { AUTH, USER, PAYMENT, PAYMENT_WORKER };
+export const SERVICES = { AUTH, USER };

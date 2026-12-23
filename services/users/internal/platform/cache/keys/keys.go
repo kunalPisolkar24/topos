@@ -50,10 +50,6 @@ func SessionTouchResource(id string) string {
 	return touchSegment + id
 }
 
-func SubscriptionResource(id string) string {
-	return "subscription:" + id
-}
-
 func emailHash(email string) string {
 	return shortHash(strings.ToLower(strings.TrimSpace(email)))
 }

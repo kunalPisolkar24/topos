@@ -102,7 +102,7 @@ func TestUnaryInterceptorRecordsPanicAndRepanics(t *testing.T) {
 func TestStreamingInterceptorRecordsOutcome(t *testing.T) {
 	fake := &fakeTelemetry{}
 	interceptor := telemetryintercept.NewTelemetryStreamingInterceptor(fake)
-	conn := fakeConn{spec: connect.Spec{Procedure: "/users.v1.PaymentService/Sweep"}}
+	conn := fakeConn{spec: connect.Spec{Procedure: "/users.v1.UserService/GetMe"}}
 
 	next := connect.StreamingHandlerFunc(func(context.Context, connect.StreamingHandlerConn) error {
 		return connect.NewError(connect.CodeUnavailable, errors.New("down"))
@@ -114,7 +114,7 @@ func TestStreamingInterceptorRecordsOutcome(t *testing.T) {
 	if err := wrapped(context.Background(), conn); err == nil {
 		t.Fatal("expected error")
 	}
-	if len(fake.rpc) != 1 || fake.rpc[0].procedure != "/users.v1.PaymentService/Sweep" || fake.rpc[0].code != observability.RPCStatus("unavailable") {
+	if len(fake.rpc) != 1 || fake.rpc[0].procedure != "/users.v1.UserService/GetMe" || fake.rpc[0].code != observability.RPCStatus("unavailable") {
 		t.Fatalf("recorded rpc = %+v", fake.rpc)
 	}
 }
@@ -122,7 +122,7 @@ func TestStreamingInterceptorRecordsOutcome(t *testing.T) {
 func TestStreamingInterceptorPanicRepanics(t *testing.T) {
 	fake := &fakeTelemetry{}
 	interceptor := telemetryintercept.NewTelemetryStreamingInterceptor(fake)
-	conn := fakeConn{spec: connect.Spec{Procedure: "/users.v1.PaymentService/Sweep"}}
+	conn := fakeConn{spec: connect.Spec{Procedure: "/users.v1.UserService/GetMe"}}
 
 	next := connect.StreamingHandlerFunc(func(context.Context, connect.StreamingHandlerConn) error {
 		panic("stream boom")

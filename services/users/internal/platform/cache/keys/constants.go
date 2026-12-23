@@ -10,7 +10,6 @@ const (
 	NegativeTTL     = time.Minute
 	SessionTouchTTL = 6 * time.Hour
 	GeoIPTTL        = 24 * time.Hour
-	SubscriptionTTL = 5 * time.Minute
 
 	keyPrefix        = "users:"
 	lockSegment      = "lock:"

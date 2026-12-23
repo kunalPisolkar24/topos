@@ -21,6 +21,5 @@ func (NullTelemetry) RecordAuthRefusal(string)                                 {
 func (NullTelemetry) RecordDownstream(string, string, string, time.Duration)   {}
 func (NullTelemetry) RecordUsageRefusal()                                      {}
 func (NullTelemetry) RecordUsageCharge(bool)                                   {}
-func (NullTelemetry) RecordPaymentEventOutcome(string)                         {}
 
 func (NullTelemetry) Shutdown(context.Context) error { return nil }

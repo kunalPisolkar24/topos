@@ -731,7 +731,7 @@ func TestHandlerServiceErrorBranches(t *testing.T) {
 
 	t.Run("getusage counter failure is internal", func(t *testing.T) {
 		failing := &failingCounter{err: boom}
-		usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: failing, Subscriptions: fakeSubscriptions{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}, Environment: "production"})
+		usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: failing, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
 		stack := newStackWithUsage(t, usageSvc)
 		registered := register(t, stack, "usageerr@example.com")
 		req := sessionReq(connect.NewRequest(&userv1.GetUsageRequest{}), registered.GetSessionId())
@@ -764,7 +764,7 @@ func TestLogoutInvalidatorFailureStillSucceeds(t *testing.T) {
 
 func TestUserHandlerDirectUnauthenticatedBranches(t *testing.T) {
 	store := newFakeStore()
-	usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{}, Subscriptions: fakeSubscriptions{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}, Environment: "production"})
+	usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
 	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: fakeInvalidator{}}), Usage: usageSvc, OAuth: nil})
 	ctx := context.Background()
 

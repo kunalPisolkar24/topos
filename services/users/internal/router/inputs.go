@@ -9,7 +9,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
 
@@ -17,8 +16,6 @@ type Dependencies struct {
 	Database            db.Database
 	Auth                authconnect.AuthServiceHandler
 	User                userconnect.UserServiceHandler
-	Payment             paymentsconnect.PaymentServiceHandler
-	PaymentWorker       paymentsconnect.PaymentWorkerServiceHandler
 	APIKey              string
 	Sessions            auth.SessionLookup
 	RateLimiter         *ratelimit.RateLimiter

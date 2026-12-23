@@ -4,26 +4,21 @@ import { getRuntimeConfig } from "../lib/config.js";
 import {
   SERVICES,
   checkHealth,
-  expectIngestRejection,
   expectMalformedJson,
   expectRejection,
   getMe,
   getMeBudgetProbe,
   getUsage,
-  ingestEvent,
   listSessions,
   loginUser,
   logoutAll,
   logoutUser,
   oauthBudgetProbe,
-  paymentCleanup,
-  processBatch,
   registerUser,
   revokeSession,
-  sweepPayments,
   userCleanup,
 } from "../lib/connect.js";
-import { isoTime, oversizedPassword, paddlePayload, runSuffix, uniqueEmail } from "../lib/data.js";
+import { isoTime, oversizedPassword, runSuffix, uniqueEmail } from "../lib/data.js";
 import { createExpectationMetrics, createRpcMetrics } from "../lib/metrics.js";
 
 const metrics = createRpcMetrics("users_smoke");
@@ -82,56 +77,6 @@ export default function (data) {
   function mustUsage(sessionId, label) {
     const result = must(getUsage({ ...common, sessionId }), label || "GetUsage");
     return result.usage;
-  }
-
-  function expectPremium(sessionId, expected, label) {
-    const usage = mustUsage(sessionId, label);
-    if (usage.premium !== expected) {
-      fail(`${label}: premium=${usage.premium}, want ${expected}`);
-    }
-    return usage;
-  }
-
-  function processFixed(sessionId, count, label) {
-    for (let i = 0; i < count; i += 1) {
-      must(
-        processBatch({ ...common, batchLimit: config.paymentBatchLimit, lease: "60s" }),
-        `${label} process attempt ${i}`,
-      );
-    }
-  }
-
-  function processUntilPremium(sessionId, expected, label) {
-    for (let attempt = 0; attempt < config.smokeAttempts; attempt += 1) {
-      must(
-        processBatch({ ...common, batchLimit: config.paymentBatchLimit, lease: "60s" }),
-        `${label} process attempt ${attempt}`,
-      );
-      const usage = mustUsage(sessionId, `${label} usage ${attempt}`);
-      if (usage.premium === expected) {
-        return;
-      }
-    }
-    fail(`${label}: premium never became ${expected} within ${config.smokeAttempts} attempts`);
-  }
-
-  function sweepUntilPremiumFalse(sessionId, label) {
-    for (let attempt = 0; attempt < config.smokeAttempts; attempt += 1) {
-      must(
-        sweepPayments({
-          ...common,
-          environment: config.paymentEnvironment,
-          batchLimit: config.paymentBatchLimit,
-          sweepTimeIso: isoTime(Date.now() + 60 * 1000),
-        }),
-        `${label} sweep attempt ${attempt}`,
-      );
-      const usage = mustUsage(sessionId, `${label} usage ${attempt}`);
-      if (usage.premium === false) {
-        return;
-      }
-    }
-    fail(`${label}: premium never cleared within ${config.smokeAttempts} sweep attempts`);
   }
 
   if (!checkHealth({ baseUrl: config.baseUrl, timeout: config.requestTimeout, scenario: SCENARIO })) {
@@ -311,178 +256,6 @@ export default function (data) {
     }
   }
 
-  // --- Payments pipeline ----------------------------------------------------
-  const emailP = uniqueEmail(suffix, "p");
-  const regP = mustRegister(emailP, "Smoke register P");
-  const sessionP = regP.sessionId;
-  const userP = regP.userId;
-  const now = Date.now();
-  const tCreate = now - 10 * 60 * 1000;
-  const customerId = `ctm_${suffix}`;
-
-  const ping = must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_ping`,
-        environment: config.paymentEnvironment,
-        eventType: "ping",
-        occurredAtIso: isoTime(now - 9 * 60 * 1000),
-        userId: userP,
-        payload: {},
-      },
-    }),
-    "Smoke ingest ping",
-  );
-  if (ping.inserted !== true) {
-    fail("Smoke ingest ping was not inserted");
-  }
-  processFixed(sessionP, 2, "Smoke ping drain");
-  expectPremium(sessionP, false, "Smoke premium after ping");
-
-  // A valid-JSON but shapeless payload (no status) is rejected at ingest
-  // before it reaches the store, and premium stays off.
-  const shapeless = expectIngestRejection({
-    ...expectCommon,
-    event: {
-      eventId: `evt_${suffix}_malformed`,
-      environment: config.paymentEnvironment,
-      eventType: "subscription.created",
-      occurredAtIso: isoTime(now - 8 * 60 * 1000),
-      userId: userP,
-      subscriptionId: `sub_${suffix}_malformed`,
-      payload: {},
-    },
-  });
-  if (!shapeless.passed) {
-    fail(`Smoke ingest shapeless = status=${shapeless.status} code=${shapeless.code}, want 400 invalid_argument`);
-  }
-  expectPremium(sessionP, false, "Smoke premium after shapeless");
-
-  must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_customer`,
-        environment: config.paymentEnvironment,
-        eventType: "customer.created",
-        occurredAtIso: isoTime(tCreate),
-        userId: userP,
-        customerId,
-        payload: paddlePayload({ id: customerId, customerId, email: emailP, status: "active" }),
-      },
-    }),
-    "Smoke ingest customer",
-  );
-  processFixed(sessionP, 2, "Smoke customer drain");
-
-  const sub1 = `sub_${suffix}_1`;
-  must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_sub1`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.created",
-        occurredAtIso: isoTime(tCreate),
-        customerId,
-        subscriptionId: sub1,
-        payload: paddlePayload({
-          id: sub1,
-          subscriptionId: sub1,
-          customerId,
-          status: "active",
-          endsAtIso: isoTime(now + 30 * 24 * 60 * 60 * 1000),
-        }),
-      },
-    }),
-    "Smoke ingest subscription via customer",
-  );
-  processUntilPremium(sessionP, true, "Smoke premium via customer-resolved subscription");
-
-  const dupEvent = must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_sub1`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.canceled",
-        occurredAtIso: isoTime(now - 60 * 1000),
-        customerId,
-        subscriptionId: sub1,
-        payload: paddlePayload({ id: sub1, subscriptionId: sub1, customerId, status: "canceled", endsAtIso: isoTime(now - 5 * 60 * 1000) }),
-      },
-    }),
-    "Smoke duplicate event ingest",
-  );
-  if (dupEvent.inserted !== false) {
-    fail("Smoke duplicate event_id was inserted again");
-  }
-
-  must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_stale`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.canceled",
-        occurredAtIso: isoTime(tCreate - 5 * 60 * 1000),
-        userId: userP,
-        subscriptionId: sub1,
-        payload: paddlePayload({ id: sub1, subscriptionId: sub1, customerId, status: "canceled", endsAtIso: isoTime(now - 5 * 60 * 1000) }),
-      },
-    }),
-    "Smoke ingest stale cancel",
-  );
-  processFixed(sessionP, 2, "Smoke stale drain");
-  expectPremium(sessionP, true, "Smoke premium after stale cancel");
-
-  must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_cancel`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.canceled",
-        occurredAtIso: isoTime(now - 60 * 1000),
-        userId: userP,
-        subscriptionId: sub1,
-        payload: paddlePayload({ id: sub1, subscriptionId: sub1, customerId, status: "canceled", endsAtIso: isoTime(now - 5 * 60 * 1000) }),
-      },
-    }),
-    "Smoke ingest fresh cancel",
-  );
-  processUntilPremium(sessionP, false, "Smoke premium after fresh cancel");
-
-  const sub2 = `sub_${suffix}_2`;
-  must(
-    ingestEvent({
-      ...common,
-      event: {
-        eventId: `evt_${suffix}_sub2`,
-        environment: config.paymentEnvironment,
-        eventType: "subscription.created",
-        occurredAtIso: isoTime(now - 30 * 1000),
-        userId: userP,
-        subscriptionId: sub2,
-        customerId,
-        payload: paddlePayload({ id: sub2, subscriptionId: sub2, customerId, status: "active", endsAtIso: isoTime(now + 5 * 1000), userId: userP }),
-      },
-    }),
-    "Smoke ingest subscription 2",
-  );
-  processUntilPremium(sessionP, true, "Smoke premium after recreate");
-  sweepUntilPremiumFalse(sessionP, "Smoke sweep");
-
-  const payCleanup = must(
-    paymentCleanup({ ...common, olderThan: "3153600000s", batchLimit: 1 }),
-    "Smoke payment cleanup no-op",
-  );
-  if (payCleanup.deleted !== 0) {
-    fail(`Smoke payment cleanup deleted ${payCleanup.deleted} rows, want 0`);
-  }
-  must(userCleanup({ ...common, batchLimit: 1 }), "Smoke session cleanup");
-
   // --- Rejection matrix -------------------------------------------------------
   const matrix = [
     { label: "missing-api-key", service: SERVICES.USER, method: "GetMe", body: {}, apiKey: undefined, sessionId: sessionB, expectedStatus: 401, expectedCode: "unauthenticated", op: "getme" },
@@ -499,13 +272,6 @@ export default function (data) {
     { label: "session-cleanup-over-max", service: SERVICES.USER, method: "Cleanup", body: { batch_limit: 10001 }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "usercleanup" },
     { label: "oauth-no-proof", service: SERVICES.AUTH, method: "OAuthSignIn", body: {}, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "oauth" },
     { label: "oauth-provider-no-token", service: SERVICES.AUTH, method: "OAuthSignIn", body: { provider: "OAUTH_PROVIDER_GOOGLE" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "oauth" },
-    { label: "ingest-bad-environment", service: SERVICES.PAYMENT_WORKER, method: "IngestEvent", body: { event_id: `evt_${suffix}_badenv`, environment: "staging", event_type: "ping", occurred_at: isoTime(Date.now()), payload: "e30=" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "ingest" },
-    { label: "ingest-missing-payload", service: SERVICES.PAYMENT_WORKER, method: "IngestEvent", body: { event_id: `evt_${suffix}_nopayload`, environment: "sandbox", event_type: "ping", occurred_at: isoTime(Date.now()) }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "ingest" },
-    { label: "process-batch-zero-limit", service: SERVICES.PAYMENT_WORKER, method: "ProcessBatch", body: { batch_limit: 0, lease: "60s" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "process" },
-    { label: "process-batch-zero-lease", service: SERVICES.PAYMENT_WORKER, method: "ProcessBatch", body: { batch_limit: 1, lease: "0s" }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "process" },
-    { label: "sweep-missing-time", service: SERVICES.PAYMENT_WORKER, method: "Sweep", body: { environment: "sandbox", batch_limit: 1 }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "sweep" },
-    { label: "sweep-zero-limit", service: SERVICES.PAYMENT_WORKER, method: "Sweep", body: { environment: "sandbox", batch_limit: 0, sweep_time: isoTime(Date.now()) }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "sweep" },
-    { label: "payment-cleanup-zero-older-than", service: SERVICES.PAYMENT_WORKER, method: "Cleanup", body: { older_than: "0s", batch_limit: 1 }, apiKey: config.apiKey, expectedStatus: 400, expectedCode: "invalid_argument", op: "paymentcleanup" },
   ];
   for (const row of matrix) {
     const result = expectRejection({ ...expectCommon, ...row });

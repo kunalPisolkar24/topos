@@ -140,34 +140,6 @@ func TestObservabilityGate(t *testing.T) {
 		}
 	})
 
-	t.Run("short paddle key fails", func(t *testing.T) {
-		source := baseSource()
-		source["PADDLE_API_KEY"] = "short"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "PADDLE_API_KEY") {
-			t.Fatalf("Resolve error = %v, want PADDLE_API_KEY error", err)
-		}
-	})
-
-	t.Run("unknown paddle environment fails", func(t *testing.T) {
-		source := baseSource()
-		source["PADDLE_ENVIRONMENT"] = "moon"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "PADDLE_ENVIRONMENT") {
-			t.Fatalf("Resolve error = %v, want PADDLE_ENVIRONMENT error", err)
-		}
-	})
-
-	t.Run("production paddle environment resolves", func(t *testing.T) {
-		source := baseSource()
-		source["PADDLE_ENVIRONMENT"] = "production"
-		cfg, err := config.Resolve(source)
-		if err != nil {
-			t.Fatalf("Resolve: %v", err)
-		}
-		if cfg.PaddleEnvironment != "production" {
-			t.Fatalf("PaddleEnvironment = %q, want production", cfg.PaddleEnvironment)
-		}
-	})
-
 	t.Run("valid drain timeout applies", func(t *testing.T) {
 		source := baseSource()
 		source["DRAIN_TIMEOUT"] = "9s"
@@ -205,26 +177,6 @@ func TestObservabilityGate(t *testing.T) {
 		source["API_KEY"] = "short"
 		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "API_KEY") {
 			t.Fatalf("Resolve error = %v, want API_KEY error", err)
-		}
-	})
-
-	t.Run("valid paddle key applies", func(t *testing.T) {
-		source := baseSource()
-		source["PADDLE_API_KEY"] = "local-dev-paddle-key-16c"
-		cfg, err := config.Resolve(source)
-		if err != nil {
-			t.Fatalf("Resolve: %v", err)
-		}
-		if cfg.PaddleAPIKey != "local-dev-paddle-key-16c" {
-			t.Fatalf("PaddleAPIKey = %q, want configured key", cfg.PaddleAPIKey)
-		}
-	})
-
-	t.Run("malformed paddle timeout fails", func(t *testing.T) {
-		source := baseSource()
-		source["PADDLE_TIMEOUT"] = "soon"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "PADDLE_TIMEOUT") {
-			t.Fatalf("Resolve error = %v, want PADDLE_TIMEOUT error", err)
 		}
 	})
 

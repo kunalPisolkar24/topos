@@ -7,8 +7,6 @@ import (
 	"github.com/google/uuid"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	paymentmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/payments"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
 )
 
 type UserCacheInvalidator interface {
@@ -34,23 +32,6 @@ type OAuthService interface {
 	SignIn(ctx context.Context, in SignInInput) (AuthSession, error)
 	ListLinkedAccounts(ctx context.Context, userID uuid.UUID) ([]authmodels.Identity, error)
 	Link(ctx context.Context, in LinkInput) ([]authmodels.Identity, error)
-}
-
-type PaymentService interface {
-	IngestEvent(ctx context.Context, event paymentmodels.PaymentEvent) (bool, error)
-	ProcessBatch(ctx context.Context, in ProcessBatchInput) (PaymentBatchResult, error)
-	Sweep(ctx context.Context, in SweepInput) (int, error)
-	Cleanup(ctx context.Context, in CleanupInput) (int, error)
-	GetSubscription(ctx context.Context, userID uuid.UUID) (SubscriptionView, error)
-	ListTransactions(ctx context.Context, userID uuid.UUID, filter paymentmodels.TransactionFilter) ([]paymentmodels.PaymentTransaction, int64, int, int, error)
-	ListPaymentMethods(ctx context.Context, userID uuid.UUID, environment string) ([]paymentmodels.PaymentMethod, error)
-	GetInvoiceURL(ctx context.Context, userID uuid.UUID, transactionID, environment string) (paddle.InvoiceURL, error)
-	GetUpdatePaymentMethodTransaction(ctx context.Context, userID uuid.UUID) (string, error)
-	CancelSubscription(ctx context.Context, userID uuid.UUID, effectiveFrom EffectiveFrom) (SubscriptionView, error)
-	PauseSubscription(ctx context.Context, userID uuid.UUID, opts PauseOptions) (SubscriptionView, error)
-	ResumeSubscription(ctx context.Context, userID uuid.UUID, opts ResumeOptions) (SubscriptionView, error)
-	RemoveScheduledChange(ctx context.Context, userID uuid.UUID) (SubscriptionView, error)
-	UpdatePaymentAddress(ctx context.Context, userID uuid.UUID, in UpdatePaymentAddressInput) (SubscriptionView, error)
 }
 
 type UsageService interface {

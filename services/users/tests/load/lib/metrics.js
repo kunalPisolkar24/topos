@@ -10,10 +10,6 @@ const DEFAULT_OPS = [
   "logout",
   "logoutall",
   "usercleanup",
-  "ingest",
-  "process",
-  "sweep",
-  "paymentcleanup",
 ];
 
 // One metric set per scenario prefix: the aggregate trend carries the

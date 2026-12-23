@@ -11,13 +11,11 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/payments"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/usage"
 )
 
 type Postgres struct {
 	*auth.AuthStore
-	*payments.PaymentStore
 	*usage.UsageStore
 
 	queries sqlc.Querier
@@ -26,26 +24,19 @@ type Postgres struct {
 }
 
 var (
-	_ auth.UserRepository                    = (*auth.AuthStore)(nil)
-	_ auth.AuthIdentityRepository            = (*auth.AuthStore)(nil)
-	_ auth.SessionRepository                 = (*auth.AuthStore)(nil)
-	_ payments.PaymentCustomerRepository     = (*payments.PaymentStore)(nil)
-	_ payments.PaymentAddressRepository      = (*payments.PaymentStore)(nil)
-	_ payments.PaymentSubscriptionRepository = (*payments.PaymentStore)(nil)
-	_ payments.PaymentTransactionRepository  = (*payments.PaymentStore)(nil)
-	_ payments.PaymentMethodRepository       = (*payments.PaymentStore)(nil)
-	_ payments.PaymentEventRepository        = (*payments.PaymentStore)(nil)
-	_ usage.UsageCounterRepository           = (*usage.UsageStore)(nil)
-	_ Transactor                             = (*Postgres)(nil)
+	_ auth.UserRepository          = (*auth.AuthStore)(nil)
+	_ auth.AuthIdentityRepository  = (*auth.AuthStore)(nil)
+	_ auth.SessionRepository       = (*auth.AuthStore)(nil)
+	_ usage.UsageCounterRepository = (*usage.UsageStore)(nil)
+	_ Transactor                   = (*Postgres)(nil)
 )
 
 func New(queries sqlc.Querier, pool *pgxpool.Pool) *Postgres {
 	return &Postgres{
-		AuthStore:    auth.NewStore(queries),
-		PaymentStore: payments.NewStore(queries),
-		UsageStore:   usage.NewStore(queries),
-		queries:      queries,
-		pool:         pool,
+		AuthStore:  auth.NewStore(queries),
+		UsageStore: usage.NewStore(queries),
+		queries:    queries,
+		pool:       pool,
 	}
 }
 
@@ -66,14 +57,8 @@ func (r *Postgres) WithTx(ctx context.Context, fn func(Repositories) error) erro
 
 func newRepositories(scoped *Postgres) Repositories {
 	return Repositories{
-		Events:        scoped,
-		Customers:     scoped,
-		Addresses:     scoped,
-		Subscriptions: scoped,
-		Transactions:  scoped,
-		Methods:       scoped,
-		Usage:         scoped,
-		scoped:        scoped,
+		Usage:  scoped,
+		scoped: scoped,
 	}
 }
 

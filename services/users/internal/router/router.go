@@ -14,7 +14,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/probes"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
 
@@ -58,12 +57,6 @@ func New(deps Dependencies) *gin.Engine {
 
 	userPath, userHandler := userconnect.NewUserServiceHandler(deps.User, interceptors)
 	r.Any(userPath+"*any", gin.WrapH(userHandler))
-
-	paymentPath, paymentHandler := paymentsconnect.NewPaymentServiceHandler(deps.Payment, interceptors)
-	r.Any(paymentPath+"*any", gin.WrapH(paymentHandler))
-
-	paymentWorkerPath, paymentWorkerHandler := paymentsconnect.NewPaymentWorkerServiceHandler(deps.PaymentWorker, interceptors)
-	r.Any(paymentWorkerPath+"*any", gin.WrapH(paymentWorkerHandler))
 
 	return r
 }

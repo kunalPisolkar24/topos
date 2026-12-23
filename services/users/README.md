@@ -1,6 +1,6 @@
 # Users
 
-ConnectRPC identity, session, usage, and payment service. Postgres is the source of truth; Redis is a disposable cache/limiter/lock overlay. Twenty-five RPCs (`users.v1`, four services) on one HTTP/1.1 port: a session, a user, a payment view, a claimed-event outcome or a typed Connect code comes out. No cron, queue consumer, or worker pool of its own — payment ticks and session cleanup arrive as RPCs.
+ConnectRPC identity, session, and usage service. Postgres is the source of truth; Redis is a disposable cache/limiter/lock overlay. Thirteen RPCs (`users.v1`, two services) on one HTTP/1.1 port: a session, a user, or a typed Connect code comes out. No cron, queue consumer, or worker pool of its own — session cleanup arrives as an RPC.
 
 Contract: [proto/users/](proto/users/). Run it: [Quick Start](docs/getting-started/quickstart.md).
 
@@ -42,7 +42,7 @@ Docker: `make build && make up` (schema, Postgres, and Redis come up first), `ma
 ```mermaid
 graph LR
     START(["start: an RPC arrives"]) --> GUARD["interceptors<br/>telemetry · x-api-key · client info · session · activity · rate limit"]
-    GUARD --> CORE["services<br/>auth · payments · usage"]
+    GUARD --> CORE["services<br/>auth · usage"]
     CORE --> STORE["repository → Postgres<br/>cache-aside → Redis"]
     STORE --> RESP["200: a resource, session, or outcome counts"]
     RESP --> END(["end: 200 or a typed refusal"])
@@ -62,7 +62,6 @@ Identity rides headers only: `x-api-key` on every RPC, `X-Session-Id` on the 27 
 | [Architecture](docs/concepts/architecture.md) | module map, boot/shutdown lifecycle |
 | [Request Flow](docs/concepts/request-flow.md) | interceptor chain, auth, rate limiting, error mapping |
 | [Auth and Sessions](docs/concepts/auth-and-sessions.md) | register/login/OAuth, session lifecycle, tokens |
-| [Payments and Usage](docs/concepts/payments-and-usage.md) | ingest/process/sweep, Paddle mutations, usage gate |
 | [Data Model](docs/concepts/data-model.md) | Postgres tables, SQL functions, indexes, migrations |
 | [Cache](docs/concepts/cache.md) | Redis keys, TTLs, invalidation, fail-open semantics |
 | [Observability](docs/concepts/observability.md) | OTel gate, fourteen instruments, recording sites |
@@ -82,12 +81,12 @@ services/users/
 │   ├── app/boot             composition root: config → telemetry → Postgres → Redis plane → clients → router
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, five Connect mounts, interceptor wiring
-│   ├── handlers/            auth+user, payments+worker RPCs; probes, apierrors, interceptors/
-│   ├── services/            shared contracts; auth/ (+cache/), payments/ (+cache/), usage/
-│   ├── repository/          sqlc-backed Postgres stores (auth/, payments/, usage/), transactions, pgutil
-│   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (paddle/geo/device/transport) · auth (oauth/password) · observability
+│   ├── handlers/            auth+user RPCs; probes, apierrors, interceptors/
+│   ├── services/            shared contracts; auth/ (+cache/), usage/
+│   ├── repository/          sqlc-backed Postgres stores (auth/, usage/), transactions, pgutil
+│   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
-│   └── models/              sentinel errors; auth/, payments/, usage/ shapes and rules
+│   └── models/              sentinel errors; auth/, usage/ shapes and rules
 ├── database/                migrations/ (paired SQL functions) + queries/ (sqlc) + sqlc.yaml
 ├── proto/                   users.v1 contract (.proto) + generated Go
 ├── infra/                   compose/ stacks, environments/ env templates
@@ -99,8 +98,8 @@ services/users/
 | | |
 |---|---|
 | Port | `8090` (`PORT`, HTTP/1.1 only; no reflection) |
-| Contract | `users.v1` — AuthService (3), UserService (10), PaymentService (8), PaymentWorkerService (4) |
+| Contract | `users.v1` — AuthService (3), UserService (10) |
 | Auth carrier | `x-api-key` always; `X-Session-Id` on the authenticated procedures — [RPC API](docs/reference/rpc-api.md) |
 | Stores | Postgres (truth) · Redis (cache/lock/limiter overlay) |
-| Downstream | Paddle Billing API, Google/GitHub OAuth, IPGeolocation (optional) |
+| Downstream | Google/GitHub OAuth, IPGeolocation (optional) |
 | Probes | `GET /api/v1/health` (static), `GET /api/v1/ready` (Postgres ping, 2s) |

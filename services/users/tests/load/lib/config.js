@@ -95,10 +95,8 @@ function normalizeMix(weights) {
     read: weights.read,
     auth: weights.auth,
     session: weights.session,
-    ingest: weights.ingest,
-    batch: weights.batch,
   };
-  const total = active.read + active.auth + active.session + active.ingest + active.batch;
+  const total = active.read + active.auth + active.session;
   if (!(total > 0)) {
     throw new Error("the USERS_LOAD_MIX_* weights must add up to more than zero");
   }
@@ -119,11 +117,6 @@ export function getRuntimeConfig() {
     }
     const apiUrl = (__ENV.API_URL || "http://users:8090").trim().replace(/\/+$/, "");
 
-    const paymentEnvironment = (__ENV.USERS_LOAD_PAYMENT_ENV || "sandbox").trim().toLowerCase();
-    if (paymentEnvironment !== "sandbox") {
-      throw new Error("USERS_LOAD_PAYMENT_ENV must be sandbox: the load rig never touches production payments data");
-    }
-
     const password = (__ENV.USERS_LOAD_PASSWORD || "correct-horse-battery-staple-load-1").trim();
     if (!password) {
       throw new Error("USERS_LOAD_PASSWORD must not be empty");
@@ -135,20 +128,16 @@ export function getRuntimeConfig() {
       baseUrl: /^https?:\/\//i.test(apiUrl) ? apiUrl : `http://${apiUrl}`,
       apiKey,
       password,
-      paymentEnvironment,
       mix: normalizeMix(
         {
           read: readRatio("USERS_LOAD_MIX_READ", 0.3),
           auth: readRatio("USERS_LOAD_MIX_AUTH", 0.2),
           session: readRatio("USERS_LOAD_MIX_SESSION", 0.15),
-          ingest: readRatio("USERS_LOAD_MIX_INGEST", 0.15),
-          batch: readRatio("USERS_LOAD_MIX_BATCH", 0.05),
         },
       ),
       // Mirrors the rig's RATE_LIMIT_WRITE_MAX override in compose.load.yml.
       writeLimit: readPositiveInt("USERS_LOAD_WRITE_LIMIT", 120),
       readBudgetAttempts: readPositiveInt("USERS_LOAD_READ_BUDGET_ATTEMPTS", 400),
-      paymentBatchLimit: readPositiveInt("USERS_LOAD_PAYMENT_BATCH_LIMIT", 5),
       smokeAttempts: readPositiveInt("USERS_LOAD_SMOKE_ATTEMPTS", 5),
       requestTimeout,
       requestTimeoutMs: parseDurationMs(requestTimeout, "USERS_LOAD_REQUEST_TIMEOUT"),

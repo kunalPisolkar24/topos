@@ -27,8 +27,6 @@ type Telemetry interface {
 
 	RecordUsageCharge(premium bool)
 
-	RecordPaymentEventOutcome(outcome string)
-
 	Shutdown(ctx context.Context) error
 }
 

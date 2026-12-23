@@ -12,7 +12,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
 
@@ -24,25 +23,15 @@ func UserIDFrom(ctx context.Context) (uuid.UUID, bool) {
 }
 
 var authenticatedProcedures = map[string]bool{
-	userconnect.UserServiceGetMeProcedure:                                    true,
-	userconnect.UserServiceGetUsageProcedure:                                 true,
-	userconnect.UserServiceLogoutProcedure:                                   true,
-	userconnect.UserServiceLogoutAllProcedure:                                true,
-	userconnect.UserServiceListSessionsProcedure:                             true,
-	userconnect.UserServiceRevokeSessionProcedure:                            true,
-	userconnect.UserServiceUpdateProfileProcedure:                            true,
-	userconnect.UserServiceListLinkedAccountsProcedure:                       true,
-	userconnect.UserServiceLinkOAuthAccountProcedure:                         true,
-	paymentsconnect.PaymentServiceGetSubscriptionProcedure:                   true,
-	paymentsconnect.PaymentServiceListTransactionsProcedure:                  true,
-	paymentsconnect.PaymentServiceListPaymentMethodsProcedure:                true,
-	paymentsconnect.PaymentServiceGetUpdatePaymentMethodTransactionProcedure: true,
-	paymentsconnect.PaymentServiceGetTransactionInvoiceURLProcedure:          true,
-	paymentsconnect.PaymentServiceCancelSubscriptionProcedure:                true,
-	paymentsconnect.PaymentServicePauseSubscriptionProcedure:                 true,
-	paymentsconnect.PaymentServiceResumeSubscriptionProcedure:                true,
-	paymentsconnect.PaymentServiceRemoveScheduledChangeProcedure:             true,
-	paymentsconnect.PaymentServiceUpdatePaymentAddressProcedure:              true,
+	userconnect.UserServiceGetMeProcedure:              true,
+	userconnect.UserServiceGetUsageProcedure:           true,
+	userconnect.UserServiceLogoutProcedure:             true,
+	userconnect.UserServiceLogoutAllProcedure:          true,
+	userconnect.UserServiceListSessionsProcedure:       true,
+	userconnect.UserServiceRevokeSessionProcedure:      true,
+	userconnect.UserServiceUpdateProfileProcedure:      true,
+	userconnect.UserServiceListLinkedAccountsProcedure: true,
+	userconnect.UserServiceLinkOAuthAccountProcedure:   true,
 }
 
 func authenticateSession(ctx context.Context, header http.Header, sessions SessionLookup, telemetry observability.Telemetry) (context.Context, error) {

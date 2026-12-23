@@ -4,16 +4,11 @@ import (
 	"context"
 	"net/http"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/durationpb"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	paymentsv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments"
-	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
@@ -34,10 +29,6 @@ func (s stack) auth() authconnect.AuthServiceClient {
 
 func (s stack) users() userconnect.UserServiceClient {
 	return userconnect.NewUserServiceClient(s.http, s.baseURL)
-}
-
-func (s stack) paymentWorker() paymentsconnect.PaymentWorkerServiceClient {
-	return paymentsconnect.NewPaymentWorkerServiceClient(s.http, s.baseURL)
 }
 
 func withAuth[T any](req *connect.Request[T], sessionID string) *connect.Request[T] {
@@ -193,55 +184,5 @@ func TestUpdateProfileAndLinkedAccountsRouter(t *testing.T) {
 	}), "")
 	if _, err := s.users().LinkOAuthAccount(ctx, linkReq); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("LinkOAuthAccount without session error = %v, want unauthenticated", err)
-	}
-}
-
-func TestPaymentsPipeline(t *testing.T) {
-	s := newStack(t)
-	ctx := context.Background()
-	sessionID := registerUser(t, s, "payer@example.com")
-
-	meReq := withAuth(connect.NewRequest(&userv1.GetMeRequest{}), sessionID)
-	meResp, err := s.users().GetMe(ctx, meReq)
-	if err != nil {
-		t.Fatalf("GetMe: %v", err)
-	}
-	userID := meResp.Msg.GetId()
-
-	ingest := func(eventID string) (*connect.Response[paymentsv1.IngestEventResponse], error) {
-		req := connect.NewRequest(&paymentsv1.IngestEventRequest{
-			EventId: eventID, Environment: "production", EventType: "ping",
-			OccurredAt: timestamppb.New(time.Now()), UserId: userID,
-			CustomerId: "cus-1", Payload: []byte(`{}`),
-		})
-		req.Header().Set("x-api-key", support.TestAPIKey)
-		return s.paymentWorker().IngestEvent(ctx, req)
-	}
-
-	resp, err := ingest("evt-ping-1")
-	if err != nil || !resp.Msg.GetInserted() {
-		t.Fatalf("IngestEvent = (%+v, %v), want inserted", resp.Msg, err)
-	}
-	resp, err = ingest("evt-ping-1")
-	if err != nil || resp.Msg.GetInserted() {
-		t.Fatalf("duplicate IngestEvent = (%+v, %v), want not inserted", resp.Msg, err)
-	}
-
-	batchReq := connect.NewRequest(&paymentsv1.ProcessBatchRequest{BatchLimit: 10, Lease: durationpb.New(time.Minute)})
-	batchReq.Header().Set("x-api-key", support.TestAPIKey)
-	if _, err := s.paymentWorker().ProcessBatch(ctx, batchReq); err != nil {
-		t.Fatalf("ProcessBatch: %v", err)
-	}
-
-	sweepReq := connect.NewRequest(&paymentsv1.PaymentSweepRequest{Environment: "production", BatchLimit: 10, SweepTime: timestamppb.New(time.Now())})
-	sweepReq.Header().Set("x-api-key", support.TestAPIKey)
-	if _, err := s.paymentWorker().Sweep(ctx, sweepReq); err != nil {
-		t.Fatalf("Sweep: %v", err)
-	}
-
-	cleanupReq := connect.NewRequest(&paymentsv1.PaymentCleanupRequest{BatchLimit: 10, OlderThan: durationpb.New(time.Hour)})
-	cleanupReq.Header().Set("x-api-key", support.TestAPIKey)
-	if _, err := s.paymentWorker().Cleanup(ctx, cleanupReq); err != nil {
-		t.Fatalf("Cleanup: %v", err)
 	}
 }

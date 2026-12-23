@@ -7,10 +7,8 @@ import (
 )
 
 type Dependencies struct {
-	Counter       Counter
-	Subscriptions Subscriptions
-	DailyLimit    int
-	Telemetry     observability.Telemetry
-	Environment   string
-	Logger        *zap.Logger
+	Counter    Counter
+	DailyLimit int
+	Telemetry  observability.Telemetry
+	Logger     *zap.Logger
 }

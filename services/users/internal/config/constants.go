@@ -13,7 +13,6 @@ const (
 	lockTTLSlack              = time.Second
 	defaultRateLimitReadMax   = 120
 	defaultRateLimitWriteMax  = 20
-	defaultPaddleTimeout      = 10 * time.Second
 	defaultUsageDailyLimit    = 100
 	defaultLogLevel           = "info"
 

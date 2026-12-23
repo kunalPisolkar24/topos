@@ -32,7 +32,7 @@ type fakeClientConn struct {
 }
 
 func (c *fakeClientConn) Spec() connect.Spec {
-	return connect.Spec{Procedure: "/users.v1.PaymentWorkerService/Sweep"}
+	return connect.Spec{Procedure: "/users.v1.UserService/GetMe"}
 }
 func (c *fakeClientConn) Peer() connect.Peer         { return connect.Peer{Addr: "127.0.0.1:8090"} }
 func (c *fakeClientConn) Send(any) error             { return nil }
@@ -49,7 +49,7 @@ var _ connect.StreamingClientConn = (*fakeClientConn)(nil)
 
 func TestDownstreamInterceptorUnaryRecords(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "ipgeolocation")
 
 	next := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
@@ -58,19 +58,19 @@ func TestDownstreamInterceptorUnaryRecords(t *testing.T) {
 	if _, err := interceptor.WrapUnary(next)(context.Background(), req); err == nil {
 		t.Fatal("expected downstream error")
 	}
-	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "paddle", procedure: "", code: "unavailable"}) {
+	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "ipgeolocation", procedure: "", code: "unavailable"}) {
 		t.Fatalf("downstream = %+v, want one unavailable call", recorder.downstream)
 	}
 }
 
 func TestDownstreamInterceptorStreamingRecordsOnEOF(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "ipgeolocation")
 
 	next := connect.StreamingClientFunc(func(context.Context, connect.Spec) connect.StreamingClientConn {
 		return &fakeClientConn{receiveErr: io.EOF}
 	})
-	spec := connect.Spec{Procedure: "/paddle.v1.BillingService/Charge"}
+	spec := connect.Spec{Procedure: "/ipgeolocation.v1.GeoService/Locate"}
 	conn := interceptor.WrapStreamingClient(next)(context.Background(), spec)
 
 	_ = conn.Spec()
@@ -87,14 +87,14 @@ func TestDownstreamInterceptorStreamingRecordsOnEOF(t *testing.T) {
 		t.Fatalf("CloseResponse: %v", err)
 	}
 
-	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "paddle", procedure: "Charge", code: "ok"}) {
-		t.Fatalf("downstream = %+v, want one ok Charge", recorder.downstream)
+	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "ipgeolocation", procedure: "Locate", code: "ok"}) {
+		t.Fatalf("downstream = %+v, want one ok Locate", recorder.downstream)
 	}
 }
 
 func TestDownstreamInterceptorStreamingPassThroughs(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "ipgeolocation")
 
 	handler := connect.StreamingHandlerFunc(func(context.Context, connect.StreamingHandlerConn) error { return nil })
 	if got := interceptor.WrapStreamingHandler(handler); got == nil {

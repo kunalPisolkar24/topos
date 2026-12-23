@@ -1,8 +1,6 @@
 package services
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
@@ -32,29 +30,4 @@ type LinkInput struct {
 	UserID     uuid.UUID
 	Provider   authmodels.Provider
 	Credential string
-}
-
-type ProcessBatchInput struct {
-	BatchLimit int
-	Lease      time.Duration
-}
-
-type SweepInput struct {
-	Environment string
-	BatchLimit  int
-	SweepTime   time.Time
-}
-
-type CleanupInput struct {
-	OlderThan  time.Duration
-	BatchLimit int
-}
-
-type UpdatePaymentAddressInput struct {
-	FirstLine   string
-	SecondLine  string
-	Region      string
-	City        string
-	PostalCode  string
-	CountryCode string
 }

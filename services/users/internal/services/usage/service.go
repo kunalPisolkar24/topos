@@ -1,4 +1,4 @@
-// Package usage resolves daily analysis limits (premium-aware). Failures fail open:
+// Package usage resolves daily analysis limits. Failures fail open:
 // only a definitive exhausted allowance refuses work.
 package usage
 
@@ -14,12 +14,10 @@ import (
 )
 
 type Service struct {
-	counter       Counter
-	subscriptions Subscriptions
-	dailyLimit    int
-	logger        *zap.Logger
-	telemetry     observability.Telemetry
-	environment   string
+	counter    Counter
+	dailyLimit int
+	logger     *zap.Logger
+	telemetry  observability.Telemetry
 }
 
 func NewService(deps Dependencies) *Service {
@@ -28,12 +26,10 @@ func NewService(deps Dependencies) *Service {
 		logger = zap.NewNop()
 	}
 	return &Service{
-		counter:       deps.Counter,
-		subscriptions: deps.Subscriptions,
-		dailyLimit:    deps.DailyLimit,
-		logger:        logger,
-		telemetry:     deps.Telemetry,
-		environment:   deps.Environment,
+		counter:    deps.Counter,
+		dailyLimit: deps.DailyLimit,
+		logger:     logger,
+		telemetry:  deps.Telemetry,
 	}
 }
 
@@ -105,23 +101,8 @@ func (s *Service) Usage(ctx context.Context, userID uuid.UUID) (services.UsageVi
 	}, nil
 }
 
-// effectiveLimit resolves the caller's daily limit: 0 (with premium=true)
-// when an entitled subscription makes the caller premium, otherwise the
-// configured limit.
+// effectiveLimit resolves the caller's daily limit: the configured limit.
 func (s *Service) effectiveLimit(ctx context.Context, userID uuid.UUID) (limit int, premium bool, err error) {
-	if s.subscriptions == nil {
-		return s.dailyLimit, false, nil
-	}
-	subscriptions, err := s.subscriptions.ListPaymentSubscriptionsForUser(ctx, userID)
-	if err != nil {
-		return 0, false, err
-	}
-	now := time.Now().UTC()
-	for _, subscription := range subscriptions {
-		if subscription.Entitled(s.environment, now) {
-			return 0, true, nil
-		}
-	}
 	return s.dailyLimit, false, nil
 }
 

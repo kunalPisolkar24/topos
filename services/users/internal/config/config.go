@@ -38,9 +38,6 @@ type Config struct {
 	RateLimitWriteMax         int
 	GeoTrackingEnabled        bool
 	IPGeolocationAPIKey       string
-	PaddleAPIKey              string
-	PaddleTimeout             time.Duration
-	PaddleEnvironment         string
 	UsageDailyLimit           int
 	OTelEndpoint              string
 	NewRelicKey               string
@@ -63,7 +60,6 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
-		PaddleTimeout:      defaultPaddleTimeout,
 		UsageDailyLimit:    defaultUsageDailyLimit,
 		LogLevel:           defaultLogLevel,
 
@@ -134,9 +130,6 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	if err := resolveGeoTracking(source, &cfg); err != nil {
-		return Config{}, err
-	}
-	if err := resolvePaddle(source, &cfg); err != nil {
 		return Config{}, err
 	}
 	if err := resolveUsageDailyLimit(source, &cfg); err != nil {
@@ -407,25 +400,4 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	}
 	*target = value
 	return nil
-}
-
-func resolvePaddle(source Source, cfg *Config) error {
-	if raw, ok := source.Get("PADDLE_API_KEY"); ok {
-		key := strings.TrimSpace(raw)
-		if key != "" && len(key) < minCredentialChars {
-			return fmt.Errorf("config: PADDLE_API_KEY must be at least %d characters", minCredentialChars)
-		}
-		cfg.PaddleAPIKey = key
-	}
-	cfg.PaddleEnvironment = "sandbox"
-	if raw, ok := source.Get("PADDLE_ENVIRONMENT"); ok {
-		environment := strings.TrimSpace(raw)
-		if environment != "" {
-			if environment != "sandbox" && environment != "production" {
-				return fmt.Errorf("config: PADDLE_ENVIRONMENT must be sandbox or production; got %q", raw)
-			}
-			cfg.PaddleEnvironment = environment
-		}
-	}
-	return resolveDuration(source, "PADDLE_TIMEOUT", &cfg.PaddleTimeout)
 }

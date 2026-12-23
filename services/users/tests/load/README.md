@@ -40,8 +40,7 @@ for the smoke's budget row; for `load-e2e`, set it to the target's real write ma
 One transport: Connect over HTTP/1.1 (`POST {base_url}/{service}/{Procedure}`,
 `Content-Type: application/json`, `Connect-Protocol-Version: 1`). The users server is
 HTTP/1.1-only — there is no h2c/reflection listener, so there is no
-native-gRPC mode. Four services share the port: `users.v1.AuthService`, `UserService`,
-`PaymentService`, `PaymentWorkerService`.
+native-gRPC mode. Two services share the port: `users.v1.AuthService`, `UserService`.
 
 Auth is two headers: `x-api-key` on every call, plus `X-Session-Id` (the session id
 returned by Register/Login) on the authenticated procedures. The user id is derived
@@ -51,7 +50,7 @@ the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
 | Guard | Status | Code |
 |---|---|---|
 | missing/wrong `x-api-key`, missing/invalid/revoked `X-Session-Id` | 401 | `unauthenticated` |
-| invalid input (empty email/password, oversized password, malformed uuids, bad payment payloads, zero batch limits) | 400 | `invalid_argument` |
+| invalid input (empty email/password, oversized password, malformed uuids) | 400 | `invalid_argument` |
 | duplicate register, duplicate-linked provider | 409 | `already_exists` |
 | burst budget spent | 429 | `resource_exhausted` |
 | downstream not configured / unreachable | 503 | `unavailable` |
@@ -60,7 +59,7 @@ the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
 
 | Scenario | File | What it is | Pass criteria |
 |---|---|---|---|
-| `smoke` | `scenarios/smoke.js` | 1 VU, 1 iteration: probes, the auth/session lifecycle, the payments state machine, downstream rows, the rejection matrix, then the read and write budgets | every request asserts its exact answer |
+| `smoke` | `scenarios/smoke.js` | 1 VU, 1 iteration: probes, the auth/session lifecycle, the rejection matrix, then the read and write budgets | every request asserts its exact answer |
 | `load` | `scenarios/load.js` | `ramping-arrival-rate` shaped by `STAGES` (template: 20s peaking at 2 arrivals/s) | `p95 < USERS_LOAD_P95_MS` (500), `p99 < USERS_LOAD_P99_MS` (1000), success `>= 99%` |
 
 The smoke's lifecycle is the contract in one pass: register (plus duplicate and
@@ -70,12 +69,7 @@ case-variant duplicate → 409), wrong-password and ghost logins (401), login, `
 pinned to current behavior (the DB row is untouched, but the cache layer negative-marks
 the victim session for a minute, so the victim is refused until it expires), and
 `LogoutAll` killing both sessions of its
-account via the epoch. The payments section drives the state machine through observable
-premium flips: an unknown-type event changes nothing and a malformed payload is
-rejected at ingest; a
-customer-resolved subscription turns premium on; a stale (older `occurred_at`) cancel is
-ignored; a fresh cancel turns it off; recreate then `Sweep` turns it off again — with a
-duplicate `event_id` ingest asserting `inserted:false` along the way. The rejection
+account via the epoch. The rejection
 matrix maps the guards one to one, and the run ends with the two budget rows: a dedicated
 account exhausting its per-user read scope, then malformed `OAuthSignIn` calls exhausting
 the per-IP write scope (rejected before any verifier/Argon2/DB work, so the row is cheap
@@ -94,11 +88,6 @@ profile (`USERS_LOAD_MIX_*`):
   (session lookup + touch), `LogoutAll` (bulk revoke + epoch write)
 - **session** — second `Login`, `ListSessions`, `RevokeSession` on the second session,
   `GetMe` on the first
-- **ingest** — two `IngestEvent` inserts with unique event ids
-- **batch** — ingest a due subscription, `ProcessBatch`, `Sweep`, `GetUsage`.
-  Assertions are shape-only (200 + integer counts): the payment queues are global, so
-  concurrent arrivals legitimately change the counts. Environment is hard-forced to
-  `sandbox` in config.
 
 Every arrival also pays, on its first authenticated call, the cold session lookup
 (PG read + lock + cache fill) and the session-activity touch update. The unauthenticated
@@ -111,29 +100,22 @@ limiter measures nothing. Readiness is sampled every 10th arrival; a `503` is re
 as backpressure, not a failure.
 
 Rows left behind: one user + identity and one or two sessions per arrival (revoked, not
-deleted — there is no delete-user RPC), plus payment events/subscriptions from ingest
-and batch workflows. Purge in FK order when the local stack gets noisy:
+deleted — there is no delete-user RPC). Purge when the local stack gets noisy:
 
 ```sql
-DELETE FROM payment_events WHERE event_id LIKE 'evt_load-%';
-DELETE FROM payment_transactions WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%@%');
-DELETE FROM payment_subscriptions WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%@%');
-DELETE FROM payment_customers WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%@%');
 DELETE FROM users WHERE email LIKE 'load-%@%';
 ```
 
 ## Knobs
 
 Each knob is one env key read by its consumer with a built-in default
-(`lib/config.js`): `SCENARIO` picks the script; `DOWNSTREAM_SERVICES` picks the rig
-profile and facade rows; `STAGES` and `MAX_VUS` shape the run (VU ceiling hard-capped
-at 10); the `USERS_LOAD_MIX_*` weights shape the workload; `USERS_LOAD_PASSWORD` is the
-per-account password; `USERS_LOAD_WRITE_LIMIT` mirrors the target's write ceiling for
-the smoke budget row; `USERS_LOAD_READ_BUDGET_ATTEMPTS` caps the read-budget loop;
-`USERS_LOAD_PAYMENT_BATCH_LIMIT` and `USERS_LOAD_SMOKE_ATTEMPTS` bound the payments
-processing loops; `USERS_LOAD_CONTENT_BYTES`, `USERS_LOAD_ANALYZE_CHARS`, and
-`USERS_LOAD_MODEL_ID` size/shape downstream payloads;
-`USERS_LOAD_REQUEST_TIMEOUT`/`USERS_LOAD_STREAM_TIMEOUT` bound unary/streaming calls;
+(`lib/config.js`): `SCENARIO` picks the script; `STAGES` and `MAX_VUS` shape the run
+(VU ceiling hard-capped at 10); the `USERS_LOAD_MIX_*` weights shape the workload;
+`USERS_LOAD_PASSWORD` is the per-account password; `USERS_LOAD_WRITE_LIMIT` mirrors
+the target's write ceiling for the smoke budget row;
+`USERS_LOAD_READ_BUDGET_ATTEMPTS` caps the read-budget loop;
+`USERS_LOAD_SMOKE_ATTEMPTS` bounds the smoke retry loops;
+`USERS_LOAD_REQUEST_TIMEOUT` bounds unary calls;
 `API_URL`/`API_KEY` aim and arm the runner; and the
 `USERS_LOAD_P95_MS`/`P99_MS`/`MIN_SUCCESS_RATE` trio carries the budget. See
 `infra/environments/.env.load.example` for the full list.

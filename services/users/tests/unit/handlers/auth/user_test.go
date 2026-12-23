@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"database/sql"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +15,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	paymentmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/payments"
 	usagemodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/usage"
 	usageservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/usage"
 	userv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user"
@@ -59,15 +57,6 @@ func (f fakeCounter) ConsumeUsage(_ context.Context, _ uuid.UUID, day time.Time,
 	return usagemodels.UsageDecision{UsageDay: day}, nil
 }
 
-type fakeSubscriptions struct {
-	subs []paymentmodels.PaymentSubscription
-	err  error
-}
-
-func (f fakeSubscriptions) ListPaymentSubscriptionsForUser(context.Context, uuid.UUID) ([]paymentmodels.PaymentSubscription, error) {
-	return f.subs, f.err
-}
-
 func newClient(t *testing.T, usage *usageservice.Service) userconnect.UserServiceClient {
 	t.Helper()
 	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: nil, Usage: usage, OAuth: nil})
@@ -96,7 +85,7 @@ func TestGetUsage(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("free user snapshot", func(t *testing.T) {
-		usage := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{daily: 30, total: 130}, Subscriptions: fakeSubscriptions{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}, Environment: "production"})
+		usage := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{daily: 30, total: 130}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
 		client := newClient(t, usage)
 		resp, err := client.GetUsage(ctx, getUsageRequest(testSessionID))
 		if err != nil {
@@ -108,26 +97,8 @@ func TestGetUsage(t *testing.T) {
 		}
 	})
 
-	t.Run("premium user snapshot", func(t *testing.T) {
-		subs := fakeSubscriptions{subs: []paymentmodels.PaymentSubscription{{
-			Environment:      "production",
-			Status:           "active",
-			CurrentPeriodEnd: sql.NullTime{Time: time.Now().Add(time.Hour), Valid: true},
-		}}}
-		usage := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{daily: 250, total: 900}, Subscriptions: subs, DailyLimit: 100, Telemetry: observability.NullTelemetry{}, Environment: "production"})
-		client := newClient(t, usage)
-		resp, err := client.GetUsage(ctx, getUsageRequest(testSessionID))
-		if err != nil {
-			t.Fatalf("GetUsage: %v", err)
-		}
-		got := resp.Msg
-		if !got.GetPremium() || got.GetDailyLimit() != 0 || got.GetRemaining() != -1 {
-			t.Fatalf("unexpected premium usage: %+v", got)
-		}
-	})
-
 	t.Run("missing session refused", func(t *testing.T) {
-		usage := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{}, Subscriptions: fakeSubscriptions{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}, Environment: "production"})
+		usage := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
 		client := newClient(t, usage)
 		if _, err := client.GetUsage(ctx, getUsageRequest(uuid.Nil)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Fatalf("GetUsage error = %v, want unauthenticated", err)
