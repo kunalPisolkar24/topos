@@ -3,9 +3,9 @@ package activity
 import (
 	"context"
 
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
 
 type SessionToucher interface {
-	TouchSession(ctx context.Context, in authrepo.TouchSessionInput) (bool, error)
+	TouchSession(ctx context.Context, in sessionsrepo.TouchSessionInput) (bool, error)
 }

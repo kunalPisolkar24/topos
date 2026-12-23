@@ -1,4 +1,4 @@
-package auth
+package users
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/pgutil"
 )
 
-func (r *AuthStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.User, error) {
+func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.User, error) {
 	row, err := r.queries.GetUserByID(ctx, id)
 	if err != nil {
 		return authmodels.User{}, pgutil.Wrap("get user by id", err, models.ErrNotFound, nil)
@@ -26,7 +26,7 @@ func (r *AuthStore) GetUserByID(ctx context.Context, id uuid.UUID) (authmodels.U
 	), nil
 }
 
-func (r *AuthStore) GetUserByEmail(ctx context.Context, email string) (authmodels.User, error) {
+func (r *UserStore) GetUserByEmail(ctx context.Context, email string) (authmodels.User, error) {
 	row, err := r.queries.GetUserByEmail(ctx, email)
 	if err != nil {
 		return authmodels.User{}, pgutil.Wrap("get user by email", err, models.ErrNotFound, nil)
@@ -38,7 +38,7 @@ func (r *AuthStore) GetUserByEmail(ctx context.Context, email string) (authmodel
 	), nil
 }
 
-func (r *AuthStore) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
+func (r *UserStore) GetUserByUsername(ctx context.Context, username string) (authmodels.User, error) {
 	row, err := r.queries.GetUserByUsername(ctx, username)
 	if err != nil {
 		return authmodels.User{}, pgutil.Wrap("get user by username", err, models.ErrNotFound, nil)
@@ -50,7 +50,7 @@ func (r *AuthStore) GetUserByUsername(ctx context.Context, username string) (aut
 	), nil
 }
 
-func (r *AuthStore) GetCredentialsByEmail(ctx context.Context, email string) (authmodels.Credentials, error) {
+func (r *UserStore) GetCredentialsByEmail(ctx context.Context, email string) (authmodels.Credentials, error) {
 	row, err := r.queries.GetCredentialsByEmail(ctx, email)
 	if err != nil {
 		return authmodels.Credentials{}, pgutil.Wrap("get credentials by email", err, models.ErrNotFound, nil)
@@ -61,7 +61,7 @@ func (r *AuthStore) GetCredentialsByEmail(ctx context.Context, email string) (au
 	}, nil
 }
 
-func (r *AuthStore) UpdateUserProfile(ctx context.Context, in UpdateUserProfileInput) error {
+func (r *UserStore) UpdateUserProfile(ctx context.Context, in UpdateUserProfileInput) error {
 	err := r.queries.UpdateUserProfile(ctx, sqlc.UpdateUserProfileParams{
 		ID:        in.ID,
 		Username:  in.Username,
@@ -75,7 +75,7 @@ func (r *AuthStore) UpdateUserProfile(ctx context.Context, in UpdateUserProfileI
 	return pgutil.Wrap("update user profile", err, nil, models.ErrUsernameTaken)
 }
 
-func (r *AuthStore) SetEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
+func (r *UserStore) SetEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
 	err := r.queries.SetEmailVerified(ctx, sqlc.SetEmailVerifiedParams{
 		ID:         id,
 		VerifiedAt: pgutil.Timestamp(verifiedAt),

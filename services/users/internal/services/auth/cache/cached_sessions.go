@@ -15,11 +15,11 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
 
 type CachedSessions struct {
-	repo         authrepo.SessionRepository
+	repo         sessionsrepo.SessionRepository
 	store        store.Store
 	locker       lock.Locker
 	policy       lock.Policy
@@ -35,47 +35,13 @@ func (s *CachedSessions) recordCache(operation string, result observability.Cach
 	}
 }
 
-var _ authrepo.SessionRepository = (*CachedSessions)(nil)
+var _ sessionsrepo.SessionRepository = (*CachedSessions)(nil)
 
 func (s *CachedSessions) GetSessionByID(ctx context.Context, id uuid.UUID) (authmodels.SessionLookup, error) {
 	resource := keys.SessionResource(id.String())
 	return coalescer.Coalesce(s.flights, ctx, keys.FlightKey("session", resource), func(ctx context.Context) (authmodels.SessionLookup, error) {
 		return s.read(ctx, resource, id)
 	})
-}
-
-func (s *CachedSessions) RegisterUser(ctx context.Context, user authmodels.User, session authmodels.Session, identityID uuid.UUID) error {
-	_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, s.repo.RegisterUser(ctx, user, session, identityID)
-	})
-	if err != nil {
-		return err
-	}
-
-	email := keys.EmailResource(user.Email)
-	s.invalidate(ctx, keys.DataKey(email), keys.MissKey(email))
-	if user.Username != "" {
-		username := keys.UsernameResource(user.Username)
-		s.invalidate(ctx, keys.DataKey(username), keys.MissKey(username))
-	}
-	return nil
-}
-
-func (s *CachedSessions) RegisterOAuthUser(ctx context.Context, in authrepo.RegisterOAuthUserInput) error {
-	_, err := within(ctx, s.queryTimeout, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, s.repo.RegisterOAuthUser(ctx, in)
-	})
-	if err != nil {
-		return err
-	}
-
-	email := keys.EmailResource(in.User.Email)
-	s.invalidate(ctx, keys.DataKey(email), keys.MissKey(email))
-	if in.User.Username != "" {
-		username := keys.UsernameResource(in.User.Username)
-		s.invalidate(ctx, keys.DataKey(username), keys.MissKey(username))
-	}
-	return nil
 }
 
 func (s *CachedSessions) CreateSession(ctx context.Context, session authmodels.Session) error {
@@ -85,7 +51,7 @@ func (s *CachedSessions) CreateSession(ctx context.Context, session authmodels.S
 	return err
 }
 
-func (s *CachedSessions) TouchSession(ctx context.Context, in authrepo.TouchSessionInput) (bool, error) {
+func (s *CachedSessions) TouchSession(ctx context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
 	return within(ctx, s.queryTimeout, func(ctx context.Context) (bool, error) {
 		return s.repo.TouchSession(ctx, in)
 	})

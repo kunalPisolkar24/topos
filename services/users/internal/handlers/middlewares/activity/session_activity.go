@@ -10,7 +10,7 @@ import (
 	auth "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
 
 // Toucher slides the authenticated session's expiry at most once per
@@ -49,7 +49,7 @@ func (t *Toucher) Touch(ctx context.Context) {
 	}
 
 	now := time.Now()
-	if _, err := touch.TouchSession(ctx, authrepo.TouchSessionInput{ID: id, SeenAt: now, ExpiresAt: now.Add(t.deps.SessionTTL), MaxAge: t.deps.SessionMaxLifetime}); err != nil {
+	if _, err := touch.TouchSession(ctx, sessionsrepo.TouchSessionInput{ID: id, SeenAt: now, ExpiresAt: now.Add(t.deps.SessionTTL), MaxAge: t.deps.SessionMaxLifetime}); err != nil {
 		observability.FromContext(ctx, logger).Warn("handlers: session activity update failed", zap.Error(err))
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
 )
 
 var (
@@ -50,7 +50,7 @@ type fakeToucher struct {
 	maxAge    time.Duration
 }
 
-func (f *fakeToucher) TouchSession(_ context.Context, in authrepo.TouchSessionInput) (bool, error) {
+func (f *fakeToucher) TouchSession(_ context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
 	seenAt, expiresAt, maxAge := in.SeenAt, in.ExpiresAt, in.MaxAge
 	f.calls++
 	f.seenAt = seenAt
@@ -142,7 +142,7 @@ func TestActivityTouchesDespiteCacheError(t *testing.T) {
 
 type errToucher struct{}
 
-func (errToucher) TouchSession(context.Context, authrepo.TouchSessionInput) (bool, error) {
+func (errToucher) TouchSession(context.Context, sessionsrepo.TouchSessionInput) (bool, error) {
 	return false, errors.New("touch failed")
 }
 

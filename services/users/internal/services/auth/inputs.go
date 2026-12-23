@@ -8,31 +8,35 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
 type Dependencies struct {
-	Users      authrepo.UserRepository
-	Sessions   authrepo.SessionRepository
-	Hasher     password.Hasher
-	SessionTTL time.Duration
-	Locator    geo.Locator
-	Logger     *zap.Logger
+	Users         usersrepo.UserRepository
+	Sessions      sessionsrepo.SessionRepository
+	Registrations authrepo.RegistrationRepository
+	Hasher        password.Hasher
+	SessionTTL    time.Duration
+	Locator       geo.Locator
+	Logger        *zap.Logger
 }
 
 type UserDependencies struct {
-	Users    authrepo.UserRepository
-	Sessions authrepo.SessionRepository
+	Users    usersrepo.UserRepository
+	Sessions sessionsrepo.SessionRepository
 	Cache    services.UserCacheInvalidator
 	Logger   *zap.Logger
 }
 
 type OAuthDependencies struct {
-	Users      authrepo.UserRepository
-	Identities authrepo.AuthIdentityRepository
-	Sessions   authrepo.SessionRepository
-	Verifier   OAuthVerifier
-	SessionTTL time.Duration
-	Locator    geo.Locator
-	Logger     *zap.Logger
+	Users         usersrepo.UserRepository
+	Identities    authrepo.AuthIdentityRepository
+	Sessions      sessionsrepo.SessionRepository
+	Registrations authrepo.RegistrationRepository
+	Verifier      OAuthVerifier
+	SessionTTL    time.Duration
+	Locator       geo.Locator
+	Logger        *zap.Logger
 }

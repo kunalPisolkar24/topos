@@ -15,17 +15,20 @@ import (
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
 type OAuthService struct {
-	users      authrepo.UserRepository
-	identities authrepo.AuthIdentityRepository
-	sessions   authrepo.SessionRepository
-	verifier   OAuthVerifier
-	sessionTTL time.Duration
-	locator    geo.Locator
-	logger     *zap.Logger
+	users         usersrepo.UserRepository
+	identities    authrepo.AuthIdentityRepository
+	sessions      sessionsrepo.SessionRepository
+	registrations authrepo.RegistrationRepository
+	verifier      OAuthVerifier
+	sessionTTL    time.Duration
+	locator       geo.Locator
+	logger        *zap.Logger
 }
 
 func (s *OAuthService) SignIn(ctx context.Context, in services.SignInInput) (services.AuthSession, error) {
@@ -205,7 +208,7 @@ func (s *OAuthService) registerAndSignIn(ctx context.Context, provider authmodel
 			AvatarURL:       nullableString(profile.AvatarURL),
 			EmailVerifiedAt: sql.NullTime{Time: verifiedAt, Valid: true},
 		}
-		err := s.sessions.RegisterOAuthUser(ctx, authrepo.RegisterOAuthUserInput{User: user, Session: session, IdentityID: uuid.New(), EmailVerifiedAt: verifiedAt, Provider: provider, ProviderAccountID: profile.ProviderAccountID})
+		err := s.registrations.RegisterOAuthUser(ctx, authrepo.RegisterOAuthUserInput{User: user, Session: session, IdentityID: uuid.New(), EmailVerifiedAt: verifiedAt, Provider: provider, ProviderAccountID: profile.ProviderAccountID})
 		if err == nil {
 			return services.AuthSession{SessionID: session.ID, User: user}, nil
 		}

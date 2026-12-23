@@ -33,3 +33,15 @@ func NewCachedSessions(deps CachedSessionsDependencies) *CachedSessions {
 		logger:       deps.Logger,
 	}
 }
+
+func NewCachedRegistrations(deps CachedRegistrationsDependencies) *CachedRegistrations {
+	if deps.Logger == nil {
+		deps.Logger = zap.NewNop()
+	}
+	return &CachedRegistrations{
+		repo:         deps.Repo,
+		store:        deps.Store,
+		queryTimeout: deps.QueryTimeout,
+		logger:       deps.Logger,
+	}
+}

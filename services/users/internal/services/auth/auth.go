@@ -17,16 +17,19 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
 type AuthService struct {
-	users      authrepo.UserRepository
-	sessions   authrepo.SessionRepository
-	hasher     password.Hasher
-	sessionTTL time.Duration
-	locator    geo.Locator
-	logger     *zap.Logger
+	users         usersrepo.UserRepository
+	sessions      sessionsrepo.SessionRepository
+	registrations authrepo.RegistrationRepository
+	hasher        password.Hasher
+	sessionTTL    time.Duration
+	locator       geo.Locator
+	logger        *zap.Logger
 }
 
 func (s *AuthService) Register(ctx context.Context, in services.RegisterInput) (services.AuthSession, error) {
@@ -54,7 +57,7 @@ func (s *AuthService) Register(ctx context.Context, in services.RegisterInput) (
 	if err != nil {
 		return services.AuthSession{}, err
 	}
-	if err := s.sessions.RegisterUser(ctx, user, session, uuid.New()); err != nil {
+	if err := s.registrations.RegisterUser(ctx, user, session, uuid.New()); err != nil {
 		return services.AuthSession{}, err
 	}
 

@@ -10,10 +10,12 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 )
 
 type CachedUsersDependencies struct {
-	Repo         authrepo.UserRepository
+	Repo         usersrepo.UserRepository
 	Store        store.Store
 	Locker       lock.Locker
 	Policy       lock.Policy
@@ -24,12 +26,19 @@ type CachedUsersDependencies struct {
 }
 
 type CachedSessionsDependencies struct {
-	Repo         authrepo.SessionRepository
+	Repo         sessionsrepo.SessionRepository
 	Store        store.Store
 	Locker       lock.Locker
 	Policy       lock.Policy
 	QueryTimeout time.Duration
 	Flights      coalescer.Coalescer
 	Telemetry    observability.Telemetry
+	Logger       *zap.Logger
+}
+
+type CachedRegistrationsDependencies struct {
+	Repo         authrepo.RegistrationRepository
+	Store        store.Store
+	QueryTimeout time.Duration
 	Logger       *zap.Logger
 }

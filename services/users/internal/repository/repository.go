@@ -11,9 +11,13 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 )
 
 type Postgres struct {
+	*users.UserStore
+	*sessions.SessionStore
 	*auth.AuthStore
 
 	queries sqlc.Querier
@@ -22,17 +26,20 @@ type Postgres struct {
 }
 
 var (
-	_ auth.UserRepository         = (*auth.AuthStore)(nil)
+	_ users.UserRepository        = (*users.UserStore)(nil)
+	_ sessions.SessionRepository  = (*sessions.SessionStore)(nil)
 	_ auth.AuthIdentityRepository = (*auth.AuthStore)(nil)
-	_ auth.SessionRepository      = (*auth.AuthStore)(nil)
+	_ auth.RegistrationRepository = (*auth.AuthStore)(nil)
 	_ Transactor                  = (*Postgres)(nil)
 )
 
 func New(queries sqlc.Querier, pool *pgxpool.Pool) *Postgres {
 	return &Postgres{
-		AuthStore: auth.NewStore(queries),
-		queries:   queries,
-		pool:      pool,
+		UserStore:    users.NewStore(queries),
+		SessionStore: sessions.NewStore(queries),
+		AuthStore:    auth.NewStore(queries),
+		queries:      queries,
+		pool:         pool,
 	}
 }
 

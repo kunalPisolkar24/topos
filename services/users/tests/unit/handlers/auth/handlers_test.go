@@ -24,6 +24,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
 	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 )
@@ -103,7 +105,7 @@ func (f *fakeStore) GetUserByUsername(_ context.Context, username string) (authm
 	return authmodels.User{}, models.ErrNotFound
 }
 
-func (f *fakeStore) UpdateUserProfile(_ context.Context, in authrepo.UpdateUserProfileInput) error {
+func (f *fakeStore) UpdateUserProfile(_ context.Context, in usersrepo.UpdateUserProfileInput) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	user, ok := f.users[in.ID]
@@ -188,7 +190,7 @@ func (f *fakeStore) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.
 	return authmodels.SessionLookup{Session: session}, nil
 }
 
-func (f *fakeStore) TouchSession(_ context.Context, in authrepo.TouchSessionInput) (bool, error) {
+func (f *fakeStore) TouchSession(_ context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
 	id, seenAt, expiresAt := in.ID, in.SeenAt, in.ExpiresAt
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -323,8 +325,8 @@ type testStack struct {
 func newStack(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
 	t.Helper()
 	store := newFakeStore()
-	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
-	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
+	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Registrations: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
+	oauthService := authsvc.NewOAuthService(authsvc.OAuthDependencies{Users: store, Identities: store, Sessions: store, Registrations: store, Verifier: verifier, SessionTTL: time.Hour, Locator: geo.Null{}})
 	invalidator := &fakeInvalidator{}
 	userService := authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: invalidator})
 

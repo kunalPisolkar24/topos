@@ -8,13 +8,14 @@ import (
 	"go.uber.org/zap"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
 )
 
 type UserService struct {
-	users    authrepo.UserRepository
-	sessions authrepo.SessionRepository
+	users    usersrepo.UserRepository
+	sessions sessionsrepo.SessionRepository
 	cache    services.UserCacheInvalidator
 	logger   *zap.Logger
 }
@@ -47,7 +48,7 @@ func (s *UserService) UpdateProfile(ctx context.Context, userID uuid.UUID, in se
 		return authmodels.User{}, services.ErrInvalidInput
 	}
 	name := firstName + " " + lastName
-	err := s.users.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{
+	err := s.users.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{
 		ID:        userID,
 		Username:  username,
 		Name:      name,

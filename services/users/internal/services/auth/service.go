@@ -15,12 +15,13 @@ func NewAuthService(deps Dependencies) *AuthService {
 		deps.Locator = geo.Null{}
 	}
 	return &AuthService{
-		users:      deps.Users,
-		sessions:   deps.Sessions,
-		hasher:     deps.Hasher,
-		sessionTTL: deps.SessionTTL,
-		locator:    deps.Locator,
-		logger:     deps.Logger,
+		users:         deps.Users,
+		sessions:      deps.Sessions,
+		registrations: deps.Registrations,
+		hasher:        deps.Hasher,
+		sessionTTL:    deps.SessionTTL,
+		locator:       deps.Locator,
+		logger:        deps.Logger,
 	}
 }
 
@@ -44,13 +45,14 @@ func NewOAuthService(deps OAuthDependencies) *OAuthService {
 		deps.Locator = geo.Null{}
 	}
 	return &OAuthService{
-		users:      deps.Users,
-		identities: deps.Identities,
-		sessions:   deps.Sessions,
-		verifier:   deps.Verifier,
-		sessionTTL: deps.SessionTTL,
-		locator:    deps.Locator,
-		logger:     deps.Logger,
+		users:         deps.Users,
+		identities:    deps.Identities,
+		sessions:      deps.Sessions,
+		registrations: deps.Registrations,
+		verifier:      deps.Verifier,
+		sessionTTL:    deps.SessionTTL,
+		locator:       deps.Locator,
+		logger:        deps.Logger,
 	}
 }
 

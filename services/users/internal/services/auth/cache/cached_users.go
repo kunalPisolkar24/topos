@@ -16,11 +16,11 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 )
 
 type CachedUsers struct {
-	repo         authrepo.UserRepository
+	repo         usersrepo.UserRepository
 	store        store.Store
 	locker       lock.Locker
 	policy       lock.Policy
@@ -36,7 +36,7 @@ func (s *CachedUsers) recordCache(operation string, result observability.CacheRe
 	}
 }
 
-var _ authrepo.UserRepository = (*CachedUsers)(nil)
+var _ usersrepo.UserRepository = (*CachedUsers)(nil)
 
 func (s *CachedUsers) GetCredentialsByEmail(ctx context.Context, email string) (authmodels.Credentials, error) {
 	resource := keys.EmailResource(email)
@@ -88,7 +88,7 @@ func (s *CachedUsers) GetUserByUsername(ctx context.Context, username string) (a
 	return s.GetUserByID(ctx, userID)
 }
 
-func (s *CachedUsers) UpdateUserProfile(ctx context.Context, in authrepo.UpdateUserProfileInput) error {
+func (s *CachedUsers) UpdateUserProfile(ctx context.Context, in usersrepo.UpdateUserProfileInput) error {
 	resource := keys.UserResource(in.ID.String())
 	// Capture the current handle so its pointer can be dropped on rename.
 	oldUsername := ""

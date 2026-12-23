@@ -5,6 +5,7 @@ package support
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"go.uber.org/zap"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
@@ -27,6 +29,7 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/graph"
 	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
 	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
+	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
@@ -247,6 +250,39 @@ func ResetPostgres(t testing.TB, pool *pgxpool.Pool) {
 	}
 }
 
+// NewRepo returns a repository.Postgres backed by a cleaned shared container.
+func NewRepo(t testing.TB) *repository.Postgres {
+	t.Helper()
+	fixture := Postgres(t)
+	ResetPostgres(t, fixture.Pool)
+	return repository.New(sqlc.New(fixture.Pool), fixture.Pool)
+}
+
+// TestUser builds a user fixture with a derived username.
+func TestUser(email string) authmodels.User {
+	username, _, _ := strings.Cut(email, "@")
+	return authmodels.User{
+		ID:           uuid.New(),
+		Email:        email,
+		Username:     username,
+		FirstName:    sql.NullString{String: "Test", Valid: true},
+		PasswordHash: sql.NullString{String: "hash", Valid: true},
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	}
+}
+
+// TestSession builds a session fixture for the given user.
+func TestSession(userID uuid.UUID, expiresAt time.Time) authmodels.Session {
+	return authmodels.Session{
+		ID:         uuid.New(),
+		UserID:     userID,
+		ExpiresAt:  expiresAt,
+		CreatedAt:  time.Now(),
+		DeviceType: "desktop",
+	}
+}
+
 // FlushRedis empties the shared Redis so each test starts clean.
 func FlushRedis(t testing.TB, client *redis.Client) {
 	t.Helper()
@@ -276,6 +312,7 @@ func NewStack(t testing.TB) *Stack {
 	flights := coalescer.NewFlightGroup()
 	cachedUsers := authcache.NewCachedUsers(authcache.CachedUsersDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
 	cachedSessions := authcache.NewCachedSessions(authcache.CachedSessionsDependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
+	cachedRegistrations := authcache.NewCachedRegistrations(authcache.CachedRegistrationsDependencies{Repo: repo, Store: rd.Plane.Store, QueryTimeout: 3 * time.Second})
 
 	verifier, err := oauth.New("integration-google-client-id", zap.NewNop())
 	if err != nil {
@@ -283,9 +320,9 @@ func NewStack(t testing.TB) *Stack {
 	}
 
 	locator := geo.Null{}
-	authService := auth.NewAuthService(auth.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	authService := auth.NewAuthService(auth.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Registrations: cachedRegistrations, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	userService := auth.NewUserService(auth.UserDependencies{Users: cachedUsers, Sessions: cachedSessions, Cache: cachedUsers})
-	oauthService := auth.NewOAuthService(auth.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
+	oauthService := auth.NewOAuthService(auth.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Registrations: cachedRegistrations, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
 	toucher := activity.New(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour})

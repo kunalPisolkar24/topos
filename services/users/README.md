@@ -82,7 +82,7 @@ services/users/
 │   ├── router               gin engine: probes, /graphql mount, REST session routes, middleware wiring
 │   ├── handlers/            REST auth handlers (me, cleanup); probes, apierrors, middlewares/
 │   ├── services/            shared contracts; auth/ (+cache/)
-│   ├── repository/          sqlc-backed Postgres stores (auth/), transactions, pgutil
+│   ├── repository/          sqlc-backed Postgres stores (auth/, users/, sessions/), transactions, pgutil
 │   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
 │   └── models/              sentinel errors; auth/ shapes and rules

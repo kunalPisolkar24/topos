@@ -19,6 +19,8 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
 	authcache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth/cache"
 )
 
@@ -167,7 +169,7 @@ func (f *fakeRepo) GetUserByUsername(_ context.Context, username string) (authmo
 	return authmodels.User{}, models.ErrNotFound
 }
 
-func (f *fakeRepo) UpdateUserProfile(_ context.Context, in authrepo.UpdateUserProfileInput) error {
+func (f *fakeRepo) UpdateUserProfile(_ context.Context, in usersrepo.UpdateUserProfileInput) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.updateErr != nil {
@@ -259,7 +261,7 @@ func (f *fakeRepo) GetSessionByID(_ context.Context, id uuid.UUID) (authmodels.S
 	return authmodels.SessionLookup{Session: session}, nil
 }
 
-func (f *fakeRepo) TouchSession(_ context.Context, in authrepo.TouchSessionInput) (bool, error) {
+func (f *fakeRepo) TouchSession(_ context.Context, in sessionsrepo.TouchSessionInput) (bool, error) {
 	id, seenAt, expiresAt, maxAge := in.ID, in.SeenAt, in.ExpiresAt, in.MaxAge
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -367,6 +369,10 @@ func newCachedSessions(repo *fakeRepo, store *fakeStore) *authcache.CachedSessio
 	return authcache.NewCachedSessions(authcache.CachedSessionsDependencies{Repo: repo, Store: store, Locker: lock.Null{}, Policy: lock.NewPolicy(time.Minute), QueryTimeout: 3 * time.Second, Flights: coalescer.NewFlightGroup(), Telemetry: observability.NullTelemetry{}})
 }
 
+func newCachedRegistrations(repo *fakeRepo, store *fakeStore) *authcache.CachedRegistrations {
+	return authcache.NewCachedRegistrations(authcache.CachedRegistrationsDependencies{Repo: repo, Store: store, QueryTimeout: 3 * time.Second})
+}
+
 func TestCachedUsersHitAndNegative(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
@@ -430,7 +436,7 @@ func TestCachedUsersUsernamePointerAndRename(t *testing.T) {
 		t.Fatalf("repo GetUserByUsername calls = %d, want 1 (pointer cached)", repo.calls["GetUserByUsername"])
 	}
 
-	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Username: "countess_ada"}); err != nil {
+	if err := cached.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{ID: user.ID, Username: "countess_ada"}); err != nil {
 		t.Fatalf("UpdateUserProfile rename: %v", err)
 	}
 	if _, err := cached.GetUserByUsername(ctx, "ada_lovelace"); !errors.Is(err, models.ErrNotFound) {
@@ -454,7 +460,7 @@ func TestCachedUsersWritesInvalidate(t *testing.T) {
 	}
 	callsAfterSeed := repo.calls["GetUserByID"]
 
-	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "Ada L"}); err != nil {
+	if err := cached.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{ID: user.ID, Name: "Ada L"}); err != nil {
 		t.Fatalf("UpdateUserProfile: %v", err)
 	}
 	got, err := cached.GetUserByID(ctx, user.ID)
@@ -550,7 +556,7 @@ func TestCachedSessionsLifecycle(t *testing.T) {
 	cached := newCachedSessions(repo, store)
 
 	seenAt := time.Now()
-	touched, err := cached.TouchSession(ctx, authrepo.TouchSessionInput{ID: session.ID, SeenAt: seenAt, ExpiresAt: seenAt.Add(7 * 24 * time.Hour), MaxAge: 14 * 24 * time.Hour})
+	touched, err := cached.TouchSession(ctx, sessionsrepo.TouchSessionInput{ID: session.ID, SeenAt: seenAt, ExpiresAt: seenAt.Add(7 * 24 * time.Hour), MaxAge: 14 * 24 * time.Hour})
 	if err != nil || !touched {
 		t.Fatalf("TouchSession = (%v, %v)", touched, err)
 	}
@@ -572,11 +578,11 @@ func TestCachedSessionsLifecycle(t *testing.T) {
 	}
 }
 
-func TestCachedSessionsRegisterInvalidatesEmailKeys(t *testing.T) {
+func TestCachedRegistrationsRegisterInvalidatesEmailKeys(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
 	store := newFakeStore()
-	cached := newCachedSessions(repo, store)
+	cached := newCachedRegistrations(repo, store)
 
 	email := keys.EmailResource("ada@example.com")
 	if err := store.Set(ctx, keys.DataKey(email), "stale", time.Hour); err != nil {
@@ -595,11 +601,11 @@ func TestCachedSessionsRegisterInvalidatesEmailKeys(t *testing.T) {
 	}
 }
 
-func TestCachedSessionsRegisterOAuthUserInvalidates(t *testing.T) {
+func TestCachedRegistrationsRegisterOAuthUserInvalidates(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
 	store := newFakeStore()
-	cached := newCachedSessions(repo, store)
+	cached := newCachedRegistrations(repo, store)
 
 	email := keys.EmailResource("grace@example.com")
 	_ = store.Set(ctx, keys.DataKey(email), "stale", time.Hour)
@@ -730,7 +736,7 @@ func TestCachedStoreErrorBranchesSwallowed(t *testing.T) {
 		t.Fatalf("seed cache: %v", err)
 	}
 	store.deleteErr = errors.New("redis delete down")
-	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
+	if err := cached.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
 		t.Fatalf("UpdateUserProfile with failing invalidate: %v", err)
 	}
 }
@@ -826,7 +832,7 @@ func TestCachedUsersStoreWriteFailuresSwallowed(t *testing.T) {
 
 	store.setErr = nil
 	store.deleteErr = errors.New("redis delete down")
-	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
+	if err := cached.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{ID: user.ID, Name: "New Name"}); err != nil {
 		t.Fatalf("UpdateUserProfile with failing invalidate: %v", err)
 	}
 }
@@ -1060,10 +1066,10 @@ func TestCachedSessionsStoreGetErrorFallsThrough(t *testing.T) {
 	}
 }
 
-func TestCachedSessionsOAuthRegisterAndRevokeAllErrors(t *testing.T) {
+func TestCachedRegistrationsOAuthRegisterError(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeRepo()
-	cached := newCachedSessions(repo, newFakeStore())
+	cached := newCachedRegistrations(repo, newFakeStore())
 	boom := errors.New("db down")
 
 	repo.registerOAuthErr = boom
@@ -1072,8 +1078,16 @@ func TestCachedSessionsOAuthRegisterAndRevokeAllErrors(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("RegisterOAuthUser error = %v, want boom", err)
 	}
+}
+
+func TestCachedSessionsRevokeAllError(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeRepo()
+	cached := newCachedSessions(repo, newFakeStore())
+	boom := errors.New("db down")
 
 	repo.revokeAllErr = boom
+	user := testUser("ada@example.com")
 	if err := cached.RevokeAllSessionsForUser(ctx, user.ID); !errors.Is(err, boom) {
 		t.Fatalf("RevokeAll error = %v, want boom", err)
 	}
@@ -1111,7 +1125,7 @@ func TestCachedUsersRepoWriteErrorsPropagate(t *testing.T) {
 	boom := errors.New("db down")
 
 	repo.updateErr = boom
-	if err := cached.UpdateUserProfile(ctx, authrepo.UpdateUserProfileInput{ID: user.ID, Name: "X"}); !errors.Is(err, boom) {
+	if err := cached.UpdateUserProfile(ctx, usersrepo.UpdateUserProfileInput{ID: user.ID, Name: "X"}); !errors.Is(err, boom) {
 		t.Fatalf("UpdateUserProfile error = %v, want boom", err)
 	}
 	repo.verifyErr = boom
