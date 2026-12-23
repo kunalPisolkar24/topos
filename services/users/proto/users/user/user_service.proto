@@ -5,14 +5,12 @@ package users.v1;
 import "google/protobuf/empty.proto";
 import "users/user/oauth.proto";
 import "users/user/session.proto";
-import "users/user/usage.proto";
 import "users/user/user.proto";
 
 option go_package = "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user;usersv1";
 
 service UserService {
   rpc GetMe(GetMeRequest) returns (User);
-  rpc GetUsage(GetUsageRequest) returns (Usage);
   rpc Logout(LogoutRequest) returns (google.protobuf.Empty);
   rpc LogoutAll(LogoutAllRequest) returns (google.protobuf.Empty);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
@@ -24,8 +22,6 @@ service UserService {
 }
 
 message GetMeRequest {}
-
-message GetUsageRequest {}
 
 message LogoutRequest {}
 

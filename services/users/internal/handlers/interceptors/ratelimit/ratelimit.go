@@ -29,7 +29,6 @@ var scopeByProcedure = map[string]scope{
 	userconnect.UserServiceLogoutAllProcedure:          scopeWrite,
 	userconnect.UserServiceListSessionsProcedure:       scopeRead,
 	userconnect.UserServiceRevokeSessionProcedure:      scopeWrite,
-	userconnect.UserServiceGetUsageProcedure:           scopeRead,
 	userconnect.UserServiceUpdateProfileProcedure:      scopeWrite,
 	userconnect.UserServiceListLinkedAccountsProcedure: scopeRead,
 	userconnect.UserServiceLinkOAuthAccountProcedure:   scopeWrite,

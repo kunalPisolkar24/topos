@@ -38,7 +38,6 @@ type Config struct {
 	RateLimitWriteMax         int
 	GeoTrackingEnabled        bool
 	IPGeolocationAPIKey       string
-	UsageDailyLimit           int
 	OTelEndpoint              string
 	NewRelicKey               string
 	OTelName                  string
@@ -60,7 +59,6 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
-		UsageDailyLimit:    defaultUsageDailyLimit,
 		LogLevel:           defaultLogLevel,
 
 		PostgresMaxConns:          defaultPostgresMaxConns,
@@ -132,9 +130,6 @@ func Resolve(source Source) (Config, error) {
 	if err := resolveGeoTracking(source, &cfg); err != nil {
 		return Config{}, err
 	}
-	if err := resolveUsageDailyLimit(source, &cfg); err != nil {
-		return Config{}, err
-	}
 	if err := resolveObservability(source, &cfg); err != nil {
 		return Config{}, err
 	}
@@ -194,20 +189,6 @@ func resolveObservability(source Source, cfg *Config) error {
 		}
 		cfg.OTelSampleRatio = ratio
 	}
-	return nil
-}
-
-func resolveUsageDailyLimit(source Source, cfg *Config) error {
-	raw, ok := source.Get("USAGE_DAILY_LIMIT")
-	if !ok {
-		return nil
-	}
-	trimmed := strings.TrimSpace(raw)
-	limit, err := strconv.Atoi(trimmed)
-	if err != nil || limit < 0 {
-		return fmt.Errorf("config: USAGE_DAILY_LIMIT must be a non-negative integer (0 means unlimited); got %q", trimmed)
-	}
-	cfg.UsageDailyLimit = limit
 	return nil
 }
 

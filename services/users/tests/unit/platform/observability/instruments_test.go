@@ -89,9 +89,6 @@ func TestInstrumentsExportToReceiver(t *testing.T) {
 	telemetry.RecordRateLimitRefusal("write")
 	telemetry.RecordAuthRefusal(observability.AuthRefusalAPIKey)
 	telemetry.RecordDownstream(observability.DownstreamIPGeolocation, "Locate", "ok", time.Millisecond)
-	telemetry.RecordUsageRefusal()
-	telemetry.RecordUsageCharge(true)
-	telemetry.RecordUsageCharge(false)
 	logger.Info("instruments test marker", zap.String("component", "instruments-test"))
 	logger.Info("grouped marker", zap.String("probe", "grouped"))
 
@@ -106,7 +103,6 @@ func TestInstrumentsExportToReceiver(t *testing.T) {
 		"users_datastore_operations_total", "users_datastore_operation_duration_seconds",
 		"users_rate_limit_refusals_total", "users_auth_refusals_total",
 		"users_downstream_requests_total", "users_downstream_duration_seconds",
-		"users_usage_limit_refusals_total", "users_usage_charges_total",
 	} {
 		if !strings.Contains(metrics, name) {
 			t.Errorf("metrics payload missing %s", name)

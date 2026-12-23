@@ -20,8 +20,6 @@ const (
 	InstrumentAuthRefusals        = "users_auth_refusals_total"
 	InstrumentDownstreamRequests  = "users_downstream_requests_total"
 	InstrumentDownstreamDuration  = "users_downstream_duration_seconds"
-	InstrumentUsageLimitRefusals  = "users_usage_limit_refusals_total"
-	InstrumentUsageCharges        = "users_usage_charges_total"
 )
 
 const (

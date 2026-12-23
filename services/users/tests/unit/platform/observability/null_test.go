@@ -24,8 +24,6 @@ func TestNullTelemetryExercised(t *testing.T) {
 	telemetry.RecordRateLimitRefusal("write")
 	telemetry.RecordAuthRefusal(observability.AuthRefusalAPIKey)
 	telemetry.RecordDownstream("ipgeolocation", "Locate", "ok", time.Millisecond)
-	telemetry.RecordUsageRefusal()
-	telemetry.RecordUsageCharge(false)
 
 	if err := telemetry.Shutdown(ctx); err != nil {
 		t.Fatalf("Shutdown: %v", err)

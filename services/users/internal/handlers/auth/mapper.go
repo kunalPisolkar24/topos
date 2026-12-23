@@ -21,16 +21,6 @@ func userProto(user authmodels.User) *User {
 	}
 }
 
-func usageProto(view services.UsageView) *Usage {
-	return &Usage{
-		DailyCount: int32(view.DailyCount),
-		TotalCount: view.TotalCount,
-		Remaining:  int32(view.Remaining),
-		DailyLimit: int32(view.DailyLimit),
-		Premium:    view.Premium,
-	}
-}
-
 func sessionProto(session authmodels.SessionSummary, currentID uuid.UUID) *Session {
 	ip := ""
 	if session.IPAddress.IsValid() {

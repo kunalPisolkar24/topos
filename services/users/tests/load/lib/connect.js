@@ -269,38 +269,6 @@ export function getMeBudgetProbe({ baseUrl, apiKey, sessionId, timeout, metrics,
   return { res, passed, status: res.status, code: errorCode(res), refused: res.status === 429 };
 }
 
-export function getUsage({ baseUrl, apiKey, sessionId, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: USER,
-    method: "GetUsage",
-    body: {},
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "getusage",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries a daily count": (r) => countField(r, "dailyCount") !== null,
-      "carries a remaining allowance": (r) => countField(r, "remaining") !== null,
-      "carries the premium flag": (r) => boolField(r, "premium") !== null,
-    },
-  });
-  result.usage = result.passed
-    ? {
-        dailyCount: countField(result.res, "dailyCount"),
-        totalCount: countField(result.res, "totalCount"),
-        remaining: countField(result.res, "remaining"),
-        dailyLimit: countField(result.res, "dailyLimit"),
-        premium: boolField(result.res, "premium"),
-      }
-    : null;
-  return result;
-}
-
 export function listSessions({ baseUrl, apiKey, sessionId, timeout, timeoutMs, metrics, scenario }) {
   const result = call({
     baseUrl,

@@ -106,10 +106,6 @@ func (stubUserHandler) GetMe(context.Context, *connect.Request[userv1.GetMeReque
 	return connect.NewResponse(&userv1.User{Id: testUserID.String(), Email: "ada@example.com"}), nil
 }
 
-func (stubUserHandler) GetUsage(context.Context, *connect.Request[userv1.GetUsageRequest]) (*connect.Response[userv1.Usage], error) {
-	return nil, stubErr
-}
-
 func (stubUserHandler) Logout(context.Context, *connect.Request[userv1.LogoutRequest]) (*connect.Response[emptypb.Empty], error) {
 	return nil, stubErr
 }

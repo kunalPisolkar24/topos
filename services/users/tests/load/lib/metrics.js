@@ -4,7 +4,6 @@ const DEFAULT_OPS = [
   "register",
   "login",
   "getme",
-  "getusage",
   "listsessions",
   "revoke",
   "logout",

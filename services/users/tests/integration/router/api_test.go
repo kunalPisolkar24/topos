@@ -120,16 +120,6 @@ func TestRegisterLoginGetMeLogout(t *testing.T) {
 		t.Fatalf("GetMe without session error = %v, want unauthenticated", err)
 	}
 
-	usageReq := withAuth(connect.NewRequest(&userv1.GetUsageRequest{}), loginResp.Msg.GetSessionId())
-	usageResp, err := s.users().GetUsage(ctx, usageReq)
-	if err != nil {
-		t.Fatalf("GetUsage: %v", err)
-	}
-	usage := usageResp.Msg
-	if usage.GetDailyCount() != 0 || usage.GetRemaining() != 100 || usage.GetDailyLimit() != 100 || usage.GetPremium() {
-		t.Fatalf("usage = %+v, want fresh free allowance", usage)
-	}
-
 	sessionsReq := withAuth(connect.NewRequest(&userv1.ListSessionsRequest{}), loginResp.Msg.GetSessionId())
 	sessionsResp, err := s.users().ListSessions(ctx, sessionsReq)
 	if err != nil || len(sessionsResp.Msg.GetSessions()) < 2 {

@@ -39,8 +39,6 @@ type TelemetryService struct {
 	authRefusals        otelmetric.Int64Counter
 	downstreamRequests  otelmetric.Int64Counter
 	downstreamDuration  otelmetric.Float64Histogram
-	usageLimitRefusals  otelmetric.Int64Counter
-	usageCharges        otelmetric.Int64Counter
 }
 
 var _ observability.Telemetry = (*TelemetryService)(nil)
@@ -59,8 +57,6 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 		InstrumentRateLimitRefusals:   &s.rateLimitRefusals,
 		InstrumentAuthRefusals:        &s.authRefusals,
 		InstrumentDownstreamRequests:  &s.downstreamRequests,
-		InstrumentUsageLimitRefusals:  &s.usageLimitRefusals,
-		InstrumentUsageCharges:        &s.usageCharges,
 	}
 	for name, counter := range counters {
 		if *counter, err = meter.Int64Counter(name); err != nil {
@@ -151,15 +147,6 @@ func (s *TelemetryService) RecordDownstream(service, procedure, code string, dur
 		attribute.String("service", service),
 		attribute.String("procedure", procedure),
 	))
-}
-
-func (s *TelemetryService) RecordUsageRefusal() {
-	s.usageLimitRefusals.Add(context.Background(), 1)
-}
-
-func (s *TelemetryService) RecordUsageCharge(premium bool) {
-	s.usageCharges.Add(context.Background(), 1,
-		otelmetric.WithAttributes(attribute.Bool("premium", premium)))
 }
 
 func (s *TelemetryService) InstrumentEngine(engine *gin.Engine) {

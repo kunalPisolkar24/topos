@@ -4,7 +4,6 @@ import { getRuntimeConfig, readPositiveInt, readRatio, readStages } from "../lib
 import {
   checkReadiness,
   getMe,
-  getUsage,
   listSessions,
   loginUser,
   logoutAll,
@@ -60,7 +59,6 @@ export function setup() {
 function readWorkflow(common, sessionId) {
   // First GetMe is the cold cache-aside fill; the second is a warm hit.
   getMe({ ...common, sessionId });
-  getUsage({ ...common, sessionId });
   listSessions({ ...common, sessionId });
   getMe({ ...common, sessionId });
 }

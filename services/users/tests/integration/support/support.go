@@ -42,7 +42,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 	authcache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth/cache"
-	usageservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/usage"
 )
 
 const (
@@ -288,10 +287,9 @@ func NewStack(t testing.TB) *Stack {
 	authService := auth.NewAuthService(auth.Dependencies{Users: cachedUsers, Sessions: cachedSessions, Hasher: password.New(), SessionTTL: 7 * 24 * time.Hour, Locator: locator})
 	userService := auth.NewUserService(auth.UserDependencies{Users: cachedUsers, Sessions: cachedSessions, Cache: cachedUsers})
 	oauthService := auth.NewOAuthService(auth.OAuthDependencies{Users: cachedUsers, Identities: repo, Sessions: cachedSessions, Verifier: verifier, SessionTTL: 7 * 24 * time.Hour, Locator: locator})
-	usageService := usageservice.NewService(usageservice.Dependencies{Counter: repo, DailyLimit: 100, Telemetry: telemetry})
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
-	engine := router.New(router.Dependencies{Database: pg.Client, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, Usage: usageService, OAuth: oauthService}), APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientinfo.NewClientInfoInterceptor(), ClientInfoStreaming: clientinfo.NewClientInfoStreamingInterceptor(), Activity: activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour}), Telemetry: telemetry, Logger: discard})
+	engine := router.New(router.Dependencies{Database: pg.Client, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, OAuth: oauthService}), APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientinfo.NewClientInfoInterceptor(), ClientInfoStreaming: clientinfo.NewClientInfoStreamingInterceptor(), Activity: activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour}), Telemetry: telemetry, Logger: discard})
 
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)

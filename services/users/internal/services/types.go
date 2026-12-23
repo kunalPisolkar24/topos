@@ -10,11 +10,3 @@ type AuthSession struct {
 	SessionID uuid.UUID
 	User      authmodels.User
 }
-
-type UsageView struct {
-	DailyCount int
-	TotalCount int64
-	Remaining  int
-	DailyLimit int
-	Premium    bool
-}

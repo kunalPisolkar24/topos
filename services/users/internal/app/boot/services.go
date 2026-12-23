@@ -14,7 +14,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 	authcache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth/cache"
-	usageservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/usage"
 )
 
 func newRouter(cfg config.Config, deps *dependencies) http.Handler {
@@ -26,13 +25,12 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	authService := newAuthService(cfg, deps, cachedUsers, cachedSessions)
 	userService := auth.NewUserService(auth.UserDependencies{Users: cachedUsers, Sessions: cachedSessions, Cache: cachedUsers, Logger: deps.logger})
 	oauthService := newOAuthService(cfg, deps, cachedUsers, cachedSessions)
-	usageService := usageservice.NewService(usageservice.Dependencies{Counter: deps.repo, DailyLimit: cfg.UsageDailyLimit, Telemetry: deps.telemetry, Logger: deps.logger})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Write: cfg.RateLimitWriteMax}
 	rateLimiter := ratelimit.NewRateLimiter(deps.plane.Limiter, limits, deps.logger, deps.telemetry)
 	clientInfo := client.NewClientInfoInterceptor()
 	clientInfoStreaming := client.NewClientInfoStreamingInterceptor()
 	activityInterceptor := activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: deps.repo, Cache: deps.plane.Store, Logger: deps.logger, SessionTTL: cfg.SessionTTL, SessionMaxLifetime: cfg.SessionMaxLifetime})
-	return router.New(router.Dependencies{Database: deps.dbClient, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, Usage: usageService, OAuth: oauthService}), APIKey: cfg.APIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientInfo, ClientInfoStreaming: clientInfoStreaming, Activity: activityInterceptor, Telemetry: deps.telemetry, Logger: deps.logger})
+	return router.New(router.Dependencies{Database: deps.dbClient, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, OAuth: oauthService}), APIKey: cfg.APIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientInfo, ClientInfoStreaming: clientInfoStreaming, Activity: activityInterceptor, Telemetry: deps.telemetry, Logger: deps.logger})
 }
 
 func newCachedUsers(cfg config.Config, deps *dependencies, policy lock.Policy, flights coalescer.Coalescer) *authcache.CachedUsers {

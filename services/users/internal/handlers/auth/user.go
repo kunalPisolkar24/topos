@@ -15,29 +15,13 @@ import (
 
 type UserHandler struct {
 	users services.UserService
-	usage services.UsageService
 	oauth services.OAuthService
 }
 
 var _ userconnect.UserServiceHandler = (*UserHandler)(nil)
 
 func NewUser(deps UserDependencies) *UserHandler {
-	return &UserHandler{users: deps.Users, usage: deps.Usage, oauth: deps.OAuth}
-}
-
-func (u *UserHandler) GetUsage(ctx context.Context, req *Request[GetUsageRequest]) (*Response[Usage], error) {
-	if u.usage == nil {
-		return nil, apierrors.Unimplemented()
-	}
-	userID, ok := authintercept.UserIDFrom(ctx)
-	if !ok {
-		return nil, apierrors.Unauthenticated()
-	}
-	view, err := u.usage.Usage(ctx, userID)
-	if err != nil {
-		return nil, apierrors.ConnectError(err)
-	}
-	return connect.NewResponse(usageProto(view)), nil
+	return &UserHandler{users: deps.Users, oauth: deps.OAuth}
 }
 
 func (u *UserHandler) GetMe(ctx context.Context, req *Request[GetMeRequest]) (*Response[User], error) {

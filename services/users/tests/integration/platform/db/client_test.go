@@ -42,14 +42,6 @@ func TestMigrationsApplied(t *testing.T) {
 		t.Fatal("users table missing; init migrations did not run")
 	}
 
-	var consumeExists bool
-	err = fixture.Pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'usage_consume')").Scan(&consumeExists)
-	if err != nil {
-		t.Fatalf("probe usage_consume: %v", err)
-	}
-	if !consumeExists {
-		t.Fatal("usage_consume function missing; init migrations did not run")
-	}
 }
 
 func TestDisconnectHonoursContextWhileConnCheckedOut(t *testing.T) {

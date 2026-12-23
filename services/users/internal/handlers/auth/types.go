@@ -17,7 +17,6 @@ type (
 	CleanupRequest             = userv1.CleanupRequest
 	CleanupResponse            = userv1.CleanupResponse
 	GetMeRequest               = userv1.GetMeRequest
-	GetUsageRequest            = userv1.GetUsageRequest
 	LinkOAuthAccountRequest    = userv1.LinkOAuthAccountRequest
 	LinkedAccount              = userv1.LinkedAccount
 	ListLinkedAccountsRequest  = userv1.ListLinkedAccountsRequest
@@ -31,6 +30,5 @@ type (
 	RevokeSessionRequest       = userv1.RevokeSessionRequest
 	Session                    = userv1.Session
 	UpdateProfileRequest       = userv1.UpdateProfileRequest
-	Usage                      = userv1.Usage
 	User                       = userv1.User
 )

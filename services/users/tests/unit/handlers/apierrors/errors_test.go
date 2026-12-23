@@ -31,7 +31,6 @@ func TestConnectErrorMapping(t *testing.T) {
 		{"unavailable", models.ErrUnavailable, connect.CodeUnavailable, ""},
 		{"invalid input", services.ErrInvalidInput, connect.CodeInvalidArgument, ""},
 		{"password too long", password.ErrTooLong, connect.CodeInvalidArgument, ""},
-		{"limit exceeded", services.ErrLimitExceeded, connect.CodeResourceExhausted, ""},
 		{"unknown", errors.New("boom"), connect.CodeInternal, ""},
 	}
 	for _, tc := range cases {
@@ -74,9 +73,6 @@ func TestDownstreamMapping(t *testing.T) {
 		t.Fatalf("plain error code = %v, want unavailable", connect.CodeOf(got))
 	}
 
-	if got := apierrors.Downstream(services.ErrLimitExceeded); connect.CodeOf(got) != connect.CodeResourceExhausted {
-		t.Fatalf("limit code = %v, want resource_exhausted", connect.CodeOf(got))
-	}
 }
 
 func TestDownstreamPreservesCodes(t *testing.T) {

@@ -13,7 +13,6 @@ const (
 	lockTTLSlack              = time.Second
 	defaultRateLimitReadMax   = 120
 	defaultRateLimitWriteMax  = 20
-	defaultUsageDailyLimit    = 100
 	defaultLogLevel           = "info"
 
 	defaultPostgresMaxConns          = 10

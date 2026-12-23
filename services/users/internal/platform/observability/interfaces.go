@@ -23,10 +23,6 @@ type Telemetry interface {
 
 	RecordDownstream(service, procedure, code string, duration time.Duration)
 
-	RecordUsageRefusal()
-
-	RecordUsageCharge(premium bool)
-
 	Shutdown(ctx context.Context) error
 }
 

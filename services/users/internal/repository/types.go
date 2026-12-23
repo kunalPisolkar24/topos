@@ -2,12 +2,9 @@ package repository
 
 import (
 	"context"
-
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/usage"
 )
 
 type Repositories struct {
-	Usage  usage.UsageCounterRepository
 	scoped *Postgres
 }
 

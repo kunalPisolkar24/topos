@@ -9,6 +9,5 @@ type Dependencies struct {
 
 type UserDependencies struct {
 	Users services.UserService
-	Usage services.UsageService
 	OAuth services.OAuthService
 }

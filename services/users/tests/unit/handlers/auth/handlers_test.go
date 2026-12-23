@@ -17,13 +17,11 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/auth"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	usagemodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/usage"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
 	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
-	usageservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/usage"
 	authv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
 	userv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user"
@@ -291,15 +289,11 @@ type testStack struct {
 	invalidator *fakeInvalidator
 }
 
-func newStackWithUsage(t *testing.T, usage *usageservice.Service) testStack {
-	return newStackInternal(t, fakeVerifier{}, usage)
-}
-
 func newStack(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
-	return newStackInternal(t, verifier, nil)
+	return newStackInternal(t, verifier)
 }
 
-func newStackInternal(t *testing.T, verifier authsvc.OAuthVerifier, usageOverride *usageservice.Service) testStack {
+func newStackInternal(t *testing.T, verifier authsvc.OAuthVerifier) testStack {
 	t.Helper()
 	store := newFakeStore()
 	authService := authsvc.NewAuthService(authsvc.Dependencies{Users: store, Sessions: store, Hasher: password.New(), SessionTTL: time.Hour, Locator: geo.Null{}})
@@ -314,7 +308,7 @@ func newStackInternal(t *testing.T, verifier authsvc.OAuthVerifier, usageOverrid
 	mux := http.NewServeMux()
 	authPath, authHandler := authconnect.NewAuthServiceHandler(authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), interceptors)
 	mux.Handle(authPath, authHandler)
-	userPath, userHandler := userconnect.NewUserServiceHandler(authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, Usage: usageOverride, OAuth: oauthService}), interceptors)
+	userPath, userHandler := userconnect.NewUserServiceHandler(authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, OAuth: oauthService}), interceptors)
 	mux.Handle(userPath, userHandler)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -465,11 +459,8 @@ func TestNilAuthServiceUnimplemented(t *testing.T) {
 }
 
 func TestNilUserServiceUnimplemented(t *testing.T) {
-	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: nil, Usage: nil, OAuth: nil})
+	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: nil, OAuth: nil})
 	ctx := context.Background()
-	if _, err := handler.GetUsage(ctx, connect.NewRequest(&userv1.GetUsageRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Fatalf("GetUsage error = %v, want unimplemented", err)
-	}
 	if _, err := handler.GetMe(ctx, connect.NewRequest(&userv1.GetMeRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("GetMe error = %v, want unimplemented", err)
 	}
@@ -728,27 +719,6 @@ func TestHandlerServiceErrorBranches(t *testing.T) {
 			t.Fatalf("RevokeSession error = %v, want internal", err)
 		}
 	})
-
-	t.Run("getusage counter failure is internal", func(t *testing.T) {
-		failing := &failingCounter{err: boom}
-		usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: failing, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
-		stack := newStackWithUsage(t, usageSvc)
-		registered := register(t, stack, "usageerr@example.com")
-		req := sessionReq(connect.NewRequest(&userv1.GetUsageRequest{}), registered.GetSessionId())
-		if _, err := stack.users.GetUsage(ctx, req); connect.CodeOf(err) != connect.CodeInternal {
-			t.Fatalf("GetUsage error = %v, want internal", err)
-		}
-	})
-}
-
-type failingCounter struct{ err error }
-
-func (f failingCounter) GetUsage(context.Context, uuid.UUID, time.Time, int) (usagemodels.Usage, error) {
-	return usagemodels.Usage{}, f.err
-}
-
-func (f failingCounter) ConsumeUsage(context.Context, uuid.UUID, time.Time, int) (usagemodels.UsageDecision, error) {
-	return usagemodels.UsageDecision{}, f.err
 }
 
 func TestLogoutInvalidatorFailureStillSucceeds(t *testing.T) {
@@ -764,8 +734,7 @@ func TestLogoutInvalidatorFailureStillSucceeds(t *testing.T) {
 
 func TestUserHandlerDirectUnauthenticatedBranches(t *testing.T) {
 	store := newFakeStore()
-	usageSvc := usageservice.NewService(usageservice.Dependencies{Counter: fakeCounter{}, DailyLimit: 100, Telemetry: observability.NullTelemetry{}})
-	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: fakeInvalidator{}}), Usage: usageSvc, OAuth: nil})
+	handler := authhandlers.NewUser(authhandlers.UserDependencies{Users: authsvc.NewUserService(authsvc.UserDependencies{Users: store, Sessions: store, Cache: fakeInvalidator{}}), OAuth: nil})
 	ctx := context.Background()
 
 	if _, err := handler.GetMe(ctx, connect.NewRequest(&userv1.GetMeRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -782,9 +751,6 @@ func TestUserHandlerDirectUnauthenticatedBranches(t *testing.T) {
 	}
 	if _, err := handler.RevokeSession(ctx, connect.NewRequest(&userv1.RevokeSessionRequest{SessionId: uuid.NewString()})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("RevokeSession error = %v, want unauthenticated", err)
-	}
-	if _, err := handler.GetUsage(ctx, connect.NewRequest(&userv1.GetUsageRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("GetUsage error = %v, want unauthenticated", err)
 	}
 }
 

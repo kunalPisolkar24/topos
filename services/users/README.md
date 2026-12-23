@@ -1,6 +1,6 @@
 # Users
 
-ConnectRPC identity, session, and usage service. Postgres is the source of truth; Redis is a disposable cache/limiter/lock overlay. Thirteen RPCs (`users.v1`, two services) on one HTTP/1.1 port: a session, a user, or a typed Connect code comes out. No cron, queue consumer, or worker pool of its own — session cleanup arrives as an RPC.
+ConnectRPC identity and session service. Postgres is the source of truth; Redis is a disposable cache/limiter/lock overlay. Twelve RPCs (`users.v1`, two services) on one HTTP/1.1 port: a session, a user, or a typed Connect code comes out. No cron, queue consumer, or worker pool of its own — session cleanup arrives as an RPC.
 
 Contract: [proto/users/](proto/users/). Run it: [Quick Start](docs/getting-started/quickstart.md).
 
@@ -42,7 +42,7 @@ Docker: `make build && make up` (schema, Postgres, and Redis come up first), `ma
 ```mermaid
 graph LR
     START(["start: an RPC arrives"]) --> GUARD["interceptors<br/>telemetry · x-api-key · client info · session · activity · rate limit"]
-    GUARD --> CORE["services<br/>auth · usage"]
+    GUARD --> CORE["services<br/>auth"]
     CORE --> STORE["repository → Postgres<br/>cache-aside → Redis"]
     STORE --> RESP["200: a resource, session, or outcome counts"]
     RESP --> END(["end: 200 or a typed refusal"])
@@ -82,11 +82,11 @@ services/users/
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, five Connect mounts, interceptor wiring
 │   ├── handlers/            auth+user RPCs; probes, apierrors, interceptors/
-│   ├── services/            shared contracts; auth/ (+cache/), usage/
-│   ├── repository/          sqlc-backed Postgres stores (auth/, usage/), transactions, pgutil
+│   ├── services/            shared contracts; auth/ (+cache/)
+│   ├── repository/          sqlc-backed Postgres stores (auth/), transactions, pgutil
 │   ├── platform/            db+sqlc · cache (client/keys/store/lock/limiter/coalescer/setup) · client (geo/device/transport) · auth (oauth/password) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes (adapters/, planes/, factories/)
-│   └── models/              sentinel errors; auth/, usage/ shapes and rules
+│   └── models/              sentinel errors; auth/ shapes and rules
 ├── database/                migrations/ (paired SQL functions) + queries/ (sqlc) + sqlc.yaml
 ├── proto/                   users.v1 contract (.proto) + generated Go
 ├── infra/                   compose/ stacks, environments/ env templates

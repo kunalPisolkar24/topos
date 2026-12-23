@@ -40,8 +40,6 @@ func ConnectError(err error) error {
 		code, message = connect.CodeNotFound, "not found"
 	case errors.Is(err, models.ErrUnavailable):
 		code, message = connect.CodeUnavailable, "service unavailable"
-	case errors.Is(err, services.ErrLimitExceeded):
-		code, message = connect.CodeResourceExhausted, "usage limit exceeded"
 	case errors.Is(err, services.ErrInvalidInput), errors.Is(err, password.ErrTooLong):
 		code, message = connect.CodeInvalidArgument, "invalid argument"
 	default:
@@ -61,13 +59,9 @@ func Unimplemented() error {
 
 // Downstream maps a downstream service error onto the wire: the code is
 // preserved, the message is replaced with a generic one for that code.
-// Our own usage-limit refusal is mapped through ConnectError instead.
 func Downstream(err error) error {
 	if err == nil {
 		return nil
-	}
-	if errors.Is(err, services.ErrLimitExceeded) {
-		return ConnectError(err)
 	}
 	code := connect.CodeOf(err)
 	if code == connect.CodeUnknown {

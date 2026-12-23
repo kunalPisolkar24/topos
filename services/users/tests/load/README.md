@@ -64,7 +64,7 @@ the Connect code's HTTP status and a `{"code": "...", "message": "..."}` body:
 
 The smoke's lifecycle is the contract in one pass: register (plus duplicate and
 case-variant duplicate → 409), wrong-password and ghost logins (401), login, `GetMe`,
-`GetUsage` self-consistency, `ListSessions` (both sessions, `current` flag), repeated
+`ListSessions` (both sessions, `current` flag), repeated
 `GetMe` on the live session, revoke the first session (then 401), `Logout` (then 401), a foreign revoke
 pinned to current behavior (the DB row is untouched, but the cache layer negative-marks
 the victim session for a minute, so the victim is refused until it expires), and
@@ -82,7 +82,7 @@ One arrival is one self-contained account: register a unique tagged email
 run one weighted workflow, then log out (or `LogoutAll`). Workflows are chosen by DB-op
 profile (`USERS_LOAD_MIX_*`):
 
-- **read** — `GetMe` (cold cache-aside fill), `GetUsage` (two uncached PG reads),
+- **read** — `GetMe` (cold cache-aside fill),
   `ListSessions`, `GetMe` again (warm hit)
 - **auth** — `Login` (credentials read + Argon2 verify + session insert), `GetMe`
   (session lookup + touch), `LogoutAll` (bulk revoke + epoch write)
@@ -124,8 +124,6 @@ the target's write ceiling for the smoke budget row;
 
 - `OAuthSignIn` success paths — real Google/GitHub verification is an external network
   call, not a DB op; validation refusals are covered (and drive the write-budget row).
-- Daily usage-limit refusal — reaching it needs 100 charges on one account, which
-  contradicts the tiny local sizing; it is unit-tested.
 - Session expiry — the 168h TTL (336h max lifetime) cannot be constructed in a run; the
   revoked-session path exercises the same interceptor branch.
 - DB-down failure injection — destabilizes the local stacks the rig shares.

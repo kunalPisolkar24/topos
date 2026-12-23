@@ -33,9 +33,3 @@ type OAuthService interface {
 	ListLinkedAccounts(ctx context.Context, userID uuid.UUID) ([]authmodels.Identity, error)
 	Link(ctx context.Context, in LinkInput) ([]authmodels.Identity, error)
 }
-
-type UsageService interface {
-	Check(ctx context.Context, userID uuid.UUID) error
-	Charge(ctx context.Context, userID uuid.UUID)
-	Usage(ctx context.Context, userID uuid.UUID) (UsageView, error)
-}

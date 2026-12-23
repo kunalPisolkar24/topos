@@ -8,7 +8,6 @@ import {
   expectRejection,
   getMe,
   getMeBudgetProbe,
-  getUsage,
   listSessions,
   loginUser,
   logoutAll,
@@ -72,11 +71,6 @@ export default function (data) {
 
   function mustLogin(email, label) {
     return must(loginUser({ ...common, email, password: config.password }), label || `Login ${email}`);
-  }
-
-  function mustUsage(sessionId, label) {
-    const result = must(getUsage({ ...common, sessionId }), label || "GetUsage");
-    return result.usage;
   }
 
   if (!checkHealth({ baseUrl: config.baseUrl, timeout: config.requestTimeout, scenario: SCENARIO })) {
@@ -144,11 +138,6 @@ export default function (data) {
   const meA = must(getMe({ ...common, sessionId: sessionA2 }), "Smoke GetMe A");
   if (meA.email !== emailA) {
     fail(`Smoke GetMe A email=${meA.email}, want ${emailA}`);
-  }
-
-  const usageA = mustUsage(sessionA2, "Smoke GetUsage A");
-  if (usageA.dailyCount !== 0 || usageA.premium !== false || usageA.remaining !== usageA.dailyLimit) {
-    fail(`Smoke GetUsage A = ${JSON.stringify(usageA)}, want fresh free allowance`);
   }
 
   const sessionsA = must(listSessions({ ...common, sessionId: sessionA2 }), "Smoke ListSessions A");

@@ -11,12 +11,10 @@ import (
 
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/usage"
 )
 
 type Postgres struct {
 	*auth.AuthStore
-	*usage.UsageStore
 
 	queries sqlc.Querier
 	pool    *pgxpool.Pool
@@ -24,19 +22,17 @@ type Postgres struct {
 }
 
 var (
-	_ auth.UserRepository          = (*auth.AuthStore)(nil)
-	_ auth.AuthIdentityRepository  = (*auth.AuthStore)(nil)
-	_ auth.SessionRepository       = (*auth.AuthStore)(nil)
-	_ usage.UsageCounterRepository = (*usage.UsageStore)(nil)
-	_ Transactor                   = (*Postgres)(nil)
+	_ auth.UserRepository         = (*auth.AuthStore)(nil)
+	_ auth.AuthIdentityRepository = (*auth.AuthStore)(nil)
+	_ auth.SessionRepository      = (*auth.AuthStore)(nil)
+	_ Transactor                  = (*Postgres)(nil)
 )
 
 func New(queries sqlc.Querier, pool *pgxpool.Pool) *Postgres {
 	return &Postgres{
-		AuthStore:  auth.NewStore(queries),
-		UsageStore: usage.NewStore(queries),
-		queries:    queries,
-		pool:       pool,
+		AuthStore: auth.NewStore(queries),
+		queries:   queries,
+		pool:      pool,
 	}
 }
 
@@ -57,7 +53,6 @@ func (r *Postgres) WithTx(ctx context.Context, fn func(Repositories) error) erro
 
 func newRepositories(scoped *Postgres) Repositories {
 	return Repositories{
-		Usage:  scoped,
 		scoped: scoped,
 	}
 }
