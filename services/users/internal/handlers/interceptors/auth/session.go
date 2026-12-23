@@ -12,7 +12,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	chatsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/chats/usersv1connect"
 	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
@@ -35,14 +34,6 @@ var authenticatedProcedures = map[string]bool{
 	userconnect.UserServiceUpdateProfileProcedure:                            true,
 	userconnect.UserServiceListLinkedAccountsProcedure:                       true,
 	userconnect.UserServiceLinkOAuthAccountProcedure:                         true,
-	chatsconnect.ChatServiceCreateChatProcedure:                              true,
-	chatsconnect.ChatServiceGetChatProcedure:                                 true,
-	chatsconnect.ChatServiceListChatsProcedure:                               true,
-	chatsconnect.ChatServiceRenameChatProcedure:                              true,
-	chatsconnect.ChatServiceDeleteChatProcedure:                              true,
-	chatsconnect.ChatServiceSaveUserMessageProcedure:                         true,
-	chatsconnect.ChatServiceSaveAnalysisMessageProcedure:                     true,
-	chatsconnect.ChatServiceGetChatHistoryProcedure:                          true,
 	inferenceconnect.InferenceServiceDetectProcedure:                         true,
 	inferenceconnect.InferenceServiceAnalyzeDocumentProcedure:                true,
 	paymentsconnect.PaymentServiceGetSubscriptionProcedure:                   true,

@@ -3,10 +3,7 @@ import exec from "k6/execution";
 import { getRuntimeConfig, readPositiveInt, readRatio, readStages } from "../lib/config.js";
 import {
   checkReadiness,
-  createChat,
-  deleteChat,
   detect,
-  getChatHistory,
   getMe,
   getUsage,
   ingestEvent,
@@ -17,10 +14,9 @@ import {
   processBatch,
   registerUser,
   revokeSession,
-  saveUserMessage,
   sweepPayments,
 } from "../lib/connect.js";
-import { isoTime, messageContent, paddlePayload, pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
+import { isoTime, paddlePayload, pickWeighted, runSuffix, uniqueEmail } from "../lib/data.js";
 import { createDownstreamMetrics, createReadinessMetrics, createRpcMetrics, createStreamMetrics } from "../lib/metrics.js";
 import { analyzeDocument, summarizeStream } from "../lib/streaming.js";
 import { check } from "k6";
@@ -188,20 +184,6 @@ function downstreamWorkflow(config, common, sessionId, stamp) {
     if (!passed || result.timedOut) {
       streamMetrics.failures.add(1, { ...tags, status: String(result.status), code: result.errorCode || result.parseError || "malformed" });
     }
-    return;
-  }
-  if (roll < config.streamShare + (1 - config.streamShare) / 2) {
-    const created = createChat({
-      ...downstream,
-      sessionId,
-      content: messageContent(config.contentBytes),
-    });
-    if (!created.passed) {
-      return;
-    }
-    saveUserMessage({ ...downstream, sessionId, chatId: created.chatId, content: messageContent(config.contentBytes) });
-    getChatHistory({ ...downstream, sessionId, chatId: created.chatId });
-    deleteChat({ ...downstream, sessionId, chatId: created.chatId });
     return;
   }
   detect({

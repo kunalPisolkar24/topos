@@ -5,13 +5,11 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"google.golang.org/protobuf/types/known/emptypb"
 
 	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
 	paymentmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/payments"
 	inferenceclient "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/chats"
 	inferencev1 "github.com/kunalPisolkar24/detectAI/services/users/proto/inference"
 )
 
@@ -61,17 +59,6 @@ type UsageService interface {
 	Check(ctx context.Context, userID uuid.UUID) error
 	Charge(ctx context.Context, userID uuid.UUID)
 	Usage(ctx context.Context, userID uuid.UUID) (UsageView, error)
-}
-
-type ChatsService interface {
-	CreateChat(ctx context.Context, userID uuid.UUID, req *chatv1.CreateChatRequest) (*chatv1.Chat, error)
-	GetChat(ctx context.Context, userID uuid.UUID, req *chatv1.GetChatRequest) (*chatv1.Chat, error)
-	ListChats(ctx context.Context, userID uuid.UUID, req *chatv1.ListChatsRequest) (*chatv1.ListChatsResponse, error)
-	RenameChat(ctx context.Context, userID uuid.UUID, req *chatv1.RenameChatRequest) (*chatv1.ChatSummary, error)
-	DeleteChat(ctx context.Context, userID uuid.UUID, req *chatv1.DeleteChatRequest) (*emptypb.Empty, error)
-	SaveUserMessage(ctx context.Context, userID uuid.UUID, req *chatv1.SaveUserMessageRequest) (*chatv1.Message, error)
-	SaveAnalysisMessage(ctx context.Context, userID uuid.UUID, req *chatv1.SaveAnalysisMessageRequest) (*chatv1.Message, error)
-	GetChatHistory(ctx context.Context, userID uuid.UUID, req *chatv1.GetChatHistoryRequest) (*chatv1.GetChatHistoryResponse, error)
 }
 
 type InferenceService interface {

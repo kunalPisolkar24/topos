@@ -17,13 +17,6 @@ const DEFAULT_OPS = [
 ];
 
 const DOWNSTREAM_OPS = [
-  "createchat",
-  "getchat",
-  "listchats",
-  "renamechat",
-  "deletechat",
-  "saveuser",
-  "history",
   "detect",
 ];
 

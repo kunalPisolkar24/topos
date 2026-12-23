@@ -29,11 +29,11 @@ func TestDownstreamsUnsetByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if cfg.ChatsURL != "" || cfg.InferenceURL != "" {
-		t.Fatalf("expected empty downstream URLs, got chats=%q inference=%q", cfg.ChatsURL, cfg.InferenceURL)
+	if cfg.InferenceURL != "" {
+		t.Fatalf("expected empty downstream URLs, got inference=%q", cfg.InferenceURL)
 	}
-	if cfg.ChatsTimeout != 10*time.Second || cfg.InferenceTimeout != 60*time.Second {
-		t.Fatalf("unexpected default timeouts: chats=%s inference=%s", cfg.ChatsTimeout, cfg.InferenceTimeout)
+	if cfg.InferenceTimeout != 60*time.Second {
+		t.Fatalf("unexpected default timeouts: inference=%s", cfg.InferenceTimeout)
 	}
 }
 
@@ -43,20 +43,6 @@ func TestDownstreamPairing(t *testing.T) {
 		mutate  func(mapSource)
 		wantErr string
 	}{
-		{
-			name: "chats url without key",
-			mutate: func(m mapSource) {
-				m["CHATS_URL"] = "http://localhost:8091"
-			},
-			wantErr: "CHATS_API_KEY is required",
-		},
-		{
-			name: "chats key without url",
-			mutate: func(m mapSource) {
-				m["CHATS_API_KEY"] = "local-dev-chats-key-16c"
-			},
-			wantErr: "CHATS_API_KEY is set without CHATS_URL",
-		},
 		{
 			name: "short inference key",
 			mutate: func(m mapSource) {
@@ -68,8 +54,8 @@ func TestDownstreamPairing(t *testing.T) {
 		{
 			name: "unsupported scheme",
 			mutate: func(m mapSource) {
-				m["CHATS_URL"] = "ftp://localhost:8091"
-				m["CHATS_API_KEY"] = "local-dev-chats-key-16c"
+				m["INFERENCE_URL"] = "ftp://localhost:50051"
+				m["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
 			},
 			wantErr: "must be an http:// or https:// URL",
 		},
@@ -141,9 +127,6 @@ func TestUsageDailyLimit(t *testing.T) {
 
 func TestDownstreamsResolved(t *testing.T) {
 	source := baseSource()
-	source["CHATS_URL"] = "http://chats:8091"
-	source["CHATS_API_KEY"] = "local-dev-chats-key-16c"
-	source["CHATS_TIMEOUT"] = "3s"
 	source["INFERENCE_URL"] = "https://inference:50051"
 	source["INFERENCE_API_KEY"] = "local-dev-inference-key16c"
 	source["INFERENCE_TIMEOUT"] = "90s"
@@ -151,9 +134,6 @@ func TestDownstreamsResolved(t *testing.T) {
 	cfg, err := config.Resolve(source)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
-	}
-	if cfg.ChatsURL != "http://chats:8091" || cfg.ChatsAPIKey != "local-dev-chats-key-16c" || cfg.ChatsTimeout != 3*time.Second {
-		t.Fatalf("unexpected chats config: %+v", cfg)
 	}
 	if cfg.InferenceURL != "https://inference:50051" || cfg.InferenceAPIKey != "local-dev-inference-key16c" || cfg.InferenceTimeout != 90*time.Second {
 		t.Fatalf("unexpected inference config: %+v", cfg)

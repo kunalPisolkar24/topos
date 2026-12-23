@@ -13,7 +13,6 @@ const (
 	lockTTLSlack              = time.Second
 	defaultRateLimitReadMax   = 120
 	defaultRateLimitWriteMax  = 20
-	defaultChatsTimeout       = 10 * time.Second
 	defaultInferenceTimeout   = 60 * time.Second
 	defaultPaddleTimeout      = 10 * time.Second
 	defaultUsageDailyLimit    = 100

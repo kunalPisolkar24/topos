@@ -23,7 +23,7 @@ func TestNullTelemetryExercised(t *testing.T) {
 	telemetry.RecordDatastoreOp("GetUserByID", observability.DatastoreOK, time.Millisecond)
 	telemetry.RecordRateLimitRefusal("write")
 	telemetry.RecordAuthRefusal(observability.AuthRefusalAPIKey)
-	telemetry.RecordDownstream("chats", "ListChats", "ok", time.Millisecond)
+	telemetry.RecordDownstream("inference", "Detect", "ok", time.Millisecond)
 	telemetry.RecordUsageRefusal()
 	telemetry.RecordUsageCharge(false)
 

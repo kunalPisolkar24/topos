@@ -11,7 +11,7 @@ help-local:
 	@echo "  run           run the API locally on the selected plane (infra/environments/.env seeds the shell)"
 	@echo "  sqlc-install  install the pinned sqlc CLI"
 	@echo "  sqlc-generate generate Go code from migrations and queries"
-	@echo "  proto-sync    re-copy chats/inference protos and regenerate stubs"
+	@echo "  proto-sync    re-copy inference protos and regenerate stubs"
 	@echo ""
 
 tidy:
@@ -35,8 +35,6 @@ sqlc-generate:
 	$(SQLC_BIN) generate -f database/sqlc.yaml
 
 proto-sync:
-	cp ../chats/proto/chats/*.proto proto/chats/
-	sed -i 's|services/chats/proto/chats;chatv1|services/users/proto/chats;chatv1|' proto/chats/*.proto
 	mkdir -p proto/inference
 	cp ../inference/proto/inference/*.proto proto/inference/
 	sed -i 's|services/inference/proto/inference;inferencev1|services/users/proto/inference;inferencev1|' proto/inference/*.proto

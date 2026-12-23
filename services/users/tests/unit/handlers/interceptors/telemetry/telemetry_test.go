@@ -11,7 +11,7 @@ import (
 
 	telemetryintercept "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/telemetry"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/chats"
+	inferencev1 "github.com/kunalPisolkar24/detectAI/services/users/proto/inference"
 )
 
 type rpcRecord struct {
@@ -54,10 +54,10 @@ var _ connect.StreamingHandlerConn = fakeConn{}
 func TestUnaryInterceptorRecordsOutcome(t *testing.T) {
 	fake := &fakeTelemetry{}
 	interceptor := telemetryintercept.NewTelemetryInterceptor(fake)
-	req := connect.NewRequest(&chatv1.GetChatRequest{})
+	req := connect.NewRequest(&inferencev1.DetectRequest{})
 
 	okNext := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
-		return connect.NewResponse(&chatv1.Chat{}), nil
+		return connect.NewResponse(&inferencev1.DetectionResult{}), nil
 	})
 	if _, err := interceptor(okNext)(context.Background(), req); err != nil {
 		t.Fatalf("ok call: %v", err)
@@ -81,7 +81,7 @@ func TestUnaryInterceptorRecordsOutcome(t *testing.T) {
 func TestUnaryInterceptorRecordsPanicAndRepanics(t *testing.T) {
 	fake := &fakeTelemetry{}
 	interceptor := telemetryintercept.NewTelemetryInterceptor(fake)
-	req := connect.NewRequest(&chatv1.GetChatRequest{})
+	req := connect.NewRequest(&inferencev1.DetectRequest{})
 
 	panicking := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		panic("kaboom")
@@ -145,9 +145,9 @@ func TestStreamingInterceptorPanicRepanics(t *testing.T) {
 
 func TestNilTelemetryFallsBackToNull(t *testing.T) {
 	interceptor := telemetryintercept.NewTelemetryInterceptor(nil)
-	req := connect.NewRequest(&chatv1.GetChatRequest{})
+	req := connect.NewRequest(&inferencev1.DetectRequest{})
 	next := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
-		return connect.NewResponse(&chatv1.Chat{}), nil
+		return connect.NewResponse(&inferencev1.DetectionResult{}), nil
 	})
 	if _, err := interceptor(next)(context.Background(), req); err != nil {
 		t.Fatalf("nil telemetry interceptor: %v", err)
@@ -171,7 +171,7 @@ func TestStreamingInterceptorClientAndUnaryPassThrough(t *testing.T) {
 	}
 
 	unaryNext := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) { return nil, nil })
-	if _, err := interceptor.WrapUnary(unaryNext)(context.Background(), connect.NewRequest(&chatv1.GetChatRequest{})); err != nil {
+	if _, err := interceptor.WrapUnary(unaryNext)(context.Background(), connect.NewRequest(&inferencev1.DetectRequest{})); err != nil {
 		t.Fatalf("WrapUnary delegate: %v", err)
 	}
 }

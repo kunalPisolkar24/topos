@@ -60,7 +60,7 @@ func TestDownstreamMapping(t *testing.T) {
 		t.Fatalf("Downstream(nil) = %v, want nil", err)
 	}
 
-	notFound := connect.NewError(connect.CodeNotFound, errors.New("chat not found"))
+	notFound := connect.NewError(connect.CodeNotFound, errors.New("user not found"))
 	if got := apierrors.Downstream(notFound); connect.CodeOf(got) != connect.CodeNotFound {
 		t.Fatalf("not_found code = %v, want preserved", connect.CodeOf(got))
 	}

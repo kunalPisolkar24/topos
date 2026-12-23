@@ -39,9 +39,9 @@ for the smoke's budget row; for `load-e2e`, set it to the target's real write ma
 
 One transport: Connect over HTTP/1.1 (`POST {base_url}/{service}/{Procedure}`,
 `Content-Type: application/json`, `Connect-Protocol-Version: 1`). The users server is
-HTTP/1.1-only — there is no h2c/reflection listener, so unlike the chats rig there is no
-native-gRPC mode. Six services share the port: `users.v1.AuthService`, `UserService`,
-`PaymentService`, `PaymentWorkerService`, `ChatService` (facade), `InferenceService` (facade).
+HTTP/1.1-only — there is no h2c/reflection listener, so there is no
+native-gRPC mode. Five services share the port: `users.v1.AuthService`, `UserService`,
+`PaymentService`, `PaymentWorkerService`, `InferenceService` (facade).
 
 Auth is two headers: `x-api-key` on every call, plus `X-Session-Id` (the session id
 returned by Register/Login) on the authenticated procedures. The user id is derived
@@ -67,14 +67,14 @@ parser maps both to the same code.
 
 ## Downstream services (`DOWNSTREAM_SERVICES=true`)
 
-Off (default): the rig clears `CHATS_URL`/`INFERENCE_URL`, users installs its null
+Off (default): the rig clears `INFERENCE_URL`, users installs its null
 clients, and the facade rows assert the deterministic `503 unavailable` — including the
 streaming trailer error. On: `mk/load.mk` adds `compose.load.downstream.yml` with the
-`downstream` profile (chats + inference on the load network, no host ports), users'
-`CHATS_URL`/`INFERENCE_URL` point at the rig hostnames, and mongo joins the external
+`downstream` profile (inference on the load network, no host ports), users'
+`INFERENCE_URL` points at the rig hostname, and mongo joins the external
 stacks. The rig overrides the downstream API keys to the local-dev template values from
 users' own `.env.example` so the wiring is deterministic; inference also mounts
-`services/inference/models`. Both facades come together — there is no chats-only mode.
+`services/inference/models`.
 The bool must reflect how the target is actually wired: `load-e2e` with `true` against
 a stack missing a downstream fails the facade rows on purpose. Downstream ops record
 against their own metric set (`users_*_downstream_*`, `users_*_stream_*`) so inference
@@ -123,7 +123,7 @@ profile (`USERS_LOAD_MIX_*`):
   Assertions are shape-only (200 + integer counts): the payment queues are global, so
   concurrent arrivals legitimately change the counts. Environment is hard-forced to
   `sandbox` in config.
-- **downstream** (only when on) — chat lifecycle, `Detect`, or streaming
+- **downstream** (only when on) — `Detect` or streaming
   `AnalyzeDocument` (share via `USERS_LOAD_MIX_STREAM`); a streaming arrival holds its
   VU for the whole stream, so `MAX_VUs` must cover `rate × stream_duration`. Streams
   shed by downstream admission control (`resource_exhausted` trailer, zero events) are

@@ -25,7 +25,6 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 
 	authhandlers "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/auth"
-	chathandlers "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/chats"
 	inferencehandlers "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/inference"
 	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/activity"
 	clientinfo "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/interceptors/client"
@@ -37,7 +36,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
-	chatsclient "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/chats"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	inferenceclient "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
@@ -48,7 +46,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
 	authcache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth/cache"
-	chatsservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/chats"
 	inferenceservice "github.com/kunalPisolkar24/detectAI/services/users/internal/services/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/services/payments"
 	paymentscache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/payments/cache"
@@ -301,12 +298,11 @@ func NewStack(t testing.TB) *Stack {
 	cachedSubscriptions := paymentscache.NewCachedSubscriptions(paymentscache.Dependencies{Repo: repo, Store: rd.Plane.Store, Locker: rd.Plane.Locker, Policy: policy, QueryTimeout: 3 * time.Second, Flights: flights, Telemetry: telemetry})
 	paymentService := payments.NewPaymentService(payments.Dependencies{Tx: repo, Events: repo, Subscriptions: cachedSubscriptions, SubscriptionsWriter: repo, Transactions: repo, Methods: repo, Addresses: repo, Paddle: paddle.Null{}, Cache: cachedUsers, SubscriptionCache: cachedSubscriptions, Telemetry: telemetry, Environment: "production"})
 	usageService := usageservice.NewService(usageservice.Dependencies{Counter: repo, Subscriptions: cachedSubscriptions, DailyLimit: 100, Telemetry: telemetry, Environment: "production"})
-	chatsService := chatsservice.NewService(chatsservice.Dependencies{Client: chatsclient.Null{}})
 	inferenceService := inferenceservice.NewService(inferenceservice.Dependencies{Client: inferenceclient.Null{}, Gate: usageService})
 
 	discard := zap.NewNop()
 	rateLimiter := ratelimit.NewRateLimiter(rd.Plane.Limiter, ratelimit.Limits{Read: 100000, Write: 100000}, discard, telemetry)
-	engine := router.New(router.Dependencies{Database: pg.Client, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, Usage: usageService, OAuth: oauthService}), Payment: paymenthandlers.NewPayment(paymenthandlers.Dependencies{Payments: paymentService}), PaymentWorker: paymenthandlers.NewWorker(paymenthandlers.Dependencies{Payments: paymentService}), Chat: chathandlers.NewChat(chathandlers.Dependencies{Chats: chatsService}), Inference: inferencehandlers.NewInference(inferencehandlers.Dependencies{Inference: inferenceService}), APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientinfo.NewClientInfoInterceptor(), ClientInfoStreaming: clientinfo.NewClientInfoStreamingInterceptor(), Activity: activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour}), Telemetry: telemetry, Logger: discard})
+	engine := router.New(router.Dependencies{Database: pg.Client, Auth: authhandlers.NewAuth(authhandlers.Dependencies{Auth: authService, OAuth: oauthService}), User: authhandlers.NewUser(authhandlers.UserDependencies{Users: userService, Usage: usageService, OAuth: oauthService}), Payment: paymenthandlers.NewPayment(paymenthandlers.Dependencies{Payments: paymentService}), PaymentWorker: paymenthandlers.NewWorker(paymenthandlers.Dependencies{Payments: paymentService}), Inference: inferencehandlers.NewInference(inferencehandlers.Dependencies{Inference: inferenceService}), APIKey: TestAPIKey, Sessions: cachedSessions, RateLimiter: rateLimiter, ClientInfo: clientinfo.NewClientInfoInterceptor(), ClientInfoStreaming: clientinfo.NewClientInfoStreamingInterceptor(), Activity: activity.NewSessionActivityInterceptor(activity.Dependencies{Touch: repo, Cache: rd.Plane.Store, Logger: discard, SessionTTL: 7 * 24 * time.Hour, SessionMaxLifetime: 14 * 24 * time.Hour}), Telemetry: telemetry, Logger: discard})
 
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)

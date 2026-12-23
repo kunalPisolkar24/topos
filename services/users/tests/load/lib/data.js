@@ -20,26 +20,9 @@ export function uniqueEmail(suffix, label) {
   return `load-${suffix}-${label}@example.com`;
 }
 
-export function chatTitle() {
-  return `Load chat ${randomString(8)}`;
-}
-
-// A message body of roughly the requested size (ASCII only, so framed
-// streaming payloads stay byte-accurate).
-export function messageContent(bytes) {
-  const filler = "load message payload ";
-  const body = filler.repeat(Math.ceil(bytes / filler.length)).slice(0, bytes);
-  return `${body}${randomString(8)}`;
-}
-
 // One character past the service's password bound: Register answers 400.
 export function oversizedPassword() {
   return "x".repeat(1025);
-}
-
-// One character past the chats service's content bound: answers 400 downstream.
-export function oversizedContent() {
-  return "x".repeat(100001);
 }
 
 export function isoTime(ms) {

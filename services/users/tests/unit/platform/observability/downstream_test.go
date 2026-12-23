@@ -49,7 +49,7 @@ var _ connect.StreamingClientConn = (*fakeClientConn)(nil)
 
 func TestDownstreamInterceptorUnaryRecords(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "chats")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "paddle")
 
 	next := connect.UnaryFunc(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
@@ -58,7 +58,7 @@ func TestDownstreamInterceptorUnaryRecords(t *testing.T) {
 	if _, err := interceptor.WrapUnary(next)(context.Background(), req); err == nil {
 		t.Fatal("expected downstream error")
 	}
-	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "chats", procedure: "", code: "unavailable"}) {
+	if len(recorder.downstream) != 1 || recorder.downstream[0] != (downstreamCall{service: "paddle", procedure: "", code: "unavailable"}) {
 		t.Fatalf("downstream = %+v, want one unavailable call", recorder.downstream)
 	}
 }
@@ -94,7 +94,7 @@ func TestDownstreamInterceptorStreamingRecordsOnEOF(t *testing.T) {
 
 func TestDownstreamInterceptorStreamingPassThroughs(t *testing.T) {
 	recorder := &downstreamRecorder{}
-	interceptor := observability.NewDownstreamClientInterceptor(recorder, "chats")
+	interceptor := observability.NewDownstreamClientInterceptor(recorder, "inference")
 
 	handler := connect.StreamingHandlerFunc(func(context.Context, connect.StreamingHandlerConn) error { return nil })
 	if got := interceptor.WrapStreamingHandler(handler); got == nil {

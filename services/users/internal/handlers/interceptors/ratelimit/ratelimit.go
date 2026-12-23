@@ -16,7 +16,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	chatsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/chats/usersv1connect"
 	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	userconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/user/usersv1connect"
 )
@@ -35,14 +34,6 @@ var scopeByProcedure = map[string]scope{
 	userconnect.UserServiceUpdateProfileProcedure:             scopeWrite,
 	userconnect.UserServiceListLinkedAccountsProcedure:        scopeRead,
 	userconnect.UserServiceLinkOAuthAccountProcedure:          scopeWrite,
-	chatsconnect.ChatServiceCreateChatProcedure:               scopeWrite,
-	chatsconnect.ChatServiceGetChatProcedure:                  scopeRead,
-	chatsconnect.ChatServiceListChatsProcedure:                scopeRead,
-	chatsconnect.ChatServiceRenameChatProcedure:               scopeWrite,
-	chatsconnect.ChatServiceDeleteChatProcedure:               scopeWrite,
-	chatsconnect.ChatServiceSaveUserMessageProcedure:          scopeWrite,
-	chatsconnect.ChatServiceSaveAnalysisMessageProcedure:      scopeWrite,
-	chatsconnect.ChatServiceGetChatHistoryProcedure:           scopeRead,
 	inferenceconnect.InferenceServiceDetectProcedure:          scopeWrite,
 	inferenceconnect.InferenceServiceAnalyzeDocumentProcedure: scopeWrite,
 }

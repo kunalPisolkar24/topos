@@ -142,9 +142,9 @@ func TestObservabilityGate(t *testing.T) {
 
 	t.Run("downstream URL without key fails", func(t *testing.T) {
 		source := baseSource()
-		source["CHATS_URL"] = "http://localhost:8091"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "CHATS_API_KEY") {
-			t.Fatalf("Resolve error = %v, want CHATS_API_KEY error", err)
+		source["INFERENCE_URL"] = "http://localhost:50051"
+		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_API_KEY") {
+			t.Fatalf("Resolve error = %v, want INFERENCE_API_KEY error", err)
 		}
 	})
 
@@ -216,11 +216,11 @@ func TestObservabilityGate(t *testing.T) {
 		}
 	})
 
-	t.Run("malformed chats timeout fails", func(t *testing.T) {
+	t.Run("malformed inference timeout fails", func(t *testing.T) {
 		source := baseSource()
-		source["CHATS_TIMEOUT"] = "soon"
-		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "CHATS_TIMEOUT") {
-			t.Fatalf("Resolve error = %v, want CHATS_TIMEOUT error", err)
+		source["INFERENCE_TIMEOUT"] = "soon"
+		if _, err := config.Resolve(source); err == nil || !strings.Contains(err.Error(), "INFERENCE_TIMEOUT") {
+			t.Fatalf("Resolve error = %v, want INFERENCE_TIMEOUT error", err)
 		}
 	})
 

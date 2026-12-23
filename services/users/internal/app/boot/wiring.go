@@ -13,7 +13,6 @@ import (
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/chats"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/inference"
 	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/paddle"
@@ -29,7 +28,6 @@ type dependencies struct {
 	plane           setup.Plane
 	verifier        *oauth.Verifier
 	locator         geo.Locator
-	chatsClient     chats.Client
 	inferenceClient inference.Client
 	paddleClient    paddle.Client
 	telemetry       observability.Telemetry
@@ -58,10 +56,6 @@ func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycl
 	if err != nil {
 		return nil, err
 	}
-	chatsClient, err := newChatsClient(cfg, telemetry)
-	if err != nil {
-		return nil, err
-	}
 	inferenceClient, err := newInferenceClient(cfg, telemetry)
 	if err != nil {
 		return nil, err
@@ -78,23 +72,11 @@ func newDependencies(ctx context.Context, cfg config.Config, lifecycle *lifecycl
 		plane:           plane,
 		verifier:        verifier,
 		locator:         locator,
-		chatsClient:     chatsClient,
 		inferenceClient: inferenceClient,
 		paddleClient:    paddleClient,
 		telemetry:       telemetry,
 		logger:          logger,
 	}, nil
-}
-
-func newChatsClient(cfg config.Config, telemetry observability.Telemetry) (chats.Client, error) {
-	if cfg.ChatsURL == "" {
-		return chats.Null{}, nil
-	}
-	client, err := chats.New(cfg.ChatsURL, cfg.ChatsAPIKey, cfg.ChatsTimeout, telemetry)
-	if err != nil {
-		return nil, fmt.Errorf("boot: chats client: %w", err)
-	}
-	return client, nil
 }
 
 func newInferenceClient(cfg config.Config, telemetry observability.Telemetry) (inference.Client, error) {

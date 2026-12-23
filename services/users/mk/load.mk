@@ -1,5 +1,5 @@
 # Load rig: infra/environments/.env.load is the single lever; its SCENARIO line picks the script
-# and its DOWNSTREAM_SERVICES line decides whether the chats/inference profile joins the rig.
+# and its DOWNSTREAM_SERVICES line decides whether the inference profile joins the rig.
 
 LOAD_ENV_FILE := infra/environments/.env.load
 LOAD_ENV_EXAMPLE := infra/environments/.env.load.example
@@ -40,7 +40,7 @@ help-load:
 	@echo "  load-test    container rig: users + k6 on an isolated network (postgres and redis are the running local stacks; mongo joins when DOWNSTREAM_SERVICES=true)"
 	@echo "  load-e2e     k6 only, against whatever the file's API_URL names"
 	@echo "  load-down    remove the rig and the e2e-run leftovers"
-	@echo "  the file's SCENARIO line picks the script; DOWNSTREAM_SERVICES=true adds the chats/inference facades"
+	@echo "  the file's SCENARIO line picks the script; DOWNSTREAM_SERVICES=true adds the inference facade"
 	@echo ""
 
 load-env:

@@ -39,9 +39,6 @@ type Config struct {
 	RateLimitWriteMax         int
 	GeoTrackingEnabled        bool
 	IPGeolocationAPIKey       string
-	ChatsURL                  string
-	ChatsAPIKey               string
-	ChatsTimeout              time.Duration
 	InferenceURL              string
 	InferenceAPIKey           string
 	InferenceTimeout          time.Duration
@@ -70,7 +67,6 @@ func Resolve(source Source) (Config, error) {
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitWriteMax:  defaultRateLimitWriteMax,
-		ChatsTimeout:       defaultChatsTimeout,
 		InferenceTimeout:   defaultInferenceTimeout,
 		PaddleTimeout:      defaultPaddleTimeout,
 		UsageDailyLimit:    defaultUsageDailyLimit,
@@ -422,13 +418,7 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 }
 
 func resolveDownstreams(source Source, cfg *Config) error {
-	if err := resolveDownstream(source, "CHATS_URL", "CHATS_API_KEY", &cfg.ChatsURL, &cfg.ChatsAPIKey); err != nil {
-		return err
-	}
 	if err := resolveDownstream(source, "INFERENCE_URL", "INFERENCE_API_KEY", &cfg.InferenceURL, &cfg.InferenceAPIKey); err != nil {
-		return err
-	}
-	if err := resolveDuration(source, "CHATS_TIMEOUT", &cfg.ChatsTimeout); err != nil {
 		return err
 	}
 	return resolveDuration(source, "INFERENCE_TIMEOUT", &cfg.InferenceTimeout)

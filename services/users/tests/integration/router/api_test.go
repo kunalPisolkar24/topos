@@ -10,11 +10,9 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/chats"
 	inferencev1 "github.com/kunalPisolkar24/detectAI/services/users/proto/inference"
 	authv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth"
 	authconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/auth/usersv1connect"
-	chatsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/chats/usersv1connect"
 	inferenceconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/inference/usersv1connect"
 	paymentsv1 "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments"
 	paymentsconnect "github.com/kunalPisolkar24/detectAI/services/users/proto/users/payments/usersv1connect"
@@ -42,10 +40,6 @@ func (s stack) users() userconnect.UserServiceClient {
 
 func (s stack) paymentWorker() paymentsconnect.PaymentWorkerServiceClient {
 	return paymentsconnect.NewPaymentWorkerServiceClient(s.http, s.baseURL)
-}
-
-func (s stack) chats() chatsconnect.ChatServiceClient {
-	return chatsconnect.NewChatServiceClient(s.http, s.baseURL)
 }
 
 func (s stack) inference() inferenceconnect.InferenceServiceClient {
@@ -212,11 +206,6 @@ func TestFacadesWithoutDownstreamConfigured(t *testing.T) {
 	s := newStack(t)
 	ctx := context.Background()
 	sessionID := registerUser(t, s, "facade@example.com")
-
-	listReq := withAuth(connect.NewRequest(&chatv1.ListChatsRequest{}), sessionID)
-	if _, err := s.chats().ListChats(ctx, listReq); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("ListChats error = %v, want unavailable (null chats client)", err)
-	}
 
 	detectReq := withAuth(connect.NewRequest(&inferencev1.DetectRequest{Text: "hello", ModelId: "spark"}), sessionID)
 	if _, err := s.inference().Detect(ctx, detectReq); connect.CodeOf(err) != connect.CodeUnavailable {

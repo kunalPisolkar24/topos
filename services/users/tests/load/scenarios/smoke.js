@@ -3,37 +3,28 @@ import { check, fail } from "k6";
 import { getRuntimeConfig } from "../lib/config.js";
 import {
   SERVICES,
-  chatIds,
   checkHealth,
-  createChat,
-  deleteChat,
   detect,
   expectIngestRejection,
   expectMalformedJson,
   expectRejection,
-  getChat,
-  getChatHistory,
   getMe,
   getMeBudgetProbe,
   getUsage,
   ingestEvent,
-  listChats,
   listSessions,
   loginUser,
   logoutAll,
   logoutUser,
-  messageIds,
   oauthBudgetProbe,
   paymentCleanup,
   processBatch,
   registerUser,
-  renameChat,
   revokeSession,
-  saveUserMessage,
   sweepPayments,
   userCleanup,
 } from "../lib/connect.js";
-import { chatTitle, isoTime, messageContent, oversizedContent, oversizedPassword, paddlePayload, runSuffix, uniqueEmail } from "../lib/data.js";
+import { isoTime, oversizedPassword, paddlePayload, runSuffix, uniqueEmail } from "../lib/data.js";
 import { createDownstreamMetrics, createExpectationMetrics, createRpcMetrics, createStreamMetrics } from "../lib/metrics.js";
 import { analyzeDocument, evaluateStream } from "../lib/streaming.js";
 
@@ -534,72 +525,6 @@ export default function (data) {
     const regD = mustRegister(emailD, "Smoke register D");
     const sessionD = regD.sessionId;
 
-    const created = must(
-      createChat({ ...downstreamCommon, sessionId: sessionD, content: messageContent(config.contentBytes) }),
-      "Smoke facade CreateChat",
-    );
-    const chatId = created.chatId;
-    const saved = must(
-      saveUserMessage({ ...downstreamCommon, sessionId: sessionD, chatId, content: messageContent(config.contentBytes) }),
-      "Smoke facade SaveUserMessage",
-    );
-    const fetched = must(getChat({ ...downstreamCommon, sessionId: sessionD, chatId }), "Smoke facade GetChat");
-    if (!messageIds(fetched.res).includes(saved.messageId)) {
-      fail("Smoke facade GetChat did not carry the saved message");
-    }
-    const history = must(getChatHistory({ ...downstreamCommon, sessionId: sessionD, chatId }), "Smoke facade GetChatHistory");
-    if (!messageIds(history.res).includes(saved.messageId)) {
-      fail("Smoke facade history did not carry the saved message");
-    }
-    const listed = must(listChats({ ...downstreamCommon, sessionId: sessionD }), "Smoke facade ListChats");
-    if (!chatIds(listed.res).includes(chatId)) {
-      fail("Smoke facade list did not carry the chat");
-    }
-    const title = chatTitle();
-    must(renameChat({ ...downstreamCommon, sessionId: sessionD, chatId, title }), "Smoke facade RenameChat");
-
-    const foreign = expectRejection({
-      ...expectCommon,
-      service: SERVICES.CHAT,
-      method: "GetChat",
-      body: { chat_id: chatId },
-      sessionId: sessionB,
-      expectedStatus: 404,
-      expectedCode: "not_found",
-      op: "getchat",
-    });
-    if (!foreign.passed) {
-      fail(`Smoke facade foreign GetChat answered status=${foreign.status} code=${foreign.code}`);
-    }
-    const oversized = expectRejection({
-      ...expectCommon,
-      service: SERVICES.CHAT,
-      method: "SaveUserMessage",
-      body: { chat_id: chatId, content: oversizedContent() },
-      sessionId: sessionD,
-      expectedStatus: 400,
-      expectedCode: "invalid_argument",
-      op: "saveuser",
-    });
-    if (!oversized.passed) {
-      fail(`Smoke facade oversized content answered status=${oversized.status} code=${oversized.code}`);
-    }
-
-    must(deleteChat({ ...downstreamCommon, sessionId: sessionD, chatId }), "Smoke facade DeleteChat");
-    const gone = expectRejection({
-      ...expectCommon,
-      service: SERVICES.CHAT,
-      method: "GetChat",
-      body: { chat_id: chatId },
-      sessionId: sessionD,
-      expectedStatus: 404,
-      expectedCode: "not_found",
-      op: "getchat",
-    });
-    if (!gone.passed) {
-      fail(`Smoke facade delete left the chat readable: status=${gone.status} code=${gone.code}`);
-    }
-
     // Inference: negatives first (no usage charged), then counted successes.
     const emptyDetect = expectRejection({
       ...expectCommon,
@@ -649,19 +574,6 @@ export default function (data) {
       fail(`Smoke usage after stream dailyCount=${usageD.dailyCount}, want 2`);
     }
   } else {
-    const noChats = expectRejection({
-      ...expectCommon,
-      service: SERVICES.CHAT,
-      method: "ListChats",
-      body: { limit: 50 },
-      sessionId: sessionB,
-      expectedStatus: 503,
-      expectedCode: "unavailable",
-      op: "listchats",
-    });
-    if (!noChats.passed) {
-      fail(`Smoke ListChats without downstream answered status=${noChats.status} code=${noChats.code}`);
-    }
     const noDetect = expectRejection({
       ...expectCommon,
       service: SERVICES.INFERENCE,

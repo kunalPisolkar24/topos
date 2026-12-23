@@ -7,7 +7,6 @@ const AUTH = "users.v1.AuthService";
 const USER = "users.v1.UserService";
 const PAYMENT = "users.v1.PaymentService";
 const PAYMENT_WORKER = "users.v1.PaymentWorkerService";
-const CHAT = "users.v1.ChatService";
 const INFERENCE = "users.v1.InferenceService";
 
 export function bodyObject(res) {
@@ -542,151 +541,6 @@ export function paymentCleanup({ baseUrl, apiKey, olderThan, batchLimit, timeout
   return result;
 }
 
-// --- ChatService facade (downstream) ---------------------------------------
-
-export function createChat({ baseUrl, apiKey, sessionId, content, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: CHAT,
-    method: "CreateChat",
-    body: { initial_message: content },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "createchat",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries a chat id": (r) => jsonString(r, "id") !== "",
-    },
-  });
-  result.chatId = result.passed ? jsonString(result.res, "id") : null;
-  return result;
-}
-
-export function saveUserMessage({ baseUrl, apiKey, sessionId, chatId, content, timeout, timeoutMs, metrics, scenario }) {
-  const result = call({
-    baseUrl,
-    service: CHAT,
-    method: "SaveUserMessage",
-    body: { chat_id: chatId, content },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "saveuser",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries a message id": (r) => jsonString(r, "id") !== "",
-    },
-  });
-  result.messageId = result.passed ? jsonString(result.res, "id") : null;
-  return result;
-}
-
-export function getChat({ baseUrl, apiKey, sessionId, chatId, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: CHAT,
-    method: "GetChat",
-    body: { chat_id: chatId },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "getchat",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries the chat id": (r) => jsonString(r, "id") === chatId,
-    },
-  });
-}
-
-export function getChatHistory({ baseUrl, apiKey, sessionId, chatId, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: CHAT,
-    method: "GetChatHistory",
-    body: { chat_id: chatId, limit: 50 },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "history",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries messages": (r) => arrayField(r, "messages") !== null,
-    },
-  });
-}
-
-export function listChats({ baseUrl, apiKey, sessionId, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: CHAT,
-    method: "ListChats",
-    body: { limit: 50 },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "listchats",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries chats": (r) => arrayField(r, "chats") !== null,
-    },
-  });
-}
-
-export function renameChat({ baseUrl, apiKey, sessionId, chatId, title, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: CHAT,
-    method: "RenameChat",
-    body: { chat_id: chatId, title },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "renamechat",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-      "carries the new title": (r) => jsonString(r, "title") === title,
-    },
-  });
-}
-
-export function deleteChat({ baseUrl, apiKey, sessionId, chatId, timeout, timeoutMs, metrics, scenario }) {
-  return call({
-    baseUrl,
-    service: CHAT,
-    method: "DeleteChat",
-    body: { chat_id: chatId },
-    apiKey,
-    sessionId,
-    timeout,
-    timeoutMs,
-    metrics,
-    scenario,
-    op: "deletechat",
-    checks: {
-      "status is 200": (r) => r.status === 200,
-    },
-  });
-}
-
 // --- InferenceService facade (downstream) ----------------------------------
 
 export function detect({ baseUrl, apiKey, sessionId, text, modelId, timeout, timeoutMs, metrics, scenario }) {
@@ -739,15 +593,5 @@ export function checkReadiness({ baseUrl, timeout, metrics, scenario }) {
   return { res, ready };
 }
 
-export function chatIds(res) {
-  const chats = arrayField(res, "chats");
-  return chats ? chats.map((chat) => chat && chat.id).filter(Boolean) : [];
-}
-
-export function messageIds(res) {
-  const messages = arrayField(res, "messages");
-  return messages ? messages.map((message) => message && message.id).filter(Boolean) : [];
-}
-
 // Service name constants for expectRejection rows.
-export const SERVICES = { AUTH, USER, PAYMENT, PAYMENT_WORKER, CHAT, INFERENCE };
+export const SERVICES = { AUTH, USER, PAYMENT, PAYMENT_WORKER, INFERENCE };
