@@ -1,0 +1,41 @@
+name: Infra
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - staging
+    paths:
+      - "iac/infra/**"
+      - ".github/workflows/infra.yaml"
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - "iac/infra/**"
+      - ".github/workflows/infra.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: fmt / validate / test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: iac/infra
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Offline checks (fmt / init / validate / test)
+        run: make fmt init validate test

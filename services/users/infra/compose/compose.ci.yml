@@ -1,4 +1,4 @@
 services:
   users:
-    image: kunalpisolkar/detect-ai-users:ci
+    image: kunalpisolkar/topos-user:ci
     pull_policy: never
