@@ -5,8 +5,10 @@
 .env.ha-test
 node_modules
 containers/
-# Terraform (iac/infra)
+# Terraform (iac/infra, iac/config)
 iac/infra/terraform/.terraform/
 *.tfstate
 *.tfstate.*
 iac/infra/terraform/backend.prod.hcl
+iac/config/terraform/.terraform/
+iac/config/terraform/backend.prod.hcl
