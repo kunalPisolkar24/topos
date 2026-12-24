@@ -149,6 +149,48 @@ func TestDecodeListCursorRejectsAnIncompleteKey(t *testing.T) {
 	}
 }
 
+func TestRoleValid(t *testing.T) {
+	for role, want := range map[chatmodels.Role]bool{
+		chatmodels.RoleUser:      true,
+		chatmodels.RoleAssistant: true,
+		"":                       false,
+		"system":                 false,
+		"USER":                   false,
+	} {
+		if got := role.Valid(); got != want {
+			t.Errorf("Role(%q).Valid() = %v, want %v", role, got, want)
+		}
+	}
+}
+
+func TestMessageSameAs(t *testing.T) {
+	base := chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: []string{"post-1", "post-2"}}
+	for name, tc := range map[string]struct {
+		other chatmodels.Message
+		want  bool
+	}{
+		"an identical message matches":         {other: base, want: true},
+		"missing citations do not match":       {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer"}},
+		"duplicate citations match normalized": {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: []string{"post-1", "post-1", " post-2 "}}, want: true},
+		"different content does not match":     {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "other", CitedPostIDs: base.CitedPostIDs}},
+		"different role does not match":        {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleUser, Content: "answer", CitedPostIDs: base.CitedPostIDs}},
+		"different chat does not match":        {other: chatmodels.Message{ChatID: "chat-2", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: base.CitedPostIDs}},
+		"reordered citations do not match":     {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: []string{"post-2", "post-1"}}},
+		"a missing citation does not match":    {other: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: []string{"post-1"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := base.SameAs(tc.other); got != tc.want {
+				t.Errorf("SameAs(%+v) = %v, want %v", tc.other, got, tc.want)
+			}
+		})
+	}
+
+	uncited := chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer"}
+	if !uncited.SameAs(chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "answer", CitedPostIDs: []string{}}) {
+		t.Error("nil citations and empty citations should match")
+	}
+}
+
 func TestClampHistoryLimit(t *testing.T) {
 	for name, tc := range map[string]struct {
 		limit int

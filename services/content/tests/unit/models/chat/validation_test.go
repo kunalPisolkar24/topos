@@ -1,6 +1,8 @@
 package models_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,16 +13,16 @@ func userMessage(content string) chatmodels.Message {
 	return chatmodels.Message{ID: "m1", ChatID: "chat-1", Role: chatmodels.RoleUser, Content: content}
 }
 
-func analysisMessage(mutate func(*chatmodels.Analysis)) chatmodels.Message {
-	payload := &chatmodels.Analysis{State: chatmodels.StateRunning, Model: chatmodels.ModelSpark, SourceMessageID: "m-src"}
-	if mutate != nil {
-		mutate(payload)
-	}
-	return chatmodels.Message{ID: "a1", ChatID: "chat-1", Role: chatmodels.RoleAssistant, Analysis: payload}
+func assistantMessage(content string, citedPostIDs ...string) chatmodels.Message {
+	return chatmodels.Message{ID: "a1", ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: content, CitedPostIDs: citedPostIDs}
 }
 
-func completedResult() *chatmodels.AnalysisResult {
-	return &chatmodels.AnalysisResult{Label: chatmodels.LabelAI, Confidence: 0.9, Scores: chatmodels.Scores{AI: 0.9, Human: 0.1}}
+func citedPostIDs(count int) []string {
+	ids := make([]string, count)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("post-%d", i+1)
+	}
+	return ids
 }
 
 func assertPayload(t *testing.T, err error, want string) {
@@ -72,7 +74,7 @@ func TestValidateUserMessage(t *testing.T) {
 		"a missing chat id fails":           {msg: chatmodels.Message{Role: chatmodels.RoleUser, Content: "hi"}, wantErr: "chat_id must not be empty"},
 		"the assistant role fails":          {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "hi"}, wantErr: `role must be "user" on a user message`},
 		"an unset role fails":               {msg: chatmodels.Message{ChatID: "chat-1", Content: "hi"}, wantErr: `role must be "user" on a user message`},
-		"an analysis payload fails":         {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleUser, Content: "hi", Analysis: &chatmodels.Analysis{}}, wantErr: "analysis must be unset on a user message"},
+		"citations on a user message fail":  {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleUser, Content: "hi", CitedPostIDs: []string{"post-1"}}, wantErr: "cited_post_ids must be unset on a user message"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			assertPayload(t, tc.msg.ValidateUser(), tc.wantErr)
@@ -80,26 +82,45 @@ func TestValidateUserMessage(t *testing.T) {
 	}
 }
 
-func TestValidateAnalysisMessage(t *testing.T) {
+func TestValidateAssistantMessage(t *testing.T) {
 	for name, tc := range map[string]struct {
 		msg     chatmodels.Message
 		wantErr string
 	}{
-		"a running save serves":            {msg: analysisMessage(nil)},
-		"a completed save serves":          {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = chatmodels.StateCompleted; a.Result = completedResult() })},
-		"a failed save serves":             {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = chatmodels.StateFailed; a.Error = "boom" })},
-		"a cancelled save serves":          {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = chatmodels.StateCancelled })},
-		"the user role fails":              {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleUser, Analysis: &chatmodels.Analysis{}}, wantErr: `role must be "assistant" on an analysis message`},
-		"content on the message fails":     {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant, Content: "hi", Analysis: &chatmodels.Analysis{State: chatmodels.StateRunning, Model: chatmodels.ModelSpark, SourceMessageID: "m-src"}}, wantErr: "content must be empty on an analysis message"},
-		"a missing analysis payload fails": {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleAssistant}, wantErr: "analysis is required on an analysis message"},
-		"a missing source message fails":   {msg: analysisMessage(func(a *chatmodels.Analysis) { a.SourceMessageID = " " }), wantErr: "source_message_id must not be empty"},
-		"an unknown state fails":           {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = "weird" }), wantErr: `state must be running, completed, failed, or cancelled; got "weird"`},
-		"an unknown model fails":           {msg: analysisMessage(func(a *chatmodels.Analysis) { a.Model = "gpt" }), wantErr: `model must be spark or flare; got "gpt"`},
-		"completed without a result fails": {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = chatmodels.StateCompleted }), wantErr: "result is required when the state is completed"},
-		"failed without an error fails":    {msg: analysisMessage(func(a *chatmodels.Analysis) { a.State = chatmodels.StateFailed }), wantErr: "error is required when the state is failed"},
+		"a cited answer serves":           {msg: assistantMessage("grounded answer", "post-1", "post-2")},
+		"an uncited answer serves":        {msg: assistantMessage("plain answer")},
+		"the exact content bound serves":  {msg: assistantMessage(strings.Repeat("a", chatmodels.MaxContentLen))},
+		"duplicate citations serve":       {msg: assistantMessage("answer", "post-1", "post-1", " post-2 ")},
+		"the exact citation bound serves": {msg: assistantMessage("answer", citedPostIDs(chatmodels.MaxCitedPostIDs)...)},
+		"over the citation bound fails":   {msg: assistantMessage("answer", citedPostIDs(chatmodels.MaxCitedPostIDs+1)...), wantErr: fmt.Sprintf("cited_post_ids must list at most %d posts", chatmodels.MaxCitedPostIDs)},
+		"an empty content fails":          {msg: assistantMessage(""), wantErr: "content must not be empty"},
+		"a whitespace content fails":      {msg: assistantMessage("   "), wantErr: "content must not be empty"},
+		"over the content bound fails":    {msg: assistantMessage(strings.Repeat("a", chatmodels.MaxContentLen+1)), wantErr: fmt.Sprintf("content must be at most %d characters", chatmodels.MaxContentLen)},
+		"the user role fails":             {msg: chatmodels.Message{ChatID: "chat-1", Role: chatmodels.RoleUser, Content: "hi"}, wantErr: `role must be "assistant" on an assistant message`},
+		"an unset role fails":             {msg: chatmodels.Message{ChatID: "chat-1", Content: "hi"}, wantErr: `role must be "assistant" on an assistant message`},
+		"a missing chat id fails":         {msg: chatmodels.Message{Role: chatmodels.RoleAssistant, Content: "hi"}, wantErr: "chat_id must not be empty"},
+		"a blank citation entry fails":    {msg: assistantMessage("answer", "post-1", "  "), wantErr: "cited_post_ids entries must not be empty"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assertPayload(t, tc.msg.ValidateAnalysis(), tc.wantErr)
+			assertPayload(t, tc.msg.ValidateAssistant(), tc.wantErr)
+		})
+	}
+}
+
+func TestNormalizeCitedPostIDs(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ids  []string
+		want []string
+	}{
+		"nothing in, nothing out":      {ids: nil},
+		"blanks drop out":              {ids: []string{"", "  "}},
+		"ids trim in first-seen order": {ids: []string{" post-2 ", "post-1", "post-2"}, want: []string{"post-2", "post-1"}},
+		"a clean list rides unchanged": {ids: []string{"post-1", "post-2"}, want: []string{"post-1", "post-2"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := chatmodels.NormalizeCitedPostIDs(tc.ids); !slices.Equal(got, tc.want) {
+				t.Errorf("NormalizeCitedPostIDs(%q) = %q, want %q", tc.ids, got, tc.want)
+			}
 		})
 	}
 }

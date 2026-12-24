@@ -7,10 +7,7 @@ import (
 )
 
 func ValidateChatTitle(title string) error {
-	if err := nonEmpty("title", title); err != nil {
-		return err
-	}
-	return bounded("title", title, MaxTitleLen)
+	return validateText("title", title, MaxTitleLen)
 }
 
 func ValidateChatID(chatID string) error {
@@ -18,66 +15,99 @@ func ValidateChatID(chatID string) error {
 }
 
 func ValidateContent(content string) error {
-	if err := nonEmpty("content", content); err != nil {
-		return err
-	}
-	return bounded("content", content, MaxContentLen)
+	return validateText("content", content, MaxContentLen)
 }
 
 func (msg Message) ValidateUser() error {
-	if err := ValidateChatID(msg.ChatID); err != nil {
+	if err := msg.checkEnvelope(RoleUser, "a user message"); err != nil {
 		return err
 	}
-	if msg.Role != RoleUser {
-		return &ValidationError{Field: "role", Reason: fmt.Sprintf("must be %q on a user message; got %q", RoleUser, msg.Role)}
-	}
-	if msg.Analysis != nil {
-		return &ValidationError{Field: "analysis", Reason: "must be unset on a user message"}
+	if len(msg.CitedPostIDs) > 0 {
+		return newValidationError("cited_post_ids", "must be unset on a user message")
 	}
 	return ValidateContent(msg.Content)
 }
 
-func (msg Message) ValidateAnalysis() error {
+func (msg Message) ValidateAssistant() error {
+	if err := msg.checkEnvelope(RoleAssistant, "an assistant message"); err != nil {
+		return err
+	}
+	if err := ValidateContent(msg.Content); err != nil {
+		return err
+	}
+	return validateCitedPostIDs(msg.CitedPostIDs)
+}
+
+// checkEnvelope is the shared start of both message validators: the chat id
+// must be present and the role must be the one the validator is for.
+func (msg Message) checkEnvelope(want Role, where string) error {
 	if err := ValidateChatID(msg.ChatID); err != nil {
 		return err
 	}
-	if msg.Role != RoleAssistant {
-		return &ValidationError{Field: "role", Reason: fmt.Sprintf("must be %q on an analysis message; got %q", RoleAssistant, msg.Role)}
-	}
-	if msg.Content != "" {
-		return &ValidationError{Field: "content", Reason: "must be empty on an analysis message"}
-	}
-	if msg.Analysis == nil {
-		return &ValidationError{Field: "analysis", Reason: "is required on an analysis message"}
-	}
-	if err := nonEmpty("source_message_id", msg.Analysis.SourceMessageID); err != nil {
-		return err
-	}
-	if !msg.Analysis.State.Valid() {
-		return &ValidationError{Field: "state", Reason: fmt.Sprintf("must be running, completed, failed, or cancelled; got %q", msg.Analysis.State)}
-	}
-	if msg.Analysis.Model != ModelSpark && msg.Analysis.Model != ModelFlare {
-		return &ValidationError{Field: "model", Reason: fmt.Sprintf("must be spark or flare; got %q", msg.Analysis.Model)}
-	}
-	if msg.Analysis.State == StateCompleted && msg.Analysis.Result == nil {
-		return &ValidationError{Field: "result", Reason: "is required when the state is completed"}
-	}
-	if msg.Analysis.State == StateFailed && msg.Analysis.Error == "" {
-		return &ValidationError{Field: "error", Reason: "is required when the state is failed"}
+	if msg.Role != want {
+		return newValidationError("role", fmt.Sprintf("must be %q on %s; got %q", want, where, msg.Role))
 	}
 	return nil
 }
 
+// NormalizeCitedPostIDs trims each id, drops blanks, and removes duplicates
+// while preserving first-seen order, so a stored message carries each cited
+// post exactly once. It returns nil when nothing survives.
+func NormalizeCitedPostIDs(ids []string) []string {
+	normalized, _ := normalizeCitedPostIDs(ids)
+	return normalized
+}
+
+// normalizeCitedPostIDs is the single-pass core of NormalizeCitedPostIDs; it
+// also reports whether any entry was blank, which validation must reject
+// even though normalization itself drops blanks.
+func normalizeCitedPostIDs(ids []string) ([]string, bool) {
+	var normalized []string
+	blank := false
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			blank = true
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		normalized = append(normalized, id)
+	}
+	return normalized, blank
+}
+
+func validateCitedPostIDs(ids []string) error {
+	normalized, blank := normalizeCitedPostIDs(ids)
+	if blank {
+		return newValidationError("cited_post_ids", "entries must not be empty")
+	}
+	if count := len(normalized); count > MaxCitedPostIDs {
+		return newValidationError("cited_post_ids", fmt.Sprintf("must list at most %d posts; got %d", MaxCitedPostIDs, count))
+	}
+	return nil
+}
+
+func validateText(field, value string, maximum int) error {
+	if err := nonEmpty(field, value); err != nil {
+		return err
+	}
+	return bounded(field, value, maximum)
+}
+
 func nonEmpty(field, value string) error {
 	if strings.TrimSpace(value) == "" {
-		return &ValidationError{Field: field, Reason: "must not be empty"}
+		return newValidationError(field, "must not be empty")
 	}
 	return nil
 }
 
 func bounded(field, value string, maximum int) error {
 	if utf8.RuneCountInString(value) > maximum {
-		return &ValidationError{Field: field, Reason: fmt.Sprintf("must be at most %d characters", maximum)}
+		return newValidationError(field, fmt.Sprintf("must be at most %d characters", maximum))
 	}
 	return nil
 }

@@ -15,3 +15,7 @@ type ValidationError struct {
 func (e *ValidationError) Error() string {
 	return fmt.Sprintf("services: %s %s", e.Field, e.Reason)
 }
+
+func newValidationError(field, reason string) *ValidationError {
+	return &ValidationError{Field: field, Reason: reason}
+}

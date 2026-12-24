@@ -9,8 +9,8 @@ var (
 	// ErrInvalidCursor answers a malformed or foreign-chat history cursor —
 	// never a fallback to the first page, or scrollback would loop forever.
 	ErrInvalidCursor = errors.New("models: invalid cursor")
-	// ErrConflict answers a write into a terminal analysis state that is not
-	// an identical replay of what is stored.
-	ErrConflict    = errors.New("models: terminal analysis state conflict")
+	// ErrConflict answers a message replay that carries different content
+	// or citations than the message already stored under the same id.
+	ErrConflict    = errors.New("models: conflicting message")
 	ErrUnavailable = errors.New("models: source unavailable")
 )

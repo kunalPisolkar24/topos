@@ -5,28 +5,15 @@ const (
 	RoleAssistant Role = "assistant"
 )
 
-const (
-	ModelSpark Model = "spark"
-	ModelFlare Model = "flare"
-)
-
-const (
-	StateRunning   AnalysisState = "running"
-	StateCompleted AnalysisState = "completed"
-	StateFailed    AnalysisState = "failed"
-	StateCancelled AnalysisState = "cancelled"
-)
-
-const (
-	LabelAI    Label = "ai"
-	LabelHuman Label = "human"
-)
-
-// Bounds and limit clamps the contract's validation enforces; the spec names
-// no maximums, so these numbers are this repo's recorded decisions.
+// Bounds and limit clamps the contract's validation enforces; the RAG
+// contract names no maximums, so these numbers are this repo's recorded
+// decisions.
 const (
 	MaxTitleLen   = 200
 	MaxContentLen = 100000
+	// MaxCitedPostIDs caps the posts one assistant answer may cite. It
+	// leaves headroom over the retrieval topK the AI side runs with.
+	MaxCitedPostIDs = 10
 
 	DefaultHistoryLimit = 50
 	MaxHistoryLimit     = 200
