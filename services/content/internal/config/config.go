@@ -1,3 +1,4 @@
+// Package config resolves the boot config per deployment plane.
 package config
 
 import (
@@ -8,15 +9,11 @@ import (
 	"time"
 )
 
+// Config is the typed boot contract; plane keys without a field are ignored.
 type Config struct {
 	Port                        int
 	DrainTimeout                time.Duration
-	OTelEndpoint                string
-	NewRelicKey                 string
-	OTelName                    string
-	OTelVersion                 string
-	OTelSampleRatio             float64
-	LogLevel                    string
+	APIKey                      string
 	MongoURI                    string
 	MongoDatabase               string
 	MongoMaxPoolSize            int
@@ -32,26 +29,31 @@ type Config struct {
 	RedisDialTimeout            time.Duration
 	RedisReadTimeout            time.Duration
 	RedisWriteTimeout           time.Duration
-	APIKey                      string
 	LockTTL                     time.Duration
-
-	RateLimitReadMax   int
-	RateLimitCreateMax int
-	RateLimitWriteMax  int
+	RateLimitReadMax            int
+	RateLimitCreateMax          int
+	RateLimitWriteMax           int
+	OTelEndpoint                string
+	NewRelicKey                 string
+	OTelName                    string
+	OTelVersion                 string
+	OTelSampleRatio             float64
+	LogLevel                    string
+	DeploymentEnvironment       string
 }
 
-// Resolve reads one plane source: numeric bounds fail closed, PORT and the
-// OTel gate fail the boot, and a set OTel endpoint demands the license key.
-func Resolve(source Source) (Config, error) {
-	cfg := Config{
-		Port:            defaultPort,
-		DrainTimeout:    defaultDrain,
-		OTelName:        defaultOTelName,
-		OTelVersion:     defaultOTelVersion,
-		OTelSampleRatio: defaultSampleRatio,
-		LogLevel:        defaultLogLevel,
-		MongoDatabase:   defaultMongoDatabase,
-		LockTTL:         defaultLockTTL,
+// defaultConfig seeds every field Resolve may leave unset; plane keys
+// override individual fields from here.
+func defaultConfig() Config {
+	return Config{
+		Port:               defaultPort,
+		DrainTimeout:       defaultDrain,
+		MongoDatabase:      defaultMongoDatabase,
+		LockTTL:            defaultLockTTL,
+		RateLimitReadMax:   defaultRateLimitReadMax,
+		RateLimitCreateMax: defaultRateLimitCreateMax,
+		RateLimitWriteMax:  defaultRateLimitWriteMax,
+		LogLevel:           defaultLogLevel,
 
 		MongoMaxPoolSize:            defaultMongoMaxPoolSize,
 		MongoMinPoolSize:            defaultMongoMinPoolSize,
@@ -66,6 +68,12 @@ func Resolve(source Source) (Config, error) {
 		RedisReadTimeout:            defaultRedisReadTimeout,
 		RedisWriteTimeout:           defaultRedisWriteTimeout,
 	}
+}
+
+// Resolve reads one plane source: required stores and API_KEY fail the boot,
+// while an unreadable DRAIN_TIMEOUT falls back to the safe default.
+func Resolve(source Source) (Config, error) {
+	cfg := defaultConfig()
 	if raw, ok := source.Get("PORT"); ok {
 		port, err := strconv.Atoi(strings.TrimSpace(raw))
 		if err != nil || port < 1 || port > 65535 {
@@ -78,12 +86,6 @@ func Resolve(source Source) (Config, error) {
 		if err == nil && drain > 0 {
 			cfg.DrainTimeout = drain
 		}
-	}
-	if err := resolveObservability(source, &cfg); err != nil {
-		return Config{}, err
-	}
-	if err := resolveLogging(source, &cfg); err != nil {
-		return Config{}, err
 	}
 	if err := resolveMongo(source, &cfg); err != nil {
 		return Config{}, err
@@ -100,10 +102,16 @@ func Resolve(source Source) (Config, error) {
 	if err := resolveAPIKey(source, &cfg); err != nil {
 		return Config{}, err
 	}
+	if err := resolveLockTTL(source, &cfg); err != nil {
+		return Config{}, err
+	}
 	if err := resolveRateLimits(source, &cfg); err != nil {
 		return Config{}, err
 	}
-	if err := resolveLockTTL(source, &cfg); err != nil {
+	if err := resolveObservability(source, &cfg); err != nil {
+		return Config{}, err
+	}
+	if err := resolveLogging(source, &cfg); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
@@ -138,16 +146,35 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	return nil
 }
 
+// resolvePoolPair reads a pool's max/min counts, absent keys keeping the
+// seeded defaults in *max/*min, and rejects min above max.
+func resolvePoolPair(source Source, maxKey, minKey string, max, min *int) error {
+	resolvedMax, err := resolvePositiveInt(source, maxKey, *max)
+	if err != nil {
+		return err
+	}
+	*max = resolvedMax
+	resolvedMin, err := resolvePositiveInt(source, minKey, *min)
+	if err != nil {
+		return err
+	}
+	*min = resolvedMin
+	if *min > *max {
+		return fmt.Errorf("config: %s (%d) must not exceed %s (%d)", minKey, *min, maxKey, *max)
+	}
+	return nil
+}
+
 func resolveRateLimits(source Source, cfg *Config) error {
-	read, err := resolveRateLimitMax(source, "RATE_LIMIT_READ_MAX", defaultRateLimitReadMax)
+	read, err := resolvePositiveInt(source, "RATE_LIMIT_READ_MAX", defaultRateLimitReadMax)
 	if err != nil {
 		return err
 	}
-	create, err := resolveRateLimitMax(source, "RATE_LIMIT_CREATE_MAX", defaultRateLimitCreateMax)
+	create, err := resolvePositiveInt(source, "RATE_LIMIT_CREATE_MAX", defaultRateLimitCreateMax)
 	if err != nil {
 		return err
 	}
-	write, err := resolveRateLimitMax(source, "RATE_LIMIT_WRITE_MAX", defaultRateLimitWriteMax)
+	write, err := resolvePositiveInt(source, "RATE_LIMIT_WRITE_MAX", defaultRateLimitWriteMax)
 	if err != nil {
 		return err
 	}
@@ -157,12 +184,9 @@ func resolveRateLimits(source Source, cfg *Config) error {
 	return nil
 }
 
-func resolveRateLimitMax(source Source, key string, fallback int) (int, error) {
-	return resolvePositiveInt(source, key, fallback)
-}
-
 // resolvePositiveInt parses an optional positive count: absent or blank
-// keeps the fallback, anything else must be a positive 32-bit integer.
+// keeps the fallback, anything else must be a positive 32-bit integer so
+// counts map onto pool fields without wrapping.
 func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
 	raw, ok := source.Get(key)
 	if !ok {
@@ -214,20 +238,10 @@ func redisEndpointShaped(endpoint string) bool {
 }
 
 // resolveMongoPool reads the mongo pool tuning; absent keys keep the
-// defaults seeded in Resolve, so a plane that sets none boots unchanged.
+// defaults seeded in defaultConfig, so a plane that sets none boots unchanged.
 func resolveMongoPool(source Source, cfg *Config) error {
-	maxPool, err := resolvePositiveInt(source, "MONGO_MAX_POOL_SIZE", cfg.MongoMaxPoolSize)
-	if err != nil {
+	if err := resolvePoolPair(source, "MONGO_MAX_POOL_SIZE", "MONGO_MIN_POOL_SIZE", &cfg.MongoMaxPoolSize, &cfg.MongoMinPoolSize); err != nil {
 		return err
-	}
-	cfg.MongoMaxPoolSize = maxPool
-	minPool, err := resolvePositiveInt(source, "MONGO_MIN_POOL_SIZE", cfg.MongoMinPoolSize)
-	if err != nil {
-		return err
-	}
-	cfg.MongoMinPoolSize = minPool
-	if cfg.MongoMinPoolSize > cfg.MongoMaxPoolSize {
-		return fmt.Errorf("config: MONGO_MIN_POOL_SIZE (%d) must not exceed MONGO_MAX_POOL_SIZE (%d)", cfg.MongoMinPoolSize, cfg.MongoMaxPoolSize)
 	}
 	if err := resolveDuration(source, "MONGO_MAX_CONN_IDLE_TIME", &cfg.MongoMaxConnIdleTime); err != nil {
 		return err
@@ -241,18 +255,8 @@ func resolveMongoPool(source Source, cfg *Config) error {
 // resolveRedisPool reads the go-redis pool tuning under the same
 // absent-keeps-default rule as the mongo pool.
 func resolveRedisPool(source Source, cfg *Config) error {
-	poolSize, err := resolvePositiveInt(source, "REDIS_POOL_SIZE", cfg.RedisPoolSize)
-	if err != nil {
+	if err := resolvePoolPair(source, "REDIS_POOL_SIZE", "REDIS_MIN_IDLE_CONNS", &cfg.RedisPoolSize, &cfg.RedisMinIdleConns); err != nil {
 		return err
-	}
-	cfg.RedisPoolSize = poolSize
-	minIdle, err := resolvePositiveInt(source, "REDIS_MIN_IDLE_CONNS", cfg.RedisMinIdleConns)
-	if err != nil {
-		return err
-	}
-	cfg.RedisMinIdleConns = minIdle
-	if cfg.RedisMinIdleConns > cfg.RedisPoolSize {
-		return fmt.Errorf("config: REDIS_MIN_IDLE_CONNS (%d) must not exceed REDIS_POOL_SIZE (%d)", cfg.RedisMinIdleConns, cfg.RedisPoolSize)
 	}
 	if err := resolveDuration(source, "REDIS_CONN_MAX_IDLE_TIME", &cfg.RedisConnMaxIdleTime); err != nil {
 		return err

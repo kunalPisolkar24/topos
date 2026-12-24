@@ -6,7 +6,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 )
 
-func TestBlankRateLimitAndServiceNameTakeTheDefaults(t *testing.T) {
+func TestBlankRateLimitAndServiceNameStayBlank(t *testing.T) {
 	cfg, err := config.Resolve(with(map[string]string{
 		"RATE_LIMIT_READ_MAX":   "   ",
 		"RATE_LIMIT_CREATE_MAX": "   ",
@@ -19,7 +19,7 @@ func TestBlankRateLimitAndServiceNameTakeTheDefaults(t *testing.T) {
 	if cfg.RateLimitReadMax != 600 || cfg.RateLimitCreateMax != 10 || cfg.RateLimitWriteMax != 60 {
 		t.Errorf("rate limits = %d/%d/%d, want the defaults", cfg.RateLimitReadMax, cfg.RateLimitCreateMax, cfg.RateLimitWriteMax)
 	}
-	if cfg.OTelName != "chats" {
-		t.Errorf("OTelName = %q, want the default service name", cfg.OTelName)
+	if cfg.OTelName != "" {
+		t.Errorf("OTelName = %q, want blank for the otel boot default", cfg.OTelName)
 	}
 }

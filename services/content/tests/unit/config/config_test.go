@@ -79,14 +79,14 @@ func TestResolveContracts(t *testing.T) {
 		if cfg.NewRelicKey != "" {
 			t.Errorf("NewRelicKey = non-empty; without an endpoint the boot stays credential-free")
 		}
-		if cfg.OTelName != "chats" {
-			t.Errorf("OTelName = %q, want the default", cfg.OTelName)
+		if cfg.OTelName != "" {
+			t.Errorf("OTelName = %q, want blank for the otel boot default", cfg.OTelName)
 		}
-		if cfg.OTelVersion != "dev" {
-			t.Errorf("OTelVersion = %q, want the dev fallback", cfg.OTelVersion)
+		if cfg.OTelVersion != "" {
+			t.Errorf("OTelVersion = %q, want blank for the otel boot default", cfg.OTelVersion)
 		}
-		if cfg.OTelSampleRatio != 1.0 {
-			t.Errorf("OTelSampleRatio = %v, want the unsampled-full default", cfg.OTelSampleRatio)
+		if cfg.OTelSampleRatio != 0 {
+			t.Errorf("OTelSampleRatio = %v, want zero for the otel boot default", cfg.OTelSampleRatio)
 		}
 		if cfg.MongoURI != testMongoURI {
 			t.Errorf("MongoURI = %q, want the seeded URI", cfg.MongoURI)
@@ -362,21 +362,21 @@ func TestResolveContracts(t *testing.T) {
 		if cfg.OTelSampleRatio != 0.25 {
 			t.Errorf("OTelSampleRatio = %v, want 0.25", cfg.OTelSampleRatio)
 		}
-		if cfg.OTelName != "chats" {
-			t.Errorf("OTelName = %q, want the blank value dropping out to the default", cfg.OTelName)
+		if cfg.OTelName != "" {
+			t.Errorf("OTelName = %q, want the blank value left for the otel boot default", cfg.OTelName)
 		}
 		if cfg.OTelVersion != "1.2.3" {
 			t.Errorf("OTelVersion = %q, want the explicit version", cfg.OTelVersion)
 		}
 	})
 
-	t.Run("a whitespace-only OTEL_SERVICE_VERSION drops to the default", func(t *testing.T) {
+	t.Run("a whitespace-only OTEL_SERVICE_VERSION stays blank for the otel boot default", func(t *testing.T) {
 		cfg, err := config.Resolve(with(map[string]string{"OTEL_SERVICE_VERSION": "   "}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.OTelVersion != "dev" {
-			t.Errorf("OTelVersion = %q, want the dev fallback", cfg.OTelVersion)
+		if cfg.OTelVersion != "" {
+			t.Errorf("OTelVersion = %q, want blank for the otel boot default", cfg.OTelVersion)
 		}
 	})
 
@@ -476,6 +476,9 @@ func TestLoadEndToEnd(t *testing.T) {
 	t.Run("a set endpoint without the license key fails wrapped", func(t *testing.T) {
 		t.Setenv("ENV_TYPE", "dev")
 		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", testOTelEndpoint)
+		t.Setenv("MONGO_URI", testMongoURI)
+		t.Setenv("REDIS_ENDPOINT", testRedisEndpoint)
+		t.Setenv("API_KEY", testAPIKey)
 		t.Chdir(t.TempDir())
 
 		_, err := config.Load()

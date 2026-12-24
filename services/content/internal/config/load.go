@@ -20,6 +20,7 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, &ConfigError{cause: err}
 	}
+	cfg.DeploymentEnvironment = flick
 	return cfg, nil
 }
 
