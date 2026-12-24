@@ -6,9 +6,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 // Base holds the cache plumbing shared by the decorators; the operation

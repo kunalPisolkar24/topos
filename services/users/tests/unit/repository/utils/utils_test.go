@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/utils"
 )
 
 var (

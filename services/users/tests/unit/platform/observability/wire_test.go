@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/otel"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	otelobs "github.com/kunalPisolkar24/topos/services/users/internal/platform/observability/otel"
 )
 
 // TestWireInstrumentsEngine is the regression test for Wire silently

@@ -10,16 +10,16 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/password"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/geo"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	authrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/services"
 )
 
 type authService struct {

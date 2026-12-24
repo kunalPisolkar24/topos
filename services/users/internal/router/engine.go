@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 func newEngine(logger *zap.Logger, telemetry observability.Telemetry) *gin.Engine {

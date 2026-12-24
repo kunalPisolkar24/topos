@@ -5,7 +5,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/app/boot"
+	"github.com/kunalPisolkar24/topos/services/users/internal/app/boot"
 )
 
 func main() {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/probes"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/probes"
 )
 
 type fakeDatabase struct {

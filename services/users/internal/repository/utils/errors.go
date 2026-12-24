@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
 )
 
 func Wrap(op string, err error, notFound, conflict error) error {

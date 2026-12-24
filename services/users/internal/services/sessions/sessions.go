@@ -6,9 +6,9 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/services"
 )
 
 type sessionService struct {

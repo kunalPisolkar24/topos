@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db"
 )
 
 func TestConnectBadDSN(t *testing.T) {

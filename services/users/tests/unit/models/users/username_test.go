@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
 )
 
 func TestNormalizeUsername(t *testing.T) {

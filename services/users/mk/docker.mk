@@ -10,7 +10,7 @@ REDIS_PORT_FILE := $(shell sed -n 's/^REDIS_PORT=//p' $(REDIS_ENV_FILE) 2>/dev/n
 
 ENV_FILE := $(if $(wildcard infra/environments/.env),infra/environments/.env,infra/environments/.env.example)
 COMPOSE := docker compose --env-file $(ENV_FILE) -f infra/compose/compose.yml
-PROJECT := detectai-users
+PROJECT := topos-users
 
 .PHONY: build migrate-up-image up down logs ps db-up db-down cache-up cache-down clean help-docker
 

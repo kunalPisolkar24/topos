@@ -12,19 +12,19 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
-	svccache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/cache"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	authrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
+	svccache "github.com/kunalPisolkar24/topos/services/users/internal/services/cache"
 )
 
 type fakeStore struct {

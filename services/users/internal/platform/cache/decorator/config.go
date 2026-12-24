@@ -9,10 +9,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 // Config carries the platform cache plane plus the per-query budget every

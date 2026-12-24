@@ -15,8 +15,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/oauth"
 )
 
 const testClientID = "test-google-client-id"

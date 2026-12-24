@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/password"
 )
 
 func TestHashAndVerify(t *testing.T) {

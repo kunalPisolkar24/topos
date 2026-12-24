@@ -2,10 +2,10 @@
 package repository
 
 import (
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
 )
 
 type Postgres struct {

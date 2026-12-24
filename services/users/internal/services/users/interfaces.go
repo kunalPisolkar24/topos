@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
 )
 
 type UserService interface {

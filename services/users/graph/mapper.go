@@ -6,14 +6,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/dto"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
-	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
+	"github.com/kunalPisolkar24/topos/services/users/graph/model"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/dto"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
+	authsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/auth"
 )
 
 func formatTime(t time.Time) string {

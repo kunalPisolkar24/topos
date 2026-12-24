@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 // REST wraps a handler with an operation span and metrics recording.

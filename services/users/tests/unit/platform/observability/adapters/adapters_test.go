@@ -8,7 +8,7 @@ import (
 	sdkmetricdata "go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability/adapters"
 )
 
 func testResource() *sdkresource.Resource {

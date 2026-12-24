@@ -14,8 +14,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/otel"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	otelobs "github.com/kunalPisolkar24/topos/services/users/internal/platform/observability/otel"
 )
 
 type otlpReceiver struct {

@@ -9,11 +9,11 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
-	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
+	"github.com/kunalPisolkar24/topos/services/users/graph/model"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/client"
+	authsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/auth"
+	usersvc "github.com/kunalPisolkar24/topos/services/users/internal/services/users"
 )
 
 // Register is the resolver for the register field.

@@ -16,7 +16,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
 )
 
 type Verifier struct {
@@ -154,7 +154,7 @@ func (v *Verifier) fetch(ctx context.Context, url, accessToken string, target an
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "detectai-users")
+	req.Header.Set("User-Agent", "topos-users")
 
 	resp, err := v.httpClient.Do(req)
 	if err != nil {

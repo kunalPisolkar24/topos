@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/util"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/util"
 )
 
 func TestSpreadTTLBounds(t *testing.T) {

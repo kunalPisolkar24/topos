@@ -1,6 +1,6 @@
 package otel
 
-import "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+import "github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 
 type (
 	RPCStatus       = observability.RPCStatus

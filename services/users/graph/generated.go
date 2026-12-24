@@ -15,7 +15,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/introspection"
 	"github.com/99designs/gqlgen/plugin/federation/fedruntime"
-	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
+	"github.com/kunalPisolkar24/topos/services/users/graph/model"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 )
@@ -662,7 +662,7 @@ func (ec *executionContext) field_Entity_findUserByID_args(ctx context.Context, 
 func (ec *executionContext) field_Mutation_linkOAuthAccount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "provider", ec.unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "provider", ec.unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider)
 	if err != nil {
 		return nil, err
 	}
@@ -699,7 +699,7 @@ func (ec *executionContext) field_Mutation_login_args(ctx context.Context, rawAr
 func (ec *executionContext) field_Mutation_oauthSignIn_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "provider", ec.unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "provider", ec.unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider)
 	if err != nil {
 		return nil, err
 	}
@@ -720,7 +720,7 @@ func (ec *executionContext) field_Mutation_oauthSignIn_args(ctx context.Context,
 func (ec *executionContext) field_Mutation_register_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNRegisterInput2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐRegisterInput)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNRegisterInput2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐRegisterInput)
 	if err != nil {
 		return nil, err
 	}
@@ -742,7 +742,7 @@ func (ec *executionContext) field_Mutation_revokeSession_args(ctx context.Contex
 func (ec *executionContext) field_Mutation_updateProfile_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNUpdateProfileInput2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUpdateProfileInput)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNUpdateProfileInput2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUpdateProfileInput)
 	if err != nil {
 		return nil, err
 	}
@@ -863,7 +863,7 @@ func (ec *executionContext) _AuthPayload_user(ctx context.Context, field graphql
 			return obj.User, nil
 		},
 		nil,
-		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
+		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
 		true,
 		true,
 	)
@@ -917,7 +917,7 @@ func (ec *executionContext) _Entity_findUserByID(ctx context.Context, field grap
 			return ec.resolvers.Entity().FindUserByID(ctx, fc.Args["id"].(string))
 		},
 		nil,
-		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
+		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
 		true,
 		true,
 	)
@@ -981,7 +981,7 @@ func (ec *executionContext) _LinkedAccount_provider(ctx context.Context, field g
 			return obj.Provider, nil
 		},
 		nil,
-		ec.marshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider,
+		ec.marshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider,
 		true,
 		true,
 	)
@@ -1069,7 +1069,7 @@ func (ec *executionContext) _Mutation_register(ctx context.Context, field graphq
 			return ec.resolvers.Mutation().Register(ctx, fc.Args["input"].(model.RegisterInput))
 		},
 		nil,
-		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
+		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
 		true,
 		true,
 	)
@@ -1116,7 +1116,7 @@ func (ec *executionContext) _Mutation_login(ctx context.Context, field graphql.C
 			return ec.resolvers.Mutation().Login(ctx, fc.Args["email"].(string), fc.Args["password"].(string))
 		},
 		nil,
-		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
+		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
 		true,
 		true,
 	)
@@ -1163,7 +1163,7 @@ func (ec *executionContext) _Mutation_oauthSignIn(ctx context.Context, field gra
 			return ec.resolvers.Mutation().OauthSignIn(ctx, fc.Args["provider"].(model.OAuthProvider), fc.Args["idToken"].(*string), fc.Args["accessToken"].(*string))
 		},
 		nil,
-		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
+		ec.marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload,
 		true,
 		true,
 	)
@@ -1309,7 +1309,7 @@ func (ec *executionContext) _Mutation_updateProfile(ctx context.Context, field g
 			return ec.resolvers.Mutation().UpdateProfile(ctx, fc.Args["input"].(model.UpdateProfileInput))
 		},
 		nil,
-		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
+		ec.marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUser,
 		true,
 		true,
 	)
@@ -1374,7 +1374,7 @@ func (ec *executionContext) _Mutation_linkOAuthAccount(ctx context.Context, fiel
 			return ec.resolvers.Mutation().LinkOAuthAccount(ctx, fc.Args["provider"].(model.OAuthProvider), fc.Args["idToken"].(*string), fc.Args["accessToken"].(*string))
 		},
 		nil,
-		ec.marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ,
+		ec.marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ,
 		true,
 		true,
 	)
@@ -1422,7 +1422,7 @@ func (ec *executionContext) _Query_sessions(ctx context.Context, field graphql.C
 			return ec.resolvers.Query().Sessions(ctx)
 		},
 		nil,
-		ec.marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐSessionᚄ,
+		ec.marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐSessionᚄ,
 		true,
 		true,
 	)
@@ -1477,7 +1477,7 @@ func (ec *executionContext) _Query_linkedAccounts(ctx context.Context, field gra
 			return ec.resolvers.Query().LinkedAccounts(ctx)
 		},
 		nil,
-		ec.marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ,
+		ec.marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ,
 		true,
 		true,
 	)
@@ -4899,11 +4899,11 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
-func (ec *executionContext) marshalNAuthPayload2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v model.AuthPayload) graphql.Marshaler {
+func (ec *executionContext) marshalNAuthPayload2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v model.AuthPayload) graphql.Marshaler {
 	return ec._AuthPayload(ctx, sel, &v)
 }
 
-func (ec *executionContext) marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v *model.AuthPayload) graphql.Marshaler {
+func (ec *executionContext) marshalNAuthPayload2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v *model.AuthPayload) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -4961,7 +4961,7 @@ func (ec *executionContext) marshalNID2string(ctx context.Context, sel ast.Selec
 	return res
 }
 
-func (ec *executionContext) marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LinkedAccount) graphql.Marshaler {
+func (ec *executionContext) marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccountᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LinkedAccount) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
 	isLen1 := len(v) == 1
@@ -4985,7 +4985,7 @@ func (ec *executionContext) marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPiso
 			if !isLen1 {
 				defer wg.Done()
 			}
-			ret[i] = ec.marshalNLinkedAccount2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccount(ctx, sel, v[i])
+			ret[i] = ec.marshalNLinkedAccount2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccount(ctx, sel, v[i])
 		}
 		if isLen1 {
 			f(i)
@@ -5005,7 +5005,7 @@ func (ec *executionContext) marshalNLinkedAccount2ᚕᚖgithubᚗcomᚋkunalPiso
 	return ret
 }
 
-func (ec *executionContext) marshalNLinkedAccount2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccount(ctx context.Context, sel ast.SelectionSet, v *model.LinkedAccount) graphql.Marshaler {
+func (ec *executionContext) marshalNLinkedAccount2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐLinkedAccount(ctx context.Context, sel ast.SelectionSet, v *model.LinkedAccount) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -5015,22 +5015,22 @@ func (ec *executionContext) marshalNLinkedAccount2ᚖgithubᚗcomᚋkunalPisolka
 	return ec._LinkedAccount(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider(ctx context.Context, v any) (model.OAuthProvider, error) {
+func (ec *executionContext) unmarshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider(ctx context.Context, v any) (model.OAuthProvider, error) {
 	var res model.OAuthProvider
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider(ctx context.Context, sel ast.SelectionSet, v model.OAuthProvider) graphql.Marshaler {
+func (ec *executionContext) marshalNOAuthProvider2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐOAuthProvider(ctx context.Context, sel ast.SelectionSet, v model.OAuthProvider) graphql.Marshaler {
 	return v
 }
 
-func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐRegisterInput(ctx context.Context, v any) (model.RegisterInput, error) {
+func (ec *executionContext) unmarshalNRegisterInput2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐRegisterInput(ctx context.Context, v any) (model.RegisterInput, error) {
 	res, err := ec.unmarshalInputRegisterInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐSessionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Session) graphql.Marshaler {
+func (ec *executionContext) marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐSessionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Session) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
 	isLen1 := len(v) == 1
@@ -5054,7 +5054,7 @@ func (ec *executionContext) marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24
 			if !isLen1 {
 				defer wg.Done()
 			}
-			ret[i] = ec.marshalNSession2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐSession(ctx, sel, v[i])
+			ret[i] = ec.marshalNSession2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐSession(ctx, sel, v[i])
 		}
 		if isLen1 {
 			f(i)
@@ -5074,7 +5074,7 @@ func (ec *executionContext) marshalNSession2ᚕᚖgithubᚗcomᚋkunalPisolkar24
 	return ret
 }
 
-func (ec *executionContext) marshalNSession2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐSession(ctx context.Context, sel ast.SelectionSet, v *model.Session) graphql.Marshaler {
+func (ec *executionContext) marshalNSession2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐSession(ctx context.Context, sel ast.SelectionSet, v *model.Session) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -5100,16 +5100,16 @@ func (ec *executionContext) marshalNString2string(ctx context.Context, sel ast.S
 	return res
 }
 
-func (ec *executionContext) unmarshalNUpdateProfileInput2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUpdateProfileInput(ctx context.Context, v any) (model.UpdateProfileInput, error) {
+func (ec *executionContext) unmarshalNUpdateProfileInput2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUpdateProfileInput(ctx context.Context, v any) (model.UpdateProfileInput, error) {
 	res, err := ec.unmarshalInputUpdateProfileInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNUser2githubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v model.User) graphql.Marshaler {
+func (ec *executionContext) marshalNUser2githubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v model.User) graphql.Marshaler {
 	return ec._User(ctx, sel, &v)
 }
 
-func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋdetectAIᚋservicesᚋusersᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
+func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋusersᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")

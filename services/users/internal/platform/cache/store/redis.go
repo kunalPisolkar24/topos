@@ -9,7 +9,7 @@ import (
 
 	driver "github.com/redis/go-redis/v9"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/util"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/util"
 )
 
 type Redis struct {

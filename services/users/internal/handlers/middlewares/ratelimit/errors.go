@@ -3,7 +3,7 @@ package ratelimit
 import (
 	"errors"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/limiter"
 )
 
 var errRateLimitExceeded = errors.New("rate limit exceeded")

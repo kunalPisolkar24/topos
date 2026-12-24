@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config"
 )
 
 func TestResolvePoolDefaults(t *testing.T) {

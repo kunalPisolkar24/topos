@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	sessionsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/sessions"
 )
 
 // REST holds the plain-HTTP session handlers that stay off GraphQL.

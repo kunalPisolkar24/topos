@@ -1,7 +1,7 @@
 package users
 
 import (
-	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
+	usersrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
 )
 
 type UpdateProfileInput struct {

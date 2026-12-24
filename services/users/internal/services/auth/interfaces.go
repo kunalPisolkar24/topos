@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
 )
 
 type AuthService interface {

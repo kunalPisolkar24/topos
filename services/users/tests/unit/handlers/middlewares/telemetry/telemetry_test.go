@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/telemetry"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/telemetry"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 type rpcRecord struct {

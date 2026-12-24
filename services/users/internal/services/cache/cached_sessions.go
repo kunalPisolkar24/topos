@@ -8,12 +8,12 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
 )
 
 type CachedSessions struct {

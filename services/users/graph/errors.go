@@ -7,8 +7,8 @@ import (
 	"github.com/vektah/gqlparser/v2/gqlerror"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/ratelimit"
 )
 
 // mapDomainError converts a middleware or service error into a

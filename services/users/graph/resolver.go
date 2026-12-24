@@ -1,9 +1,9 @@
 package graph
 
 import (
-	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
-	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
-	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
+	authsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/auth"
+	sessionsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/topos/services/users/internal/services/users"
 )
 
 // Resolver is the dependency bundle behind every GraphQL resolver. The

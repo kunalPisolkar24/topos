@@ -10,9 +10,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/password"
+	"github.com/kunalPisolkar24/topos/services/users/internal/services"
 )
 
 var (

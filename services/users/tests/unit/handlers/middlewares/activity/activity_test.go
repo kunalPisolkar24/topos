@@ -12,11 +12,11 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/activity"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
 )
 
 var (

@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/otel"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	otelobs "github.com/kunalPisolkar24/topos/services/users/internal/platform/observability/otel"
 )
 
 type datastoreCall struct {

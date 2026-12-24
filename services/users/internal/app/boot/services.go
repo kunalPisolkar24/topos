@@ -3,18 +3,18 @@ package boot
 import (
 	"net/http"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/graph"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
-	activity "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/router"
-	authsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/auth"
-	svccache "github.com/kunalPisolkar24/detectAI/services/users/internal/services/cache"
-	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
-	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
+	"github.com/kunalPisolkar24/topos/services/users/graph"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config"
+	activity "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/activity"
+	ratelimit "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/password"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/router"
+	authsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/auth"
+	svccache "github.com/kunalPisolkar24/topos/services/users/internal/services/cache"
+	sessionsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/sessions"
+	usersvc "github.com/kunalPisolkar24/topos/services/users/internal/services/users"
 )
 
 func newRouter(cfg config.Config, deps *dependencies) http.Handler {

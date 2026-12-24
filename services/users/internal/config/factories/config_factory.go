@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/adapters"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/planes"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/planes"
 )
 
 type ConfigFactory struct{}

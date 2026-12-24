@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

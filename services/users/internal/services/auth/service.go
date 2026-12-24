@@ -3,7 +3,7 @@ package auth
 import (
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/geo"
 )
 
 func NewAuthService(deps Dependencies) AuthService {

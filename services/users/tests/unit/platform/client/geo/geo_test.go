@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/geo"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 func TestPublicTable(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/utils"
 )
 
 func (r *SessionStore) CreateSession(ctx context.Context, session sessionsmodels.Session) error {

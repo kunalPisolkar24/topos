@@ -5,10 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/dto"
-	authmw "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	usersvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/dto"
+	authmw "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	usersvc "github.com/kunalPisolkar24/topos/services/users/internal/services/users"
 )
 
 // REST holds the plain-HTTP user handlers that stay off GraphQL.

@@ -3,7 +3,7 @@ package authmodels_test
 import (
 	"testing"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
 )
 
 func TestProviderValid(t *testing.T) {

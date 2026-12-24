@@ -7,10 +7,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 type Cached struct {

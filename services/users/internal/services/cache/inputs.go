@@ -1,10 +1,10 @@
 package cache
 
 import (
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	authrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/auth"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	usersrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
 )
 
 type CachedUsersDependencies struct {

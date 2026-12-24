@@ -8,7 +8,7 @@ import (
 	"github.com/go-redis/redis_rate/v10"
 	driver "github.com/redis/go-redis/v9"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
 )
 
 type Redis struct {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config"
 )
 
 func TestResolveFailures(t *testing.T) {

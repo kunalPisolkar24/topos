@@ -12,7 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/adapters"
 )
 
 func writeEnvFile(t *testing.T, content string) string {
@@ -140,11 +140,11 @@ func TestParameterStoreAdapter(t *testing.T) {
 	}
 	client := &fakeParametersClient{pages: []ssm.GetParametersByPathOutput{
 		{Parameters: []ssmtypes.Parameter{
-			param("/detectai/users/PORT", "8090", ssmtypes.ParameterTypeString),
+			param("/topos/users/PORT", "8090", ssmtypes.ParameterTypeString),
 			param("/other/PATH", "skip-me", ssmtypes.ParameterTypeString),
 		}},
 		{Parameters: []ssmtypes.Parameter{
-			param("/detectai/users/REDIS_ENDPOINT", "redis://x", ssmtypes.ParameterTypeString),
+			param("/topos/users/REDIS_ENDPOINT", "redis://x", ssmtypes.ParameterTypeString),
 		}},
 	}}
 
@@ -170,7 +170,7 @@ func TestParameterStoreAdapterErrors(t *testing.T) {
 
 	secure := &fakeParametersClient{pages: []ssm.GetParametersByPathOutput{{
 		Parameters: []ssmtypes.Parameter{{
-			Name: aws.String("/detectai/users/API_KEY"), Value: aws.String("x"),
+			Name: aws.String("/topos/users/API_KEY"), Value: aws.String("x"),
 			Type: ssmtypes.ParameterTypeSecureString,
 		}},
 	}}}

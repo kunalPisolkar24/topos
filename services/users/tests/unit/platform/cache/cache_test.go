@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
 )
 
 type fakeLocker struct {

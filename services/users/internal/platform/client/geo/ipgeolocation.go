@@ -8,7 +8,7 @@ import (
 
 	ipgeolocation "github.com/IPGeolocation/ip-geolocation-go-sdk/v2"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 type IPGeolocation struct {

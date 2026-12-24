@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
 )
 
 func TestKeyShapes(t *testing.T) {

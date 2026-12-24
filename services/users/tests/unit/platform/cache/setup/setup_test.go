@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/setup"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/store"
 )
 
 func assertRedisPlane(t *testing.T, plane setup.Plane) {

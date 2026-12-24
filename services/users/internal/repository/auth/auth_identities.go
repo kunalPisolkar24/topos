@@ -6,10 +6,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/utils"
 )
 
 func (r *AuthStore) CreateAuthIdentity(ctx context.Context, identity authmodels.Identity) error {

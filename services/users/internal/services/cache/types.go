@@ -1,8 +1,8 @@
 package cache
 
 import (
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
 )
 
 type envelope struct {

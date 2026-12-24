@@ -3,7 +3,7 @@ package planes
 import (
 	"strings"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/adapters"
 )
 
 // DevSource merges the process environment over the parsed dotenv file; env wins.

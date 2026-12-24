@@ -9,8 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	usershandler "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/users"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	usershandler "github.com/kunalPisolkar24/topos/services/users/internal/handlers/users"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
 )
 
 func TestGetMeDeletedUser(t *testing.T) {

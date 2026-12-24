@@ -10,9 +10,9 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
-	"github.com/kunalPisolkar24/detectAI/services/users/graph/model"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
+	"github.com/kunalPisolkar24/topos/services/users/graph/model"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
 )
 
 // FindUserByID is the resolver for the findUserByID field. It backs the

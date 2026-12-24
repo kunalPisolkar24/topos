@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/users/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

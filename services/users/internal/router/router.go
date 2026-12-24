@@ -8,11 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/probes"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/activity"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/probes"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 func New(deps Dependencies) *gin.Engine {

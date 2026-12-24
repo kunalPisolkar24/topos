@@ -12,8 +12,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability/adapters"
 )
 
 // Boot builds the telemetry pipeline and the service logger together: the

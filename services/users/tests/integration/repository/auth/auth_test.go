@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	authrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	authrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/auth"
+	"github.com/kunalPisolkar24/topos/services/users/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

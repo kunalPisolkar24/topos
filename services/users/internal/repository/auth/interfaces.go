@@ -5,9 +5,9 @@ import (
 
 	"github.com/google/uuid"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
 )
 
 type AuthIdentityRepository interface {

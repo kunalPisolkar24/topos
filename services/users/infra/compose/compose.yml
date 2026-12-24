@@ -2,8 +2,8 @@ name: users
 
 services:
   users:
-    image: detectai-users:latest
-    container_name: detectai-users
+    image: topos-users:latest
+    container_name: topos-users
     build:
       context: ../..
       dockerfile: Dockerfile

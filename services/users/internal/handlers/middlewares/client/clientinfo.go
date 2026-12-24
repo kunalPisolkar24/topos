@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/device"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/device"
 )
 
 type clientInfoContextKey struct{}

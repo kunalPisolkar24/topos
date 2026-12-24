@@ -10,10 +10,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	auth "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	client "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	auth "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	client "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 // RateLimiter carries the shared limiter state. The check fails open: a

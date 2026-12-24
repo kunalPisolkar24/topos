@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/password"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/password"
 )
 
 // Config is the typed boot contract; plane keys without a field are ignored.

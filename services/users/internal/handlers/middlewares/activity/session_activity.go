@@ -7,11 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	auth "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/decorator"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
+	auth "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
 )
 
 // Toucher slides the authenticated session's expiry at most once per

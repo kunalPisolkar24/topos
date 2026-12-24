@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	sessionsrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
-	sessionsvc "github.com/kunalPisolkar24/detectAI/services/users/internal/services/sessions"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	sessionsrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/services"
+	sessionsvc "github.com/kunalPisolkar24/topos/services/users/internal/services/sessions"
 )
 
 var errUnused = errors.New("unused fake call")

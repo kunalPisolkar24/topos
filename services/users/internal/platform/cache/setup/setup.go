@@ -6,11 +6,11 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/store"
 )
 
 type Plane struct {

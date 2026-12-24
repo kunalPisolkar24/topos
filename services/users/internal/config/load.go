@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/factories"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/factories"
 )
 
 func Load() (Config, error) {

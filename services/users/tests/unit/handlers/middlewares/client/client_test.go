@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/client"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/client"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
 )
 
 func headerWith(pairs ...string) http.Header {

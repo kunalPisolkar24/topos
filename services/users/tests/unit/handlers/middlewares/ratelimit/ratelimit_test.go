@@ -16,10 +16,10 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	authmw "github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/limiter"
+	authmw "github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/ratelimit"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/limiter"
 )
 
 type stubLimiter struct {

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/users/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/users/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

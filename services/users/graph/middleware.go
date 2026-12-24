@@ -9,11 +9,11 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/apierrors"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/activity"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/auth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/handlers/middlewares/ratelimit"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/activity"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/auth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/handlers/middlewares/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
 // MiddlewareDeps is everything the field middleware needs beyond the

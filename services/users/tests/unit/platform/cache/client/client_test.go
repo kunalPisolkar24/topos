@@ -7,7 +7,7 @@ import (
 
 	driver "github.com/redis/go-redis/v9"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/client"
 )
 
 func TestNewRejectsBadEndpoint(t *testing.T) {

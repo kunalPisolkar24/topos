@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
-	usersrepo "github.com/kunalPisolkar24/detectAI/services/users/internal/repository/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/services"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
+	usersrepo "github.com/kunalPisolkar24/topos/services/users/internal/repository/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/services"
 )
 
 type userService struct {

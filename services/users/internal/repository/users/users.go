@@ -8,10 +8,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/models"
-	usersmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/users"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository/utils"
+	"github.com/kunalPisolkar24/topos/services/users/internal/models"
+	usersmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/users"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository/utils"
 )
 
 func (r *UserStore) GetUserByID(ctx context.Context, id uuid.UUID) (usersmodels.User, error) {

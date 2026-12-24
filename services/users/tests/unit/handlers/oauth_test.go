@@ -3,7 +3,7 @@ package handlers_test
 import (
 	"testing"
 
-	authmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/auth"
+	authmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/auth"
 )
 
 const oauthMutation = `mutation OAuth($provider: OAuthProvider!, $idToken: String, $accessToken: String) { oauthSignIn(provider: $provider, idToken: $idToken, accessToken: $accessToken) { sessionId user { id email } } }`

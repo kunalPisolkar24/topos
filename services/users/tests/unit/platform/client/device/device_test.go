@@ -3,7 +3,7 @@ package device_test
 import (
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/device"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/device"
 )
 
 func TestDescribe(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	sessionsmodels "github.com/kunalPisolkar24/detectAI/services/users/internal/models/sessions"
+	sessionsmodels "github.com/kunalPisolkar24/topos/services/users/internal/models/sessions"
 )
 
 type UserCacheInvalidator interface {

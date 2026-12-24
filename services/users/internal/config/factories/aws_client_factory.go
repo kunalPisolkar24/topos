@@ -9,7 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config/adapters"
 )
 
 // AWSClientFactory resolves the region and optional endpoint override once; credentials stay ambient.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/app/server"
+	"github.com/kunalPisolkar24/topos/services/users/internal/app/server"
 )
 
 func TestRunReturnsListenerError(t *testing.T) {

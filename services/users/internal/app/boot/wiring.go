@@ -8,16 +8,16 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/config"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/auth/oauth"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/cache/setup"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/client/geo"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/db/sqlc"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/platform/observability"
-	"github.com/kunalPisolkar24/detectAI/services/users/internal/repository"
+	"github.com/kunalPisolkar24/topos/services/users/internal/config"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/auth/oauth"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/cache/setup"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/client/geo"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/db/sqlc"
+	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/users/internal/repository"
 )
 
 type dependencies struct {
