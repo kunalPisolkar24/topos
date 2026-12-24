@@ -11,7 +11,7 @@ func TestRunRejectsInvalidDeploymentFlick(t *testing.T) {
 	t.Setenv("ENV_TYPE", "invalid")
 
 	err := boot.Run()
-	if err == nil || !strings.Contains(err.Error(), "boot: deployment flick:") {
+	if err == nil || !strings.Contains(err.Error(), "boot: load config:") || !strings.Contains(err.Error(), "ENV_TYPE") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

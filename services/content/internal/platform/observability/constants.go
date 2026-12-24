@@ -37,6 +37,14 @@ const (
 )
 
 const (
+	DownstreamAI = "ai"
+)
+
+const (
+	AuthRefusalAPIKey = "api_key"
+)
+
+const (
 	DatastoreOperationCreateChat          = "create_chat"
 	DatastoreOperationChat                = "chat"
 	DatastoreOperationChats               = "chats"

@@ -19,7 +19,9 @@ type Telemetry interface {
 
 	RecordRateLimitRefusal(scope string)
 
-	RecordValidationRejection(field string)
+	RecordAuthRefusal(reason string)
+
+	RecordDownstream(service, procedure, code string, duration time.Duration)
 
 	Shutdown(ctx context.Context) error
 }

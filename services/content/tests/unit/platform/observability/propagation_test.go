@@ -27,7 +27,7 @@ const (
 
 func TestTheWiredBootJoinsTheInboundTrace(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestTheWiredBootJoinsTheInboundTrace(t *testing.T) {
 
 func TestTheLogRecordCarriesTheRequestTrace(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestTheAppLabelsWinOverTheEnvironment(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "deployment.environment=loadtest,team=chats")
 
 	receiver := newOTLPReceiver(t)
-	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,7 +26,7 @@ func ownerContext(t *testing.T, apiKey, ownerID string) context.Context {
 	req.Header().Set("x-user-id", ownerID)
 
 	var resolved context.Context
-	interceptor := auth.NewAuthInterceptor(apiKey)
+	interceptor := auth.NewAuthInterceptor(apiKey, nil)
 	if _, err := interceptor(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		resolved = ctx
 		return nil, nil
@@ -240,7 +240,7 @@ func TestTheAuthRejectsAMissingOrWrongAPIKey(t *testing.T) {
 			req.Header().Set("x-api-key", key)
 			req.Header().Set("x-user-id", "owner-1")
 
-			interceptor := auth.NewAuthInterceptor(testAPIKey)
+			interceptor := auth.NewAuthInterceptor(testAPIKey, nil)
 			_, err := interceptor(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 				return nil, nil
 			})(context.Background(), req)
@@ -259,7 +259,7 @@ func TestTheAuthRejectsAMissingUserID(t *testing.T) {
 	req := connect.NewRequest(&chatv1.GetChatRequest{ChatId: "chat-1"})
 	req.Header().Set("x-api-key", testAPIKey)
 
-	interceptor := auth.NewAuthInterceptor(testAPIKey)
+	interceptor := auth.NewAuthInterceptor(testAPIKey, nil)
 	_, err := interceptor(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return nil, nil
 	})(context.Background(), req)

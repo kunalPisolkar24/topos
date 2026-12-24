@@ -125,7 +125,7 @@ func attributesOf(attributes []*commonv1.KeyValue) map[string]string {
 
 func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,8 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheHit, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreNotFound, 3*time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
-	tel.RecordValidationRejection("title")
+	tel.RecordAuthRefusal(observability.AuthRefusalAPIKey)
+	tel.RecordDownstream(observability.DownstreamAI, "Summarize", "ok", time.Millisecond)
 
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -154,7 +155,9 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 		otelobs.InstrumentDatastoreOperations,
 		otelobs.InstrumentDatastoreDuration,
 		otelobs.InstrumentRateLimitRefusals,
-		otelobs.InstrumentValidationRejections,
+		otelobs.InstrumentAuthRefusals,
+		otelobs.InstrumentDownstreamRequests,
+		otelobs.InstrumentDownstreamDuration,
 	} {
 		if !names[want] {
 			t.Errorf("the export carries no %s; the metric inventory is a contract", want)
@@ -174,13 +177,15 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 		map[string]string{"operation": "chat", "result": "not_found"}, 1)
 	assertPoint(t, points, otelobs.InstrumentRateLimitRefusals,
 		map[string]string{"scope": "create"}, 1)
-	assertPoint(t, points, otelobs.InstrumentValidationRejections,
-		map[string]string{"field": "title"}, 1)
+	assertPoint(t, points, otelobs.InstrumentAuthRefusals,
+		map[string]string{"reason": "api_key"}, 1)
+	assertPoint(t, points, otelobs.InstrumentDownstreamRequests,
+		map[string]string{"service": "ai", "procedure": "Summarize", "code": "ok"}, 1)
 }
 
 func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, _, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +216,7 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 		t.Fatal("the export carries no GetChat span")
 	}
 	for key, want := range map[string]string{
-		"rpc.system":  "connect_rpc",
+		"rpc.system":  "graphql",
 		"rpc.service": "chats.v1.ChatService",
 		"rpc.method":  "GetChat",
 	} {
@@ -222,9 +227,9 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	if failedSpan == nil {
 		t.Fatal("the export carries no DeleteChat span")
 	}
-	if failedSpan.attributes["rpc.connect_rpc.error_code"] != "not_found" {
+	if failedSpan.attributes["rpc.error_code"] != "not_found" {
 		t.Errorf("the failed span carries error code %q, want not_found",
-			failedSpan.attributes["rpc.connect_rpc.error_code"])
+			failedSpan.attributes["rpc.error_code"])
 	}
 	if failedSpan.statusCode != otlptrace.Status_STATUS_CODE_ERROR {
 		t.Errorf("the failed span status = %v, want ERROR", failedSpan.statusCode)

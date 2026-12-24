@@ -7,3 +7,13 @@ type (
 	CacheResult     = observability.CacheResult
 	DatastoreResult = observability.DatastoreResult
 )
+
+type Config struct {
+	Endpoint       string
+	LicenseKey     string
+	ServiceName    string
+	ServiceVersion string
+	Environment    string
+	SampleRatio    float64
+	Level          string
+}

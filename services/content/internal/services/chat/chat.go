@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
@@ -11,11 +10,11 @@ import (
 
 func (s *ChatService) CreateChat(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error) {
 	if err := chatmodels.ValidateContent(initialMessage); err != nil {
-		return chatmodels.Chat{}, s.reject(err)
+		return chatmodels.Chat{}, err
 	}
 	title := chatmodels.DeriveChatTitle(initialMessage)
 	if err := chatmodels.ValidateChatTitle(title); err != nil {
-		return chatmodels.Chat{}, s.reject(err)
+		return chatmodels.Chat{}, err
 	}
 
 	chat, err := s.repo.CreateChat(ctx, ownerID, title)
@@ -36,7 +35,7 @@ func (s *ChatService) CreateChat(ctx context.Context, ownerID, initialMessage st
 
 func (s *ChatService) GetChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error) {
 	if err := chatmodels.ValidateChatID(chatID); err != nil {
-		return chatmodels.Chat{}, nil, "", s.reject(err)
+		return chatmodels.Chat{}, nil, "", err
 	}
 	chat, err := s.cachedChat(ctx, ownerID, chatID)
 	if err != nil {
@@ -55,10 +54,10 @@ func (s *ChatService) ListChats(ctx context.Context, ownerID, cursor string, lim
 
 func (s *ChatService) RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error) {
 	if err := chatmodels.ValidateChatID(chatID); err != nil {
-		return chatmodels.ChatSummary{}, s.reject(err)
+		return chatmodels.ChatSummary{}, err
 	}
 	if err := chatmodels.ValidateChatTitle(title); err != nil {
-		return chatmodels.ChatSummary{}, s.reject(err)
+		return chatmodels.ChatSummary{}, err
 	}
 	summary, err := s.repo.RenameChat(ctx, ownerID, chatID, title)
 	if err != nil {
@@ -70,7 +69,7 @@ func (s *ChatService) RenameChat(ctx context.Context, ownerID, chatID, title str
 
 func (s *ChatService) DeleteChat(ctx context.Context, ownerID, chatID string) error {
 	if err := chatmodels.ValidateChatID(chatID); err != nil {
-		return s.reject(err)
+		return err
 	}
 	if err := s.repo.DeleteChat(ctx, ownerID, chatID); err != nil {
 		return err
@@ -88,7 +87,7 @@ func (s *ChatService) SaveUserMessage(ctx context.Context, in services.SaveUserM
 		CreatedAt: in.CreatedAt,
 	}
 	if err := message.ValidateUser(); err != nil {
-		return chatmodels.Message{}, s.reject(err)
+		return chatmodels.Message{}, err
 	}
 	saved, err := s.repo.SaveUserMessage(ctx, in.OwnerID, message)
 	if err != nil {
@@ -107,7 +106,7 @@ func (s *ChatService) SaveAnalysisMessage(ctx context.Context, in services.SaveA
 		Analysis:  in.Analysis,
 	}
 	if err := message.ValidateAnalysis(); err != nil {
-		return chatmodels.Message{}, s.reject(err)
+		return chatmodels.Message{}, err
 	}
 	saved, err := s.repo.SaveAnalysisMessage(ctx, in.OwnerID, message)
 	if err != nil {
@@ -119,7 +118,7 @@ func (s *ChatService) SaveAnalysisMessage(ctx context.Context, in services.SaveA
 
 func (s *ChatService) GetChatHistory(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error) {
 	if err := chatmodels.ValidateChatID(in.ChatID); err != nil {
-		return nil, "", s.reject(err)
+		return nil, "", err
 	}
 	limit := chatmodels.ClampHistoryLimit(in.Limit)
 	if in.Cursor != "" {
@@ -139,12 +138,4 @@ func (s *ChatService) GetChatHistory(ctx context.Context, in services.GetChatHis
 		return nil, "", err
 	}
 	return page.Messages, page.NextCursor, nil
-}
-
-func (s *ChatService) reject(err error) error {
-	var validation *chatmodels.ValidationError
-	if errors.As(err, &validation) {
-		s.telemetry.RecordValidationRejection(validation.Field)
-	}
-	return err
 }

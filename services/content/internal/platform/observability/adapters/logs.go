@@ -38,7 +38,5 @@ func (a *LogsAdapter) Shutdown(ctx context.Context) error {
 	}
 	provider := a.provider
 	a.provider = nil
-	drain, cancel := context.WithTimeout(ctx, flushTimeout)
-	defer cancel()
-	return provider.Shutdown(drain)
+	return drain(ctx, provider)
 }

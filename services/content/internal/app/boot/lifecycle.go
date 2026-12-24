@@ -2,39 +2,37 @@ package boot
 
 import (
 	"context"
-	"time"
 
 	"go.uber.org/zap"
 )
 
 type closer struct {
-	name   string
-	budget time.Duration
-	close  func(context.Context) error
+	name  string
+	close func(context.Context) error
 }
 
-type Lifecycle struct {
+type lifecycle struct {
 	closers []closer
 	logger  *zap.Logger
 }
 
-func NewLifecycle(logger *zap.Logger) *Lifecycle {
+func newLifecycle(logger *zap.Logger) *lifecycle {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	return &Lifecycle{logger: logger}
+	return &lifecycle{logger: logger}
 }
 
-func (l *Lifecycle) Add(name string, budget time.Duration, close func(context.Context) error) {
-	l.closers = append(l.closers, closer{name: name, budget: budget, close: close})
+func (l *lifecycle) add(name string, close func(context.Context) error) {
+	l.closers = append(l.closers, closer{name: name, close: close})
 }
 
-func (l *Lifecycle) Drain() {
-	for _, c := range l.closers {
-		ctx, cancel := context.WithTimeout(context.Background(), c.budget)
-		if err := c.close(ctx); err != nil {
-			l.logger.Error(c.name, zap.Error(err))
+func (l *lifecycle) drain() {
+	ctx, cancel := context.WithTimeout(context.Background(), disconnectBudget)
+	defer cancel()
+	for i := len(l.closers) - 1; i >= 0; i-- {
+		if err := l.closers[i].close(ctx); err != nil {
+			l.logger.Error(l.closers[i].name+" disconnect", zap.Error(err))
 		}
-		cancel()
 	}
 }

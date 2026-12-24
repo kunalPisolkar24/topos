@@ -16,21 +16,15 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/adapters"
 )
 
-type Config struct {
-	Endpoint       string
-	LicenseKey     string
-	ServiceName    string
-	ServiceVersion string
-	SampleRatio    float64
-	Level          string
-}
-
 // Boot builds the telemetry pipeline and the service logger together: the
 // plain stdout JSON logger on the null boot, and the same logger tee'd
 // into the OTLP logs bridge on a wired boot.
-func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error) {
+func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
+	name := serviceName(cfg)
+	version := serviceVersion(cfg)
+	environment := environmentOf(cfg)
 	if cfg.Endpoint == "" {
-		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, serviceName(cfg), serviceVersion(cfg), flick, nil, nil), nil
+		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, name, version, environment, nil, nil), nil
 	}
 	ctx := context.Background()
 	headers := authHeaders(cfg.LicenseKey)
@@ -61,7 +55,7 @@ func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error
 		return nil, nil, fmt.Errorf("observability: logs exporter: %w", err)
 	}
 
-	res := buildResource(serviceName(cfg), serviceVersion(cfg), flick)
+	res := buildResource(name, version, environment)
 	traces := adapters.NewTracesAdapter(traceExporter, sampleRatio(cfg))
 	if err := traces.Start(res); err != nil {
 		return nil, nil, err
@@ -74,18 +68,11 @@ func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error
 	if err := logs.Start(res); err != nil {
 		return nil, nil, err
 	}
-	// The SDK's global propagator is a no-op until one is registered, and
-	// otelgin reads it when the middleware is built: without this the inbound
-	// traceparent is dropped and every request starts an orphan trace. The
-	// global tracer follows it so anything reaching for otel.Tracer lands in
-	// this pipeline rather than in a second one.
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	otel.SetTracerProvider(traces.Provider())
-	name := serviceName(cfg)
-	version := serviceVersion(cfg)
 	otelCore := otelzap.NewCore(name, otelzap.WithLoggerProvider(logs.Provider()))
-	logger := observability.NewLogger(cfg.Level, name, version, flick, nil, otelCore)
-	plain := observability.NewLogger(cfg.Level, name, version, flick, nil, nil)
+	logger := observability.NewLogger(cfg.Level, name, version, environment, nil, otelCore)
+	plain := observability.NewLogger(cfg.Level, name, version, environment, nil, nil)
 	zap.ReplaceGlobals(logger)
 
 	service, err := newTelemetryService(name, traces, metrics, logs, plain)
@@ -95,8 +82,6 @@ func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error
 	return service, logger, nil
 }
 
-// The resource identity falls back to the service's own defaults rather than
-// shipping an empty service.name into New Relic.
 func serviceName(cfg Config) string {
 	if cfg.ServiceName == "" {
 		return defaultServiceName
@@ -109,6 +94,13 @@ func serviceVersion(cfg Config) string {
 		return defaultServiceVersion
 	}
 	return cfg.ServiceVersion
+}
+
+func environmentOf(cfg Config) string {
+	if cfg.Environment == "" {
+		return defaultEnvironment
+	}
+	return cfg.Environment
 }
 
 func sampleRatio(cfg Config) float64 {

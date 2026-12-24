@@ -41,9 +41,7 @@ func (a *MetricsAdapter) Shutdown(ctx context.Context) error {
 	}
 	provider := a.provider
 	a.provider = nil
-	drain, cancel := context.WithTimeout(ctx, flushTimeout)
-	defer cancel()
-	return provider.Shutdown(drain)
+	return drain(ctx, provider)
 }
 
 // DeltaTemporality pins the New Relic wire shape: counters and histograms carry

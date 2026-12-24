@@ -23,12 +23,13 @@ func TestNullTelemetryAcceptsEveryRecordingCall(t *testing.T) {
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheMiss, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreUnavailable, time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
-	tel.RecordValidationRejection("title")
+	tel.RecordAuthRefusal(observability.AuthRefusalAPIKey)
+	tel.RecordDownstream(observability.DownstreamAI, "Summarize", "ok", time.Millisecond)
 }
 
 func TestWiredLoggerForwardsFieldsToOTLP(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint), "dev")
+	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint, "dev"))
 	if err != nil {
 		t.Fatal(err)
 	}

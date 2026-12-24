@@ -17,6 +17,7 @@ func (NullTelemetry) RecordRPC(string, RPCStatus, time.Duration)               {
 func (NullTelemetry) RecordCacheOp(string, CacheResult, time.Duration)         {}
 func (NullTelemetry) RecordDatastoreOp(string, DatastoreResult, time.Duration) {}
 func (NullTelemetry) RecordRateLimitRefusal(string)                            {}
-func (NullTelemetry) RecordValidationRejection(string)                         {}
+func (NullTelemetry) RecordAuthRefusal(string)                                 {}
+func (NullTelemetry) RecordDownstream(string, string, string, time.Duration)   {}
 
 func (NullTelemetry) Shutdown(context.Context) error { return nil }

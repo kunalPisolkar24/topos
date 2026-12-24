@@ -11,32 +11,32 @@ import (
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
-func NewRouter(cfg config.Config, deps *Dependencies) http.Handler {
-	service := NewChatService(cfg, deps)
+func newRouter(cfg config.Config, deps *dependencies) http.Handler {
+	service := newChatService(cfg, deps)
 	limits := ratelimit.Limits{
 		Read:   cfg.RateLimitReadMax,
 		Create: cfg.RateLimitCreateMax,
 		Write:  cfg.RateLimitWriteMax,
 	}
 	return router.New(router.Dependencies{
-		Database:    deps.DBClient,
+		Database:    deps.dbClient,
 		Service:     service,
 		APIKey:      cfg.APIKey,
-		RateLimiter: deps.Plane.Limiter,
+		RateLimiter: deps.plane.Limiter,
 		Limits:      limits,
-		Logger:      deps.Logger,
-		Telemetry:   deps.Obs,
+		Logger:      deps.logger,
+		Telemetry:   deps.telemetry,
 	})
 }
 
-func NewChatService(cfg config.Config, deps *Dependencies) *chatservice.ChatService {
+func newChatService(cfg config.Config, deps *dependencies) *chatservice.ChatService {
 	return chatservice.NewChatService(chatservice.Dependencies{
-		Repo:      deps.Repo,
-		Cache:     deps.Plane.Entries,
-		Locker:    deps.Plane.Locker,
+		Repo:      deps.repo,
+		Cache:     deps.plane.Entries,
+		Locker:    deps.plane.Locker,
 		Flights:   coalescer.NewFlightGroup(),
 		Policy:    lock.NewPolicy(cfg.LockTTL),
-		Logger:    deps.Logger,
-		Telemetry: deps.Obs,
+		Logger:    deps.logger,
+		Telemetry: deps.telemetry,
 	})
 }

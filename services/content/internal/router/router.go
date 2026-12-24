@@ -55,7 +55,7 @@ func New(deps Dependencies) *gin.Engine {
 		connectrpc.WithInterceptors(
 			telemetry.NewTelemetryInterceptor(deps.Telemetry),
 			timeout.NewTimeoutInterceptor(rpcTimeout),
-			auth.NewAuthInterceptor(deps.APIKey),
+			auth.NewAuthInterceptor(deps.APIKey, deps.Telemetry),
 			ratelimit.NewRateLimitInterceptor(deps.RateLimiter, deps.Limits, logger, deps.Telemetry),
 		),
 	)

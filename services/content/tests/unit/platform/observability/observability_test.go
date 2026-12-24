@@ -66,18 +66,19 @@ func (r *otlpReceiver) payloads(path string) [][]byte {
 	return r.bodies[path]
 }
 
-func wiredConfig(endpoint string) otelobs.Config {
+func wiredConfig(endpoint, environment string) otelobs.Config {
 	return otelobs.Config{
 		Endpoint:       endpoint,
 		LicenseKey:     "unit-test-license-key-16",
 		ServiceName:    "chats-test",
 		ServiceVersion: "1.2.3",
+		Environment:    environment,
 		SampleRatio:    1.0,
 	}
 }
 
 func TestBootWithoutEndpointBuildsTheNullBoot(t *testing.T) {
-	tel, _, err := otelobs.Boot(otelobs.Config{}, "dev")
+	tel, _, err := otelobs.Boot(otelobs.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestBootWithoutEndpointBuildsTheNullBoot(t *testing.T) {
 
 func TestWiredBootPushesAllThreeSignals(t *testing.T) {
 	receiver := newOTLPReceiver(t)
-	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint), "prod")
+	tel, logger, err := otelobs.Boot(wiredConfig(receiver.endpoint, "prod"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,8 @@ func TestWiredBootPushesAllThreeSignals(t *testing.T) {
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheHit, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreNotFound, 3*time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
-	tel.RecordValidationRejection("title")
+	tel.RecordAuthRefusal(observability.AuthRefusalAPIKey)
+	tel.RecordDownstream(observability.DownstreamAI, "Summarize", "ok", time.Millisecond)
 	end(observability.RPCStatusOK)
 	logger.Info("the tee must carry this record to OTLP and stdout")
 
@@ -161,7 +163,7 @@ func TestWiredBootFallsBackToTheServiceDefaults(t *testing.T) {
 	tel, _, err := otelobs.Boot(otelobs.Config{
 		Endpoint:   receiver.endpoint,
 		LicenseKey: "unit-test-license-key-16",
-	}, "dev")
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,15 +96,3 @@ func TestTheServiceRecordsAnAbsorbedCacheFault(t *testing.T) {
 		}
 	}
 }
-
-func TestTheServiceRecordsTheRejectedField(t *testing.T) {
-	service, recorder := newRecordingService(&fakeRepository{}, newFakeCache())
-
-	if _, err := service.CreateChat(context.Background(), "owner-1", "   "); err == nil {
-		t.Fatal("CreateChat = nil error, want a validation failure")
-	}
-
-	if rejections := recorder.ValidationRejections(); len(rejections) != 1 || rejections[0] != "content" {
-		t.Errorf("rejected fields = %v, want [content]", rejections)
-	}
-}

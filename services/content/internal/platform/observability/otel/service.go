@@ -27,16 +27,18 @@ type TelemetryService struct {
 	logs        *adapters.LogsAdapter
 	plainLogger *zap.Logger
 
-	tracer               oteltrace.Tracer
-	rpcRequests          otelmetric.Int64Counter
-	rpcErrors            otelmetric.Int64Counter
-	rpcDuration          otelmetric.Float64Histogram
-	cacheOperations      otelmetric.Int64Counter
-	cacheDuration        otelmetric.Float64Histogram
-	datastoreOperations  otelmetric.Int64Counter
-	datastoreDuration    otelmetric.Float64Histogram
-	rateLimitRefusals    otelmetric.Int64Counter
-	validationRejections otelmetric.Int64Counter
+	tracer              oteltrace.Tracer
+	rpcRequests         otelmetric.Int64Counter
+	rpcErrors           otelmetric.Int64Counter
+	rpcDuration         otelmetric.Float64Histogram
+	cacheOperations     otelmetric.Int64Counter
+	cacheDuration       otelmetric.Float64Histogram
+	datastoreOperations otelmetric.Int64Counter
+	datastoreDuration   otelmetric.Float64Histogram
+	rateLimitRefusals   otelmetric.Int64Counter
+	authRefusals        otelmetric.Int64Counter
+	downstreamRequests  otelmetric.Int64Counter
+	downstreamDuration  otelmetric.Float64Histogram
 }
 
 var _ observability.Telemetry = (*TelemetryService)(nil)
@@ -48,12 +50,13 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 	}
 	s := &TelemetryService{serviceName: serviceName, traces: traces, metrics: metrics, logs: logs, plainLogger: plainLogger}
 	counters := map[string]*otelmetric.Int64Counter{
-		InstrumentRPCRequests:          &s.rpcRequests,
-		InstrumentRPCErrors:            &s.rpcErrors,
-		InstrumentCacheOperations:      &s.cacheOperations,
-		InstrumentDatastoreOperations:  &s.datastoreOperations,
-		InstrumentRateLimitRefusals:    &s.rateLimitRefusals,
-		InstrumentValidationRejections: &s.validationRejections,
+		InstrumentRPCRequests:         &s.rpcRequests,
+		InstrumentRPCErrors:           &s.rpcErrors,
+		InstrumentCacheOperations:     &s.cacheOperations,
+		InstrumentDatastoreOperations: &s.datastoreOperations,
+		InstrumentRateLimitRefusals:   &s.rateLimitRefusals,
+		InstrumentAuthRefusals:        &s.authRefusals,
+		InstrumentDownstreamRequests:  &s.downstreamRequests,
 	}
 	for name, counter := range counters {
 		if *counter, err = meter.Int64Counter(name); err != nil {
@@ -61,9 +64,10 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 		}
 	}
 	histograms := map[string]*otelmetric.Float64Histogram{
-		InstrumentRPCDuration:       &s.rpcDuration,
-		InstrumentCacheDuration:     &s.cacheDuration,
-		InstrumentDatastoreDuration: &s.datastoreDuration,
+		InstrumentRPCDuration:        &s.rpcDuration,
+		InstrumentCacheDuration:      &s.cacheDuration,
+		InstrumentDatastoreDuration:  &s.datastoreDuration,
+		InstrumentDownstreamDuration: &s.downstreamDuration,
 	}
 	for name, histogram := range histograms {
 		if *histogram, err = meter.Float64Histogram(name); err != nil {
@@ -76,7 +80,7 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 
 func (s *TelemetryService) TrackRPC(ctx context.Context, procedure string) (context.Context, func(RPCStatus)) {
 	ctx, span := s.tracer.Start(ctx, strings.TrimPrefix(procedure, "/"), oteltrace.WithAttributes(
-		attribute.String(attributeRPCSystem, rpcSystemConnectRPC),
+		attribute.String(attributeRPCSystem, rpcSystemOf(procedure)),
 		attribute.String(attributeRPCService, serviceOf(procedure)),
 		attribute.String(attributeRPCMethod, methodOf(procedure)),
 	))
@@ -91,15 +95,13 @@ func (s *TelemetryService) TrackRPC(ctx context.Context, procedure string) (cont
 
 func (s *TelemetryService) RecordRPC(procedure string, code RPCStatus, duration time.Duration) {
 	method := methodOf(procedure)
-	s.rpcRequests.Add(context.Background(), 1, otelmetric.WithAttributes(
+	attrs := otelmetric.WithAttributes(
 		attribute.String("procedure", method),
 		attribute.String("code", string(code)),
-	))
+	)
+	s.rpcRequests.Add(context.Background(), 1, attrs)
 	if code != RPCStatusOK {
-		s.rpcErrors.Add(context.Background(), 1, otelmetric.WithAttributes(
-			attribute.String("procedure", method),
-			attribute.String("code", string(code)),
-		))
+		s.rpcErrors.Add(context.Background(), 1, attrs)
 	}
 	s.rpcDuration.Record(context.Background(), duration.Seconds(),
 		otelmetric.WithAttributes(attribute.String("procedure", method)))
@@ -128,15 +130,28 @@ func (s *TelemetryService) RecordRateLimitRefusal(scope string) {
 		otelmetric.WithAttributes(attribute.String("scope", scope)))
 }
 
-func (s *TelemetryService) RecordValidationRejection(field string) {
-	s.validationRejections.Add(context.Background(), 1,
-		otelmetric.WithAttributes(attribute.String("field", field)))
+func (s *TelemetryService) RecordAuthRefusal(reason string) {
+	s.authRefusals.Add(context.Background(), 1,
+		otelmetric.WithAttributes(attribute.String("reason", reason)))
+}
+
+func (s *TelemetryService) RecordDownstream(service, procedure, code string, duration time.Duration) {
+	s.downstreamRequests.Add(context.Background(), 1, otelmetric.WithAttributes(
+		attribute.String("service", service),
+		attribute.String("procedure", procedure),
+		attribute.String("code", code),
+	))
+	s.downstreamDuration.Record(context.Background(), duration.Seconds(), otelmetric.WithAttributes(
+		attribute.String("service", service),
+		attribute.String("procedure", procedure),
+	))
 }
 
 func (s *TelemetryService) InstrumentEngine(engine *gin.Engine) {
 	engine.Use(otelgin.Middleware(s.serviceName, otelgin.WithTracerProvider(s.traces.Provider())))
 }
 
+// Shutdown drains each adapter and restores the plain stdout logger without failing the process.
 func (s *TelemetryService) Shutdown(ctx context.Context) error {
 	err := errors.Join(s.traces.Shutdown(ctx), s.metrics.Shutdown(ctx), s.logs.Shutdown(ctx))
 	if s.plainLogger != nil {
@@ -156,5 +171,17 @@ func serviceOf(procedure string) string {
 	if index := strings.LastIndex(procedure, "/"); index > 0 {
 		return strings.TrimPrefix(procedure[:index], "/")
 	}
+	// GraphQL operations arrive as "Query.field"; the root type is the
+	// closest thing to a service name.
+	if index := strings.Index(procedure, "."); index > 0 {
+		return procedure[:index]
+	}
 	return ""
+}
+
+func rpcSystemOf(procedure string) string {
+	if strings.HasPrefix(procedure, "REST.") {
+		return rpcSystemREST
+	}
+	return rpcSystemGraphQL
 }

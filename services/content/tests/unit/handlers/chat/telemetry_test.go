@@ -24,7 +24,7 @@ func telemetryServer(t *testing.T, service *chathandler.Handler, recorder *tests
 		service,
 		connect.WithInterceptors(
 			telemetry.NewTelemetryInterceptor(recorder),
-			auth.NewAuthInterceptor(testAPIKey),
+			auth.NewAuthInterceptor(testAPIKey, nil),
 		),
 	)
 	mux := httptest.NewServer(handler)

@@ -18,6 +18,12 @@ type DatastoreOperation struct {
 	Result    observability.DatastoreResult
 }
 
+type DownstreamCall struct {
+	Service   string
+	Procedure string
+	Code      string
+}
+
 type RecordingTelemetry struct {
 	mu           sync.Mutex
 	tracked      []string
@@ -28,7 +34,8 @@ type RecordingTelemetry struct {
 	cacheOps     []CacheOperation
 	datastoreOps []DatastoreOperation
 	refusals     []string
-	rejections   []string
+	authRefusals []string
+	downstreams  []DownstreamCall
 }
 
 var _ observability.Telemetry = (*RecordingTelemetry)(nil)
@@ -70,10 +77,16 @@ func (r *RecordingTelemetry) RecordRateLimitRefusal(scope string) {
 	r.refusals = append(r.refusals, scope)
 }
 
-func (r *RecordingTelemetry) RecordValidationRejection(field string) {
+func (r *RecordingTelemetry) RecordAuthRefusal(reason string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.rejections = append(r.rejections, field)
+	r.authRefusals = append(r.authRefusals, reason)
+}
+
+func (r *RecordingTelemetry) RecordDownstream(service, procedure, code string, _ time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.downstreams = append(r.downstreams, DownstreamCall{Service: service, Procedure: procedure, Code: code})
 }
 
 func (r *RecordingTelemetry) Shutdown(context.Context) error { return nil }
@@ -99,8 +112,14 @@ func (r *RecordingTelemetry) DatastoreOperations() []DatastoreOperation {
 	return append([]DatastoreOperation(nil), r.datastoreOps...)
 }
 
-func (r *RecordingTelemetry) ValidationRejections() []string {
+func (r *RecordingTelemetry) AuthRefusals() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]string(nil), r.rejections...)
+	return append([]string(nil), r.authRefusals...)
+}
+
+func (r *RecordingTelemetry) DownstreamCalls() []DownstreamCall {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]DownstreamCall(nil), r.downstreams...)
 }
