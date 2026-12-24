@@ -36,6 +36,14 @@ type ChatSummary struct {
 	UpdatedAt string `json:"updatedAt"`
 }
 
+type CreatePostInput struct {
+	Title    string   `json:"title"`
+	Body     string   `json:"body"`
+	Summary  *string  `json:"summary,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+	ImageURL *string  `json:"imageUrl,omitempty"`
+}
+
 type Message struct {
 	ID           string      `json:"id"`
 	ChatID       string      `json:"chatId"`
@@ -47,6 +55,30 @@ type Message struct {
 
 type Mutation struct {
 }
+
+type PaginatedPosts struct {
+	Posts       []*Post `json:"posts"`
+	TotalPages  int     `json:"totalPages"`
+	CurrentPage int     `json:"currentPage"`
+	TotalPosts  int     `json:"totalPosts"`
+}
+
+type Post struct {
+	ID            string         `json:"id"`
+	Title         string         `json:"title"`
+	Body          string         `json:"body"`
+	Slug          string         `json:"slug"`
+	ImageURL      *string        `json:"imageUrl,omitempty"`
+	Summary       *string        `json:"summary,omitempty"`
+	SummaryStatus *SummaryStatus `json:"summaryStatus,omitempty"`
+	AuthorID      string         `json:"authorId"`
+	ApprovedByID  *string        `json:"approvedById,omitempty"`
+	Tags          []string       `json:"tags"`
+	CreatedAt     string         `json:"createdAt"`
+	UpdatedAt     string         `json:"updatedAt"`
+}
+
+func (Post) IsEntity() {}
 
 type Query struct {
 }
@@ -64,6 +96,23 @@ type SaveUserMessageInput struct {
 	Content   string  `json:"content"`
 	MessageID *string `json:"messageId,omitempty"`
 	CreatedAt *string `json:"createdAt,omitempty"`
+}
+
+type Tag struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type TagPage struct {
+	Tags       []*Tag  `json:"tags"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+type UpdatePostInput struct {
+	Title    *string  `json:"title,omitempty"`
+	Body     *string  `json:"body,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+	ImageURL *string  `json:"imageUrl,omitempty"`
 }
 
 type MessageRole string
@@ -116,6 +165,63 @@ func (e *MessageRole) UnmarshalJSON(b []byte) error {
 }
 
 func (e MessageRole) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SummaryStatus string
+
+const (
+	SummaryStatusPending   SummaryStatus = "PENDING"
+	SummaryStatusCompleted SummaryStatus = "COMPLETED"
+	SummaryStatusFailed    SummaryStatus = "FAILED"
+)
+
+var AllSummaryStatus = []SummaryStatus{
+	SummaryStatusPending,
+	SummaryStatusCompleted,
+	SummaryStatusFailed,
+}
+
+func (e SummaryStatus) IsValid() bool {
+	switch e {
+	case SummaryStatusPending, SummaryStatusCompleted, SummaryStatusFailed:
+		return true
+	}
+	return false
+}
+
+func (e SummaryStatus) String() string {
+	return string(e)
+}
+
+func (e *SummaryStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SummaryStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SummaryStatus", str)
+	}
+	return nil
+}
+
+func (e SummaryStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SummaryStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SummaryStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

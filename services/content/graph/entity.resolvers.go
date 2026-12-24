@@ -44,6 +44,27 @@ func (r *entityResolver) FindChatByID(ctx context.Context, id string) (*model.Ch
 	return chatModel(chat), nil
 }
 
+// FindPostByID is the resolver for the findPostByID field. It backs the
+// federation _entities lookup: posts are publicly readable, so no owner
+// is required; a missing post is a null entity, and a datastore failure
+// is an error.
+func (r *entityResolver) FindPostByID(ctx context.Context, id string) (*model.Post, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	if id == "" {
+		return nil, nil
+	}
+	post, err := r.PostService.GetPost(ctx, id)
+	if err != nil {
+		if errors.Is(err, models.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return postModel(post), nil
+}
+
 // Entity returns EntityResolver implementation.
 func (r *Resolver) Entity() EntityResolver { return &entityResolver{r} }
 

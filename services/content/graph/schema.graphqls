@@ -55,10 +55,68 @@ input SaveAssistantMessageInput {
   citedPostIds: [ID!]
 }
 
+enum SummaryStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+type Post @key(fields: "id") {
+  id: ID!
+  title: String!
+  body: String!
+  slug: String!
+  imageUrl: String
+  summary: String
+  summaryStatus: SummaryStatus
+  authorId: ID!
+  approvedById: ID
+  tags: [String!]!
+  createdAt: String!
+  updatedAt: String!
+}
+
+type PaginatedPosts {
+  posts: [Post!]!
+  totalPages: Int!
+  currentPage: Int!
+  totalPosts: Int!
+}
+
+type Tag {
+  id: ID!
+  name: String!
+}
+
+type TagPage {
+  tags: [Tag!]!
+  nextCursor: String
+}
+
+input CreatePostInput {
+  title: String!
+  body: String!
+  summary: String
+  tags: [String!]
+  imageUrl: String
+}
+
+input UpdatePostInput {
+  title: String
+  body: String
+  tags: [String!]
+  imageUrl: String
+}
+
 type Query {
   chat(id: ID!): Chat!
   chats(cursor: String, limit: Int): ChatListPage!
   chatHistory(chatId: ID!, cursor: String, limit: Int): ChatHistoryPage!
+  post(id: ID!): Post
+  postBySlug(slug: String!): Post
+  posts(page: Int, limit: Int): PaginatedPosts!
+  postsByTag(tag: String!, page: Int, limit: Int): PaginatedPosts!
+  tags(query: String, cursor: String, limit: Int): TagPage!
 }
 
 type Mutation {
@@ -67,4 +125,7 @@ type Mutation {
   deleteChat(id: ID!): Boolean!
   saveUserMessage(input: SaveUserMessageInput!): Message!
   saveAssistantMessage(input: SaveAssistantMessageInput!): Message!
+  createPost(input: CreatePostInput!): Post!
+  updatePost(id: ID!, input: UpdatePostInput!): Post!
+  deletePost(id: ID!): Boolean!
 }

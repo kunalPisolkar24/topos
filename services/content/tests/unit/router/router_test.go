@@ -83,7 +83,7 @@ func newServerWithLimiter(t *testing.T, database db.Database, service testsuppor
 func newServerWithLogger(t *testing.T, database db.Database, service testsupport.StubService, rateLimiter limiter.Limiter, logger *zap.Logger) *httptest.Server {
 	t.Helper()
 	limited := ratelimit.NewRateLimiter(rateLimiter, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, logger, observability.NullTelemetry{})
-	gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+	gql := graph.NewServer(graph.NewResolver(service, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
 	srv := httptest.NewServer(router.New(router.Dependencies{Database: database, GraphQL: gql, APIKey: testAPIKey, Logger: logger, Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 	return srv

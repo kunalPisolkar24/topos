@@ -28,6 +28,8 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	postservice "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
+	tagservice "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
@@ -653,11 +655,15 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 
-	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: repo, Config: decorator.Config{Store: store.NewRedis(cacheClient.Raw()), Locker: lock.NewRedis(cacheClient.Raw()), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), QueryTimeout: 3 * time.Second, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}})
+	cacheCfg := decorator.Config{Store: store.NewRedis(cacheClient.Raw()), Locker: lock.NewRedis(cacheClient.Raw()), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), QueryTimeout: 3 * time.Second, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}
+	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: repo, Config: cacheCfg})
 	service := chatservice.NewChatService(chatservice.ChatDependencies{Chats: cached})
+	cachedPosts := svccache.NewCachedPosts(svccache.CachedPostsDependencies{Repo: repo, Config: cacheCfg})
+	postService := postservice.NewPostService(postservice.PostDependencies{Posts: cachedPosts, Tags: repo, Logger: zap.NewNop()})
+	tagService := tagservice.NewTagService(tagservice.TagDependencies{Tags: repo})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
 	rateLimiter := ratelimit.NewRateLimiter(limiter.NewRedis(cacheClient.Raw()), limits, zap.NewNop(), observability.NullTelemetry{})
-	gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: observability.NullTelemetry{}})
+	gql := graph.NewServer(graph.NewResolver(service, postService, tagService), graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: observability.NullTelemetry{}})
 	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, GraphQL: gql, APIKey: cfg.APIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 

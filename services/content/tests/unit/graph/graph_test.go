@@ -19,10 +19,14 @@ import (
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
+	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	postsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
+	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
@@ -91,7 +95,7 @@ func stubService() testsupport.StubService {
 func newGraphStack(t *testing.T, telemetry observability.Telemetry, rateLimiter limiter.Limiter) string {
 	t.Helper()
 	limited := ratelimit.NewRateLimiter(rateLimiter, ratelimit.Limits{Read: 5, Create: 5, Write: 5}, zap.NewNop(), telemetry)
-	gql := graph.NewServer(graph.NewResolver(stubService()), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: telemetry})
+	gql := graph.NewServer(graph.NewResolver(stubService(), nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: telemetry})
 	engine := router.New(router.Dependencies{
 		Database:  testsupport.FakeDatabase{},
 		GraphQL:   gql,
@@ -223,7 +227,7 @@ func TestServiceErrorsMapToWireCodes(t *testing.T) {
 				},
 			}
 			limited := ratelimit.NewRateLimiter(testsupport.AllowAllLimiter{}, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, zap.NewNop(), observability.NullTelemetry{})
-			gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+			gql := graph.NewServer(graph.NewResolver(service, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
 			engine := router.New(router.Dependencies{Database: testsupport.FakeDatabase{}, GraphQL: gql, APIKey: testAPIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
 			server := httptest.NewServer(engine)
 			t.Cleanup(server.Close)
@@ -251,7 +255,7 @@ func TestSaveAssistantMessageMapsCitationsAndTimestamp(t *testing.T) {
 		},
 	}
 	limited := ratelimit.NewRateLimiter(testsupport.AllowAllLimiter{}, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, zap.NewNop(), observability.NullTelemetry{})
-	gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+	gql := graph.NewServer(graph.NewResolver(service, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
 	engine := router.New(router.Dependencies{Database: testsupport.FakeDatabase{}, GraphQL: gql, APIKey: testAPIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)
@@ -303,7 +307,7 @@ func TestSaveAssistantMessageMapsCitationsAndTimestamp(t *testing.T) {
 }
 
 func TestResolversRejectACallWithoutAnOwner(t *testing.T) {
-	resolver := graph.NewResolver(testsupport.StubService{})
+	resolver := graph.NewResolver(testsupport.StubService{}, nil, nil)
 	ctx := context.Background()
 
 	calls := map[string]func() error{
@@ -350,7 +354,7 @@ func TestResolversRejectACallWithoutAnOwner(t *testing.T) {
 }
 
 func TestNilResolversUnimplemented(t *testing.T) {
-	resolver := graph.NewResolver(nil)
+	resolver := graph.NewResolver(nil, nil, nil)
 	ctx := context.Background()
 
 	if _, err := resolver.Query().Chat(ctx, "chat-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
@@ -361,5 +365,128 @@ func TestNilResolversUnimplemented(t *testing.T) {
 	}
 	if _, err := resolver.Entity().FindChatByID(ctx, "chat-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
 		t.Fatalf("FindChatByID err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Query().Post(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("Post err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Query().Tags(ctx, nil, nil, nil); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("Tags err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Mutation().CreatePost(ctx, model.CreatePostInput{}); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("CreatePost err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Entity().FindPostByID(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("FindPostByID err = %v, want ErrUnimplemented", err)
+	}
+}
+
+// fakePostService is a minimal PostService returning one stored post.
+type fakePostService struct {
+	post postmodels.Post
+}
+
+func (f fakePostService) CreatePost(_ context.Context, _ string, _ postsvc.CreatePostInput) (postmodels.Post, error) {
+	return f.post, nil
+}
+
+func (f fakePostService) GetPost(_ context.Context, id string) (postmodels.Post, error) {
+	if id != f.post.ID {
+		return postmodels.Post{}, models.ErrNotFound
+	}
+	return f.post, nil
+}
+
+func (f fakePostService) GetPostBySlug(_ context.Context, slug string) (postmodels.Post, error) {
+	if slug != f.post.Slug {
+		return postmodels.Post{}, models.ErrNotFound
+	}
+	return f.post, nil
+}
+
+func (f fakePostService) ListPosts(_ context.Context, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
+	return postmodels.PostPage{Posts: []postmodels.Post{f.post}, TotalPosts: 1, TotalPages: 1, Page: 1}, nil
+}
+
+func (f fakePostService) ListPostsByAuthor(_ context.Context, _ string, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
+	return f.ListPosts(context.Background(), postsvc.ListPostsInput{})
+}
+
+func (f fakePostService) ListPostsByTag(_ context.Context, _ string, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
+	return f.ListPosts(context.Background(), postsvc.ListPostsInput{})
+}
+
+func (f fakePostService) UpdatePost(_ context.Context, _, _ string, _ postsvc.UpdatePostInput) (postmodels.Post, error) {
+	return f.post, nil
+}
+
+func (f fakePostService) DeletePost(_ context.Context, _, _ string) error { return nil }
+
+type fakeTagService struct{}
+
+func (fakeTagService) GetTags(_ context.Context, _ tagsvc.GetTagsInput) (tagmodels.TagPage, error) {
+	return tagmodels.TagPage{Tags: []tagmodels.Tag{{ID: "t1", Name: "golang"}}}, nil
+}
+
+func TestPostQueriesArePublicAndMissingIsNull(t *testing.T) {
+	stored := postmodels.Post{
+		ID: "post-1", Title: "T", Body: "B", Slug: "t-slug", AuthorID: "author-1",
+		Tags: []string{"golang"}, SummaryStatus: postmodels.SummaryStatusPending,
+		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
+	}
+	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{})
+	ctx := context.Background()
+
+	post, err := resolver.Query().Post(ctx, "post-1")
+	if err != nil {
+		t.Fatalf("Post without an owner: %v", err)
+	}
+	if post == nil || post.ID != "post-1" || post.Summary != nil {
+		t.Fatalf("post = %+v, want the stored post with a null summary", post)
+	}
+
+	missing, err := resolver.Query().Post(ctx, "missing")
+	if err != nil || missing != nil {
+		t.Fatalf("missing post = %+v, %v; want null without an error", missing, err)
+	}
+
+	entity, err := resolver.Entity().FindPostByID(ctx, "post-1")
+	if err != nil || entity == nil || entity.ID != "post-1" {
+		t.Fatalf("FindPostByID = %+v, %v; want the post entity", entity, err)
+	}
+	entity, err = resolver.Entity().FindPostByID(ctx, "missing")
+	if err != nil || entity != nil {
+		t.Fatalf("FindPostByID missing = %+v, %v; want a null entity", entity, err)
+	}
+
+	page, err := resolver.Query().Tags(ctx, nil, nil, nil)
+	if err != nil || len(page.Tags) != 1 {
+		t.Fatalf("Tags without an owner = %+v, %v; want the tag page", page, err)
+	}
+}
+
+func TestPostMutationsRejectACallWithoutAnOwner(t *testing.T) {
+	resolver := graph.NewResolver(nil, fakePostService{}, fakeTagService{})
+	ctx := context.Background()
+
+	calls := map[string]func() error{
+		"CreatePost": func() error {
+			_, err := resolver.Mutation().CreatePost(ctx, model.CreatePostInput{})
+			return err
+		},
+		"UpdatePost": func() error {
+			_, err := resolver.Mutation().UpdatePost(ctx, "post-1", model.UpdatePostInput{})
+			return err
+		},
+		"DeletePost": func() error {
+			_, err := resolver.Mutation().DeletePost(ctx, "post-1")
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			if err := call(); !errors.Is(err, apierrors.ErrUnauthenticated) {
+				t.Fatalf("err = %v, want ErrUnauthenticated", err)
+			}
+		})
 	}
 }

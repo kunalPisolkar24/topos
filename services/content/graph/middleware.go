@@ -23,9 +23,10 @@ type MiddlewareDeps struct {
 	Timeout     time.Duration
 }
 
-// protectedFields need an authenticated owner; every chat field is
-// protected, so the set is the whole Query/Mutation surface. Federation
-// fields (_service, _entities) pass straight through unauthenticated.
+// protectedFields need an authenticated owner: every chat field, and
+// the post mutations. Post and tag queries are publicly readable and
+// stay out of the set. Federation fields (_service, _entities) pass
+// straight through unauthenticated.
 var protectedFields = map[string]bool{
 	"Query.chat":                    true,
 	"Query.chats":                   true,
@@ -35,6 +36,9 @@ var protectedFields = map[string]bool{
 	"Mutation.deleteChat":           true,
 	"Mutation.saveUserMessage":      true,
 	"Mutation.saveAssistantMessage": true,
+	"Mutation.createPost":           true,
+	"Mutation.updatePost":           true,
+	"Mutation.deletePost":           true,
 }
 
 func isTopLevel(object string) bool {
@@ -46,7 +50,7 @@ func fieldScope(object, field string) (ratelimit.Scope, bool) {
 	case "Query":
 		return ratelimit.ScopeRead, true
 	case "Mutation":
-		if field == "createChat" {
+		if field == "createChat" || field == "createPost" {
 			return ratelimit.ScopeCreate, true
 		}
 		return ratelimit.ScopeWrite, true

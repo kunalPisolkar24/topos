@@ -8,6 +8,8 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
 	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
+	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 )
 
 func formatTime(t time.Time) string {
@@ -94,6 +96,70 @@ func messagesModel(messages []chatmodels.Message) []*model.Message {
 		out = append(out, messageModel(message))
 	}
 	return out
+}
+
+func postModel(post postmodels.Post) *model.Post {
+	tags := post.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return &model.Post{
+		ID:            post.ID,
+		Title:         post.Title,
+		Body:          post.Body,
+		Slug:          post.Slug,
+		ImageURL:      post.ImageURL,
+		Summary:       summaryPtr(post.Summary),
+		SummaryStatus: summaryStatusModel(post.SummaryStatus),
+		AuthorID:      post.AuthorID,
+		ApprovedByID:  strPtrOrNil(post.ApprovedByID),
+		Tags:          tags,
+		CreatedAt:     formatTime(post.CreatedAt),
+		UpdatedAt:     formatTime(post.UpdatedAt),
+	}
+}
+
+func postsPageModel(page postmodels.PostPage) *model.PaginatedPosts {
+	posts := make([]*model.Post, 0, len(page.Posts))
+	for _, post := range page.Posts {
+		posts = append(posts, postModel(post))
+	}
+	return &model.PaginatedPosts{
+		Posts:       posts,
+		TotalPages:  page.TotalPages,
+		CurrentPage: page.Page,
+		TotalPosts:  int(page.TotalPosts),
+	}
+}
+
+func tagPageModel(page tagmodels.TagPage) *model.TagPage {
+	tags := make([]*model.Tag, 0, len(page.Tags))
+	for _, tag := range page.Tags {
+		tags = append(tags, &model.Tag{ID: tag.ID, Name: tag.Name})
+	}
+	return &model.TagPage{Tags: tags, NextCursor: cursorPtr(page.NextCursor)}
+}
+
+func summaryPtr(summary string) *string {
+	if summary == "" {
+		return nil
+	}
+	return &summary
+}
+
+func summaryStatusModel(status postmodels.SummaryStatus) *model.SummaryStatus {
+	if !status.Valid() {
+		return nil
+	}
+	out := model.SummaryStatus(status)
+	return &out
+}
+
+func strPtrOrNil(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func roleModel(role chatmodels.Role) model.MessageRole {

@@ -11,10 +11,14 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	postsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
+	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 )
 
 func newRouter(cfg config.Config, deps *dependencies) http.Handler {
-	service := newChatService(cfg, deps)
+	chatService := newChatService(cfg, deps)
+	postService := newPostService(cfg, deps)
+	tagService := newTagService(deps)
 	limits := ratelimit.Limits{
 		Read:   cfg.RateLimitReadMax,
 		Create: cfg.RateLimitCreateMax,
@@ -22,7 +26,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	}
 	rateLimiter := ratelimit.NewRateLimiter(deps.plane.Limiter, limits, deps.logger, deps.telemetry)
 	gql := graph.NewServer(
-		graph.NewResolver(service),
+		graph.NewResolver(chatService, postService, tagService),
 		graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: deps.telemetry, Timeout: rpcTimeout},
 	)
 	return router.New(router.Dependencies{
@@ -34,8 +38,8 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	})
 }
 
-func newChatService(cfg config.Config, deps *dependencies) chatsvc.ChatService {
-	cacheCfg := decorator.Config{
+func cacheConfig(cfg config.Config, deps *dependencies) decorator.Config {
+	return decorator.Config{
 		Store:        deps.plane.Store,
 		Locker:       deps.plane.Locker,
 		Policy:       lock.NewPolicy(cfg.LockTTL),
@@ -44,6 +48,22 @@ func newChatService(cfg config.Config, deps *dependencies) chatsvc.ChatService {
 		Telemetry:    deps.telemetry,
 		Logger:       deps.logger,
 	}
-	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: deps.repo, Config: cacheCfg})
+}
+
+func newChatService(cfg config.Config, deps *dependencies) chatsvc.ChatService {
+	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: deps.repo, Config: cacheConfig(cfg, deps)})
 	return chatsvc.NewChatService(chatsvc.ChatDependencies{Chats: cached})
+}
+
+func newPostService(cfg config.Config, deps *dependencies) postsvc.PostService {
+	cached := svccache.NewCachedPosts(svccache.CachedPostsDependencies{Repo: deps.repo, Config: cacheConfig(cfg, deps)})
+	return postsvc.NewPostService(postsvc.PostDependencies{
+		Posts:  cached,
+		Tags:   deps.repo,
+		Logger: deps.logger,
+	})
+}
+
+func newTagService(deps *dependencies) tagsvc.TagService {
+	return tagsvc.NewTagService(tagsvc.TagDependencies{Tags: deps.repo})
 }

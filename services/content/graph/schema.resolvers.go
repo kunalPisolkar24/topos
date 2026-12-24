@@ -7,10 +7,14 @@ package graph
 
 import (
 	"context"
+	"errors"
 
 	"github.com/kunalPisolkar24/topos/services/content/graph/model"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	postsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
+	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 )
 
 // CreateChat is the resolver for the createChat field.
@@ -113,6 +117,64 @@ func (r *mutationResolver) SaveAssistantMessage(ctx context.Context, input model
 	return messageModel(saved), nil
 }
 
+// CreatePost is the resolver for the createPost field.
+func (r *mutationResolver) CreatePost(ctx context.Context, input model.CreatePostInput) (*model.Post, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	authorID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	post, err := r.PostService.CreatePost(ctx, authorID, postsvc.CreatePostInput{
+		Title:    input.Title,
+		Body:     input.Body,
+		Summary:  input.Summary,
+		Tags:     input.Tags,
+		ImageURL: input.ImageURL,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return postModel(post), nil
+}
+
+// UpdatePost is the resolver for the updatePost field.
+func (r *mutationResolver) UpdatePost(ctx context.Context, id string, input model.UpdatePostInput) (*model.Post, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	authorID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	post, err := r.PostService.UpdatePost(ctx, authorID, id, postsvc.UpdatePostInput{
+		Title:    input.Title,
+		Body:     input.Body,
+		Tags:     input.Tags,
+		ImageURL: input.ImageURL,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return postModel(post), nil
+}
+
+// DeletePost is the resolver for the deletePost field.
+func (r *mutationResolver) DeletePost(ctx context.Context, id string) (bool, error) {
+	if r.PostService == nil {
+		return false, apierrors.ErrUnimplemented
+	}
+	authorID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	if err := r.PostService.DeletePost(ctx, authorID, id); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Chat is the resolver for the chat field.
 func (r *queryResolver) Chat(ctx context.Context, id string) (*model.Chat, error) {
 	if r.ChatService == nil {
@@ -174,6 +236,77 @@ func (r *queryResolver) ChatHistory(ctx context.Context, chatID string, cursor *
 		Messages:   messagesModel(messages),
 		NextCursor: cursorPtr(next),
 	}, nil
+}
+
+// Post is the resolver for the post field. Posts are publicly
+// readable, so no owner is required; a missing post is a null field.
+func (r *queryResolver) Post(ctx context.Context, id string) (*model.Post, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	post, err := r.PostService.GetPost(ctx, id)
+	if errors.Is(err, models.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return postModel(post), nil
+}
+
+// PostBySlug is the resolver for the postBySlug field.
+func (r *queryResolver) PostBySlug(ctx context.Context, slug string) (*model.Post, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	post, err := r.PostService.GetPostBySlug(ctx, slug)
+	if errors.Is(err, models.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return postModel(post), nil
+}
+
+// Posts is the resolver for the posts field.
+func (r *queryResolver) Posts(ctx context.Context, page *int, limit *int) (*model.PaginatedPosts, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	out, err := r.PostService.ListPosts(ctx, postsvc.ListPostsInput{Page: derefInt(page), Limit: derefInt(limit)})
+	if err != nil {
+		return nil, err
+	}
+	return postsPageModel(out), nil
+}
+
+// PostsByTag is the resolver for the postsByTag field.
+func (r *queryResolver) PostsByTag(ctx context.Context, tag string, page *int, limit *int) (*model.PaginatedPosts, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	out, err := r.PostService.ListPostsByTag(ctx, tag, postsvc.ListPostsInput{Page: derefInt(page), Limit: derefInt(limit)})
+	if err != nil {
+		return nil, err
+	}
+	return postsPageModel(out), nil
+}
+
+// Tags is the resolver for the tags field.
+func (r *queryResolver) Tags(ctx context.Context, query *string, cursor *string, limit *int) (*model.TagPage, error) {
+	if r.TagService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	page, err := r.TagService.GetTags(ctx, tagsvc.GetTagsInput{
+		Query:  deref(query),
+		Cursor: deref(cursor),
+		Limit:  derefInt(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return tagPageModel(page), nil
 }
 
 // Mutation returns MutationResolver implementation.

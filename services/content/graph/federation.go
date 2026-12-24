@@ -172,6 +172,25 @@ func (ec *executionContext) resolveEntity(
 
 			return entity, nil
 		}
+	case "Post":
+		resolverName, err := entityResolverNameForPost(ctx, rep)
+		if err != nil {
+			return nil, fmt.Errorf(`finding resolver for Entity "Post": %w`, err)
+		}
+		switch resolverName {
+
+		case "findPostByID":
+			id0, err := ec.unmarshalNID2string(ctx, rep["id"])
+			if err != nil {
+				return nil, fmt.Errorf(`unmarshalling param 0 for findPostByID(): %w`, err)
+			}
+			entity, err := ec.resolvers.Entity().FindPostByID(ctx, id0)
+			if err != nil {
+				return nil, fmt.Errorf(`resolving Entity "Post": %w`, err)
+			}
+
+			return entity, nil
+		}
 
 	}
 	return nil, fmt.Errorf("%w: %s", ErrUnknownType, typeName)
@@ -230,5 +249,40 @@ func entityResolverNameForChat(ctx context.Context, rep EntityRepresentation) (s
 		return "findChatByID", nil
 	}
 	return "", fmt.Errorf("%w for Chat due to %v", ErrTypeNotFound,
+		errors.Join(entityResolverErrs...).Error())
+}
+
+func entityResolverNameForPost(ctx context.Context, rep EntityRepresentation) (string, error) {
+	// we collect errors because a later entity resolver may work fine
+	// when an entity has multiple keys
+	entityResolverErrs := []error{}
+	for {
+		var (
+			m   EntityRepresentation
+			val any
+			ok  bool
+		)
+		_ = val
+		// if all of the KeyFields values for this resolver are null,
+		// we shouldn't use use it
+		allNull := true
+		m = rep
+		val, ok = m["id"]
+		if !ok {
+			entityResolverErrs = append(entityResolverErrs,
+				fmt.Errorf("%w due to missing Key Field \"id\" for Post", ErrTypeNotFound))
+			break
+		}
+		if allNull {
+			allNull = val == nil
+		}
+		if allNull {
+			entityResolverErrs = append(entityResolverErrs,
+				fmt.Errorf("%w due to all null value KeyFields for Post", ErrTypeNotFound))
+			break
+		}
+		return "findPostByID", nil
+	}
+	return "", fmt.Errorf("%w for Post due to %v", ErrTypeNotFound,
 		errors.Join(entityResolverErrs...).Error())
 }
