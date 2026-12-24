@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package chats.v1;
+
+import "chats/message.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats;chatv1";
+
+message Chat {
+  string id = 1;
+  string title = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  repeated Message messages = 5; // head page only, GetChat
+  string next_cursor = 6; // set when the messages page is not the end
+}
+
+message ChatSummary {
+  string id = 1;
+  string title = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}

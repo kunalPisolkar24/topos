@@ -1,0 +1,37 @@
+package factories
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+
+	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
+)
+
+type AWSClientFactory struct {
+	base aws.Config
+}
+
+func NewAWSClientFactory(ctx context.Context) (AWSClientFactory, error) {
+	loaded, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return AWSClientFactory{}, fmt.Errorf("config: could not load the AWS base config: %w", err)
+	}
+	if loaded.Region == "" {
+		return AWSClientFactory{}, fmt.Errorf(
+			"config: the prod plane needs AWS_REGION in the environment; set it in infra/environments/.env")
+	}
+	return AWSClientFactory{base: loaded}, nil
+}
+
+func (f AWSClientFactory) NewSecretsManagerAdapter() *adapters.SecretsManagerAdapter {
+	return adapters.NewSecretsManagerAdapter(secretsmanager.NewFromConfig(f.base))
+}
+
+func (f AWSClientFactory) NewParameterStoreAdapter() *adapters.ParameterStoreAdapter {
+	return adapters.NewParameterStoreAdapter(ssm.NewFromConfig(f.base))
+}

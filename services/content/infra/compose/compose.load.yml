@@ -1,0 +1,35 @@
+name: chats-load
+
+include:
+  - compose.yml
+  - compose.k6.yml
+
+services:
+  chats:
+    container_name: chats-load
+    restart: "no"
+    ports: !override []
+    environment:
+      ENV_TYPE: dev
+      GOMEMLIMIT: "192MiB"
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - loadnet
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  k6:
+    depends_on:
+      chats:
+        condition: service_healthy
+
+networks:
+  loadnet:

@@ -1,0 +1,77 @@
+package testsupport
+
+import (
+	"context"
+
+	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
+	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
+)
+
+type StubService struct {
+	CreateChatFunc          func(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error)
+	GetChatFunc             func(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error)
+	ListChatsFunc           func(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error)
+	RenameChatFunc          func(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
+	DeleteChatFunc          func(ctx context.Context, ownerID, chatID string) error
+	SaveUserMessageFunc     func(ctx context.Context, in services.SaveUserMessageInput) (chatmodels.Message, error)
+	SaveAnalysisMessageFunc func(ctx context.Context, in services.SaveAnalysisMessageInput) (chatmodels.Message, error)
+	GetChatHistoryFunc      func(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error)
+}
+
+var _ services.Service = StubService{}
+
+func (s StubService) CreateChat(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error) {
+	if s.CreateChatFunc == nil {
+		return chatmodels.Chat{}, nil
+	}
+	return s.CreateChatFunc(ctx, ownerID, initialMessage)
+}
+
+func (s StubService) GetChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error) {
+	if s.GetChatFunc == nil {
+		return chatmodels.Chat{}, nil, "", nil
+	}
+	return s.GetChatFunc(ctx, ownerID, chatID)
+}
+
+func (s StubService) ListChats(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error) {
+	if s.ListChatsFunc == nil {
+		return chatmodels.ChatListPage{}, nil
+	}
+	return s.ListChatsFunc(ctx, ownerID, cursor, limit)
+}
+
+func (s StubService) RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error) {
+	if s.RenameChatFunc == nil {
+		return chatmodels.ChatSummary{}, nil
+	}
+	return s.RenameChatFunc(ctx, ownerID, chatID, title)
+}
+
+func (s StubService) DeleteChat(ctx context.Context, ownerID, chatID string) error {
+	if s.DeleteChatFunc == nil {
+		return nil
+	}
+	return s.DeleteChatFunc(ctx, ownerID, chatID)
+}
+
+func (s StubService) SaveUserMessage(ctx context.Context, in services.SaveUserMessageInput) (chatmodels.Message, error) {
+	if s.SaveUserMessageFunc == nil {
+		return chatmodels.Message{}, nil
+	}
+	return s.SaveUserMessageFunc(ctx, in)
+}
+
+func (s StubService) SaveAnalysisMessage(ctx context.Context, in services.SaveAnalysisMessageInput) (chatmodels.Message, error) {
+	if s.SaveAnalysisMessageFunc == nil {
+		return chatmodels.Message{}, nil
+	}
+	return s.SaveAnalysisMessageFunc(ctx, in)
+}
+
+func (s StubService) GetChatHistory(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error) {
+	if s.GetChatHistoryFunc == nil {
+		return nil, "", nil
+	}
+	return s.GetChatHistoryFunc(ctx, in)
+}

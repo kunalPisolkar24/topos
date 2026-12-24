@@ -1,0 +1,8 @@
+/api
+/coverage.out
+/coverage-unit.out
+/coverage.html
+
+infra/environments/.env
+!infra/environments/.env.example
+infra/environments/.env.load
