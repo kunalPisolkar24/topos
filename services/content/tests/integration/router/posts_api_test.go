@@ -18,6 +18,11 @@ const (
 	postsQuery         = `query($page: Int, $limit: Int) { posts(page: $page, limit: $limit) { posts { id } totalPages currentPage totalPosts } }`
 	postsByTagQuery    = `query($tag: String!, $page: Int, $limit: Int) { postsByTag(tag: $tag, page: $page, limit: $limit) { posts { id } totalPosts } }`
 	tagsQuery          = `query($query: String, $limit: Int) { tags(query: $query, limit: $limit) { tags { id name } nextCursor } }`
+	recordViewMutation = `mutation($postId: ID!) { recordPostView(postId: $postId) }`
+	likePostMutation   = `mutation($postId: ID!) { likePost(postId: $postId) }`
+	savePostMutation   = `mutation($postId: ID!) { savePost(postId: $postId) }`
+	postStateQuery     = `query($id: ID!) { post(id: $id) { id likedByMe savedByMe } }`
+	postsStateQuery    = `query { posts(page: 1, limit: 50) { posts { id likedByMe savedByMe } } }`
 )
 
 type postPayload struct {
@@ -275,5 +280,115 @@ func TestUserPostsViaEntities(t *testing.T) {
 	}))
 	if len(entities) != 1 || len(entities[0].Posts.Posts) != 0 || entities[0].Posts.TotalPosts != 0 {
 		t.Errorf("User.posts for a post-less user = %+v, want an empty page", entities)
+	}
+}
+
+type postState struct {
+	ID        string `json:"id"`
+	LikedByMe bool   `json:"likedByMe"`
+	SavedByMe bool   `json:"savedByMe"`
+}
+
+func decodeBool(t *testing.T, env gqlEnvelope, field string) bool {
+	t.Helper()
+	mustData(t, env)
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(env.Data, &raw); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	var value bool
+	if err := json.Unmarshal(raw[field], &value); err != nil {
+		t.Fatalf("decode %s: %v", field, err)
+	}
+	return value
+}
+
+func decodePostState(t *testing.T, env gqlEnvelope) postState {
+	t.Helper()
+	mustData(t, env)
+	var out struct {
+		Post postState `json:"post"`
+	}
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("decode post: %v", err)
+	}
+	return out.Post
+}
+
+func TestPostInteractionsEndToEnd(t *testing.T) {
+	stack := newStack(t)
+	authorID := owner()
+	viewerID := owner()
+
+	env := stack.authed(t, authorID, createPostMutation, map[string]any{
+		"input": map[string]any{
+			"title": "Interaction Post " + uuid.NewString()[:8],
+			"body":  "body",
+		},
+	})
+	created := decodePost(t, env, "createPost")
+
+	// Interaction mutations require an owner.
+	env = stack.authed(t, "", likePostMutation, map[string]any{"postId": created.ID})
+	if code := env.errCode(); code != "UNAUTHENTICATED" {
+		t.Fatalf("likePost without owner code = %q, want UNAUTHENTICATED", code)
+	}
+
+	// Viewing is idempotent: the second record answers true again.
+	for i := 0; i < 2; i++ {
+		env = stack.authed(t, viewerID, recordViewMutation, map[string]any{"postId": created.ID})
+		if got := decodeBool(t, env, "recordPostView"); !got {
+			t.Fatalf("recordPostView #%d = false, want true", i+1)
+		}
+	}
+
+	if got := decodeBool(t, stack.authed(t, viewerID, likePostMutation, map[string]any{"postId": created.ID}), "likePost"); !got {
+		t.Error("likePost = false, want true for a newly liked post")
+	}
+	if got := decodeBool(t, stack.authed(t, viewerID, savePostMutation, map[string]any{"postId": created.ID}), "savePost"); !got {
+		t.Error("savePost = false, want true for a newly saved post")
+	}
+
+	// Public reads personalize only when a viewer is identified.
+	if state := decodePostState(t, stack.authed(t, "", postStateQuery, map[string]any{"id": created.ID})); state.LikedByMe || state.SavedByMe {
+		t.Errorf("anonymous state = %+v, want unmarked", state)
+	}
+	if state := decodePostState(t, stack.authed(t, authorID, postStateQuery, map[string]any{"id": created.ID})); state.LikedByMe || state.SavedByMe {
+		t.Errorf("author state = %+v, want unmarked", state)
+	}
+	if state := decodePostState(t, stack.authed(t, viewerID, postStateQuery, map[string]any{"id": created.ID})); !state.LikedByMe || !state.SavedByMe {
+		t.Errorf("viewer state = %+v, want liked and saved", state)
+	}
+
+	// The state fields also resolve inside list pages.
+	env = stack.authed(t, viewerID, postsStateQuery, nil)
+	mustData(t, env)
+	var list struct {
+		Posts struct {
+			Posts []postState `json:"posts"`
+		} `json:"posts"`
+	}
+	if err := json.Unmarshal(env.Data, &list); err != nil {
+		t.Fatalf("decode posts: %v", err)
+	}
+	found := false
+	for _, post := range list.Posts.Posts {
+		if post.ID == created.ID {
+			found = true
+			if !post.LikedByMe || !post.SavedByMe {
+				t.Errorf("list state = %+v, want liked and saved", post)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("posts list = %+v, want the created post present", list.Posts.Posts)
+	}
+
+	// Toggling the like off answers false and clears only that state.
+	if got := decodeBool(t, stack.authed(t, viewerID, likePostMutation, map[string]any{"postId": created.ID}), "likePost"); got {
+		t.Error("second likePost = true, want false for an unliked post")
+	}
+	if state := decodePostState(t, stack.authed(t, viewerID, postStateQuery, map[string]any{"id": created.ID})); state.LikedByMe || !state.SavedByMe {
+		t.Errorf("viewer state after unlike = %+v, want unliked but saved", state)
 	}
 }

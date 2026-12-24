@@ -74,6 +74,8 @@ type Post @key(fields: "id") {
   tags: [String!]!
   createdAt: String!
   updatedAt: String!
+  likedByMe: Boolean!
+  savedByMe: Boolean!
 }
 
 type PaginatedPosts {
@@ -133,4 +135,7 @@ type Mutation {
   createPost(input: CreatePostInput!): Post!
   updatePost(id: ID!, input: UpdatePostInput!): Post!
   deletePost(id: ID!): Boolean!
+  recordPostView(postId: ID!): Boolean!
+  likePost(postId: ID!): Boolean!
+  savePost(postId: ID!): Boolean!
 }

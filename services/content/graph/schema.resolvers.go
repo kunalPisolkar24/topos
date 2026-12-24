@@ -175,6 +175,67 @@ func (r *mutationResolver) DeletePost(ctx context.Context, id string) (bool, err
 	return true, nil
 }
 
+// RecordPostView is the resolver for the recordPostView field.
+func (r *mutationResolver) RecordPostView(ctx context.Context, postID string) (bool, error) {
+	if r.InteractionService == nil {
+		return false, apierrors.ErrUnimplemented
+	}
+	userID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	if err := r.InteractionService.RecordView(ctx, userID, postID); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// LikePost is the resolver for the likePost field. The answer is the
+// new liked state after the toggle.
+func (r *mutationResolver) LikePost(ctx context.Context, postID string) (bool, error) {
+	if r.InteractionService == nil {
+		return false, apierrors.ErrUnimplemented
+	}
+	userID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	return r.InteractionService.ToggleLike(ctx, userID, postID)
+}
+
+// SavePost is the resolver for the savePost field. The answer is the
+// new saved state after the toggle.
+func (r *mutationResolver) SavePost(ctx context.Context, postID string) (bool, error) {
+	if r.InteractionService == nil {
+		return false, apierrors.ErrUnimplemented
+	}
+	userID, err := ownerIDFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	return r.InteractionService.ToggleSave(ctx, userID, postID)
+}
+
+// LikedByMe is the resolver for the likedByMe field. The state is the
+// viewer's own; with no viewer identified it reads unmarked, never an
+// error on a public read.
+func (r *postResolver) LikedByMe(ctx context.Context, obj *model.Post) (bool, error) {
+	state, err := r.interactionState(ctx, obj.ID)
+	if err != nil {
+		return false, err
+	}
+	return state.Liked, nil
+}
+
+// SavedByMe is the resolver for the savedByMe field.
+func (r *postResolver) SavedByMe(ctx context.Context, obj *model.Post) (bool, error) {
+	state, err := r.interactionState(ctx, obj.ID)
+	if err != nil {
+		return false, err
+	}
+	return state.Saved, nil
+}
+
 // Chat is the resolver for the chat field.
 func (r *queryResolver) Chat(ctx context.Context, id string) (*model.Chat, error) {
 	if r.ChatService == nil {
@@ -326,6 +387,9 @@ func (r *userResolver) Posts(ctx context.Context, obj *model.User, page *int, li
 // Mutation returns MutationResolver implementation.
 func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
 
+// Post returns PostResolver implementation.
+func (r *Resolver) Post() PostResolver { return &postResolver{r} }
+
 // Query returns QueryResolver implementation.
 func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 
@@ -333,5 +397,32 @@ func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 func (r *Resolver) User() UserResolver { return &userResolver{r} }
 
 type mutationResolver struct{ *Resolver }
+type postResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
 type userResolver struct{ *Resolver }
+
+// !!! WARNING !!!
+// The code below was going to be deleted when updating resolvers. It has been copied here so you have
+// one last chance to move it out of harms way if you want. There are two reasons this happens:
+//  - When renaming or deleting a resolver the old code will be put in here. You can safely delete
+//    it when you're done.
+//  - You have helper methods in this file. Move them out to keep these resolver files clean.
+/*
+	func (r *postResolver) interactionState(ctx context.Context, postID string) (interactionmodels.State, error) {
+	userID, ok := optionalOwnerID(ctx)
+	if !ok {
+		return interactionmodels.State{}, nil
+	}
+	if r.InteractionService == nil {
+		return interactionmodels.State{}, apierrors.ErrUnimplemented
+	}
+	if memo := interactionMemoFrom(ctx); memo != nil {
+		return memo.state(ctx, r.InteractionService, userID, postID)
+	}
+	states, err := r.InteractionService.States(ctx, userID, []string{postID})
+	if err != nil {
+		return interactionmodels.State{}, err
+	}
+	return states[postID], nil
+}
+*/

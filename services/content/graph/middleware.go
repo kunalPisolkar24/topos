@@ -3,7 +3,9 @@ package graph
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/99designs/gqlgen/graphql"
@@ -12,7 +14,9 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
 	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
+	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	interactionsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/interactions"
 )
 
 // MiddlewareDeps is everything the field middleware needs beyond the
@@ -24,10 +28,11 @@ type MiddlewareDeps struct {
 }
 
 // protectedFields need an authenticated owner: every chat field, and
-// the post mutations. Post and tag queries are publicly readable and
-// stay out of the set, as does the nested User.posts extension field.
-// Federation fields (_service, _entities) pass straight through
-// unauthenticated.
+// the post and interaction mutations. Post and tag queries are
+// publicly readable and stay out of the set, as do the nested
+// User.posts extension field and the Post state fields (likedByMe,
+// savedByMe), which personalize opportunistically instead. Federation
+// fields (_service, _entities) pass straight through unauthenticated.
 var protectedFields = map[string]bool{
 	"Query.chat":                    true,
 	"Query.chats":                   true,
@@ -40,6 +45,9 @@ var protectedFields = map[string]bool{
 	"Mutation.createPost":           true,
 	"Mutation.updatePost":           true,
 	"Mutation.deletePost":           true,
+	"Mutation.recordPostView":       true,
+	"Mutation.likePost":             true,
+	"Mutation.savePost":             true,
 }
 
 func isTopLevel(object string) bool {
@@ -133,4 +141,48 @@ func statusFor(err error) observability.RPCStatus {
 		}
 	}
 	return observability.RPCStatus(strings.ToLower(apierrors.Classify(err).Code))
+}
+
+// interactionStateMemo folds each post's interaction state at most
+// once per request, so a post's likedByMe and savedByMe fields — and
+// repeat appearances of one post in a list — share one service call.
+// Keyed by post alone: a request carries exactly one viewer.
+type interactionStateMemo struct {
+	mu     sync.Mutex
+	states map[string]interactionmodels.State
+}
+
+func (m *interactionStateMemo) state(ctx context.Context, service interactionsvc.InteractionService, userID, postID string) (interactionmodels.State, error) {
+	m.mu.Lock()
+	if state, ok := m.states[postID]; ok {
+		m.mu.Unlock()
+		return state, nil
+	}
+	m.mu.Unlock()
+
+	states, err := service.States(ctx, userID, []string{postID})
+	if err != nil {
+		return interactionmodels.State{}, err
+	}
+	state := states[postID]
+	m.mu.Lock()
+	m.states[postID] = state
+	m.mu.Unlock()
+	return state, nil
+}
+
+type interactionMemoContextKey struct{}
+
+// withInteractionStateMemo installs a fresh memo on every request.
+func withInteractionStateMemo(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		memo := &interactionStateMemo{states: make(map[string]interactionmodels.State)}
+		ctx := context.WithValue(r.Context(), interactionMemoContextKey{}, memo)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func interactionMemoFrom(ctx context.Context) *interactionStateMemo {
+	memo, _ := ctx.Value(interactionMemoContextKey{}).(*interactionStateMemo)
+	return memo
 }

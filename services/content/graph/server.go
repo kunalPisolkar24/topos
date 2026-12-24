@@ -14,5 +14,5 @@ func NewServer(resolver *Resolver, deps MiddlewareDeps) http.Handler {
 	server.SetErrorPresenter(PresentError)
 	server.SetRecoverFunc(RecoverError)
 	server.AroundFields(FieldMiddleware(deps))
-	return server
+	return withInteractionStateMemo(server)
 }

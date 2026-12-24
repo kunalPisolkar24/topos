@@ -16,15 +16,18 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/graph"
 	"github.com/kunalPisolkar24/topos/services/content/graph/model"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
+	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	interactionsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/interactions"
 	postsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
 	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 	"github.com/kunalPisolkar24/topos/services/content/tests/support"
@@ -123,8 +126,8 @@ func TestFederationServiceSDL(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &out); err != nil {
 		t.Fatalf("decode data: %v", err)
 	}
-	if !strings.Contains(out.Service.SDL, "@key(fields:") || !strings.Contains(out.Service.SDL, "type Chat") || !strings.Contains(out.Service.SDL, "extend type User") {
-		t.Fatalf("sdl missing Chat/User key:\n%s", out.Service.SDL)
+	if !strings.Contains(out.Service.SDL, "@key(fields:") || !strings.Contains(out.Service.SDL, "type Chat") || !strings.Contains(out.Service.SDL, "extend type User") || !strings.Contains(out.Service.SDL, "likedByMe") {
+		t.Fatalf("sdl missing Chat/User key or likedByMe:\n%s", out.Service.SDL)
 	}
 }
 
@@ -411,6 +414,15 @@ func TestNilResolversUnimplemented(t *testing.T) {
 	if _, err := resolver.Entity().FindPostByID(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
 		t.Fatalf("FindPostByID err = %v, want ErrUnimplemented", err)
 	}
+	if _, err := resolver.Mutation().RecordPostView(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("RecordPostView err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Mutation().LikePost(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("LikePost err = %v, want ErrUnimplemented", err)
+	}
+	if _, err := resolver.Mutation().SavePost(ctx, "post-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("SavePost err = %v, want ErrUnimplemented", err)
+	}
 }
 
 // fakePostService is a minimal PostService returning one stored post.
@@ -470,6 +482,56 @@ type fakeTagService struct{}
 
 func (fakeTagService) GetTags(_ context.Context, _ tagsvc.GetTagsInput) (tagmodels.TagPage, error) {
 	return tagmodels.TagPage{Tags: []tagmodels.Tag{{ID: "t1", Name: "golang"}}}, nil
+}
+
+// fakeInteractionService is a minimal InteractionService with canned
+// states and call accounting for the viewer and memo tests.
+type fakeInteractionService struct {
+	states      map[string]interactionmodels.State
+	statesErr   error
+	err         error
+	toggleLiked bool
+	toggleSaved bool
+
+	recordViewCalls int
+	toggleCalls     int
+	statesCalls     int
+	lastUser        string
+}
+
+var _ interactionsvc.InteractionService = (*fakeInteractionService)(nil)
+
+func (f *fakeInteractionService) RecordView(_ context.Context, userID, _ string) error {
+	f.recordViewCalls++
+	f.lastUser = userID
+	return f.err
+}
+
+func (f *fakeInteractionService) ToggleLike(_ context.Context, userID, _ string) (bool, error) {
+	f.toggleCalls++
+	f.lastUser = userID
+	return f.toggleLiked, f.err
+}
+
+func (f *fakeInteractionService) ToggleSave(_ context.Context, userID, _ string) (bool, error) {
+	f.toggleCalls++
+	f.lastUser = userID
+	return f.toggleSaved, f.err
+}
+
+func (f *fakeInteractionService) States(_ context.Context, userID string, postIDs []string) (map[string]interactionmodels.State, error) {
+	f.statesCalls++
+	f.lastUser = userID
+	if f.statesErr != nil {
+		return nil, f.statesErr
+	}
+	out := make(map[string]interactionmodels.State, len(postIDs))
+	for _, postID := range postIDs {
+		if state, ok := f.states[postID]; ok {
+			out[postID] = state
+		}
+	}
+	return out, nil
 }
 
 func TestPostQueriesArePublicAndMissingIsNull(t *testing.T) {
@@ -553,8 +615,182 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 	}
 }
 
+func TestInteractionMutationsUseTheOwner(t *testing.T) {
+	fake := &fakeInteractionService{toggleLiked: true}
+	resolver := graph.NewResolver(nil, nil, nil, fake)
+	ctx := auth.WithOwner(context.Background(), "user-1")
+
+	viewed, err := resolver.Mutation().RecordPostView(ctx, "post-1")
+	if err != nil || !viewed {
+		t.Fatalf("RecordPostView = %v, %v; want true, nil", viewed, err)
+	}
+	liked, err := resolver.Mutation().LikePost(ctx, "post-1")
+	if err != nil || !liked {
+		t.Fatalf("LikePost = %v, %v; want the service toggle answer true, nil", liked, err)
+	}
+	saved, err := resolver.Mutation().SavePost(ctx, "post-1")
+	if err != nil || saved {
+		t.Fatalf("SavePost = %v, %v; want the service toggle answer false, nil", saved, err)
+	}
+	if fake.recordViewCalls != 1 || fake.toggleCalls != 2 {
+		t.Errorf("calls = record %d toggle %d, want 1 and 2", fake.recordViewCalls, fake.toggleCalls)
+	}
+	if fake.lastUser != "user-1" {
+		t.Errorf("service user = %q, want the authenticated owner", fake.lastUser)
+	}
+}
+
+func TestPostInteractionStateFields(t *testing.T) {
+	post := &model.Post{ID: "post-1"}
+	states := map[string]interactionmodels.State{
+		"post-1": {Viewed: true, Liked: true, Saved: true},
+	}
+
+	t.Run("no viewer reads unmarked without calling the service", func(t *testing.T) {
+		fake := &fakeInteractionService{states: states}
+		resolver := graph.NewResolver(nil, nil, nil, fake)
+
+		liked, err := resolver.Post().LikedByMe(context.Background(), post)
+		if err != nil || liked {
+			t.Fatalf("LikedByMe = %v, %v; want false, nil", liked, err)
+		}
+		saved, err := resolver.Post().SavedByMe(context.Background(), post)
+		if err != nil || saved {
+			t.Fatalf("SavedByMe = %v, %v; want false, nil", saved, err)
+		}
+		if fake.statesCalls != 0 {
+			t.Errorf("States calls = %d, want none without a viewer", fake.statesCalls)
+		}
+	})
+
+	t.Run("an authenticated viewer reads their state", func(t *testing.T) {
+		fake := &fakeInteractionService{states: states}
+		resolver := graph.NewResolver(nil, nil, nil, fake)
+		ctx := auth.WithOwner(context.Background(), "user-1")
+
+		liked, err := resolver.Post().LikedByMe(ctx, post)
+		if err != nil || !liked {
+			t.Fatalf("LikedByMe = %v, %v; want true, nil", liked, err)
+		}
+		saved, err := resolver.Post().SavedByMe(ctx, post)
+		if err != nil || !saved {
+			t.Fatalf("SavedByMe = %v, %v; want true, nil", saved, err)
+		}
+		if fake.lastUser != "user-1" {
+			t.Errorf("States user = %q, want the viewer", fake.lastUser)
+		}
+	})
+
+	t.Run("a header-only viewer reads their state", func(t *testing.T) {
+		fake := &fakeInteractionService{states: states}
+		resolver := graph.NewResolver(nil, nil, nil, fake)
+		header := http.Header{}
+		header.Set("x-user-id", "user-9")
+		ctx := auth.WithRequestContext(context.Background(), header, "")
+
+		liked, err := resolver.Post().LikedByMe(ctx, post)
+		if err != nil || !liked {
+			t.Fatalf("LikedByMe = %v, %v; want true, nil", liked, err)
+		}
+		if fake.lastUser != "user-9" {
+			t.Errorf("States user = %q, want the header viewer", fake.lastUser)
+		}
+	})
+
+	t.Run("a viewer with no service is unimplemented", func(t *testing.T) {
+		resolver := graph.NewResolver(nil, nil, nil, nil)
+		ctx := auth.WithOwner(context.Background(), "user-1")
+
+		if _, err := resolver.Post().LikedByMe(ctx, post); !errors.Is(err, apierrors.ErrUnimplemented) {
+			t.Fatalf("LikedByMe err = %v, want ErrUnimplemented", err)
+		}
+	})
+
+	t.Run("service errors propagate", func(t *testing.T) {
+		boom := errors.New("mongo down")
+		fake := &fakeInteractionService{statesErr: boom}
+		resolver := graph.NewResolver(nil, nil, nil, fake)
+		ctx := auth.WithOwner(context.Background(), "user-1")
+
+		if _, err := resolver.Post().SavedByMe(ctx, post); !errors.Is(err, boom) {
+			t.Fatalf("SavedByMe err = %v, want %v", err, boom)
+		}
+	})
+}
+
+func TestInteractionStateMemoCollapsesOnePost(t *testing.T) {
+	stored := postmodels.Post{
+		ID: "post-1", Title: "T", Body: "B", Slug: "t-slug", AuthorID: "author-1",
+		Tags: []string{"golang"}, SummaryStatus: postmodels.SummaryStatusPending,
+		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
+	}
+	fake := &fakeInteractionService{states: map[string]interactionmodels.State{
+		"post-1": {Liked: true, Saved: true},
+	}}
+
+	limited := ratelimit.NewRateLimiter(testsupport.AllowAllLimiter{}, ratelimit.Limits{Read: 5, Create: 5, Write: 5}, zap.NewNop(), observability.NullTelemetry{})
+	gql := graph.NewServer(
+		graph.NewResolver(nil, fakePostService{post: stored}, nil, fake),
+		graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}},
+	)
+	engine := router.New(router.Dependencies{
+		Database:  testsupport.FakeDatabase{},
+		GraphQL:   gql,
+		APIKey:    testAPIKey,
+		Telemetry: observability.NullTelemetry{},
+		Logger:    zap.NewNop(),
+	})
+	server := httptest.NewServer(engine)
+	t.Cleanup(server.Close)
+
+	query := `query { post(id: "post-1") { id likedByMe savedByMe } }`
+	env := postGraphQL(t, server.URL, query, nil, "user-1")
+	if len(env.Errors) > 0 {
+		t.Fatalf("post query errors = %+v", env.Errors)
+	}
+	var out struct {
+		Post struct {
+			Liked bool `json:"likedByMe"`
+			Saved bool `json:"savedByMe"`
+		} `json:"post"`
+	}
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	if !out.Post.Liked || !out.Post.Saved {
+		t.Fatalf("post state = %+v, want liked and saved", out.Post)
+	}
+	if fake.statesCalls != 1 {
+		t.Errorf("States calls = %d, want the memo to collapse both fields into one", fake.statesCalls)
+	}
+
+	// Without a viewer the same query reads unmarked and never calls States.
+	env = postGraphQL(t, server.URL, query, nil, "")
+	if len(env.Errors) > 0 {
+		t.Fatalf("anonymous post query errors = %+v", env.Errors)
+	}
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	if out.Post.Liked || out.Post.Saved {
+		t.Fatalf("anonymous post state = %+v, want unmarked", out.Post)
+	}
+	if fake.statesCalls != 1 {
+		t.Errorf("States calls = %d, want no new call without a viewer", fake.statesCalls)
+	}
+}
+
+func TestInteractionMutationWithoutOwnerIsRefusedByMiddleware(t *testing.T) {
+	baseURL := newGraphStack(t, observability.NullTelemetry{}, denyLimiter{})
+
+	env := postGraphQL(t, baseURL, `mutation { likePost(postId: "post-1") }`, nil, "")
+	if code := env.errCode(); code != "UNAUTHENTICATED" {
+		t.Fatalf("likePost without owner code = %q, want UNAUTHENTICATED (errors=%+v)", code, env.Errors)
+	}
+}
+
 func TestPostMutationsRejectACallWithoutAnOwner(t *testing.T) {
-	resolver := graph.NewResolver(nil, fakePostService{}, fakeTagService{}, nil)
+	resolver := graph.NewResolver(nil, fakePostService{}, fakeTagService{}, &fakeInteractionService{})
 	ctx := context.Background()
 
 	calls := map[string]func() error{
@@ -568,6 +804,18 @@ func TestPostMutationsRejectACallWithoutAnOwner(t *testing.T) {
 		},
 		"DeletePost": func() error {
 			_, err := resolver.Mutation().DeletePost(ctx, "post-1")
+			return err
+		},
+		"RecordPostView": func() error {
+			_, err := resolver.Mutation().RecordPostView(ctx, "post-1")
+			return err
+		},
+		"LikePost": func() error {
+			_, err := resolver.Mutation().LikePost(ctx, "post-1")
+			return err
+		},
+		"SavePost": func() error {
+			_, err := resolver.Mutation().SavePost(ctx, "post-1")
 			return err
 		},
 	}

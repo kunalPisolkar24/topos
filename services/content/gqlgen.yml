@@ -24,3 +24,9 @@ models:
     fields:
       posts:
         resolver: true
+  Post:
+    fields:
+      likedByMe:
+        resolver: true
+      savedByMe:
+        resolver: true

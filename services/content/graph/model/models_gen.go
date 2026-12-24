@@ -76,6 +76,8 @@ type Post struct {
 	Tags          []string       `json:"tags"`
 	CreatedAt     string         `json:"createdAt"`
 	UpdatedAt     string         `json:"updatedAt"`
+	LikedByMe     bool           `json:"likedByMe"`
+	SavedByMe     bool           `json:"savedByMe"`
 }
 
 func (Post) IsEntity() {}
