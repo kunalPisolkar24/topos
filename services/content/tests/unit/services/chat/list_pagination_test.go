@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 )
 
 func pagedSummaries() []chatmodels.ChatSummary {

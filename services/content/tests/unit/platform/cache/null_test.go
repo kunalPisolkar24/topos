@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/entries"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 )
 
 func TestNullCacheAlwaysMisses(t *testing.T) {

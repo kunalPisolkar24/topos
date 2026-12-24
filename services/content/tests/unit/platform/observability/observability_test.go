@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability/otel"
+	otelobs "github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/otel"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +17,7 @@ import (
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
 type otlpReceiver struct {
@@ -178,8 +178,8 @@ func TestWiredBootFallsBackToTheServiceDefaults(t *testing.T) {
 		t.Fatalf("Shutdown: %v", err)
 	}
 	attrs := resourceAttributes(t, receiver.payloads("/v1/traces"))
-	if attrs["service.name"] != "chats" {
-		t.Errorf("resource service.name = %q, want the chats default", attrs["service.name"])
+	if attrs["service.name"] != "content" {
+		t.Errorf("resource service.name = %q, want the content default", attrs["service.name"])
 	}
 	if attrs["service.version"] != "dev" {
 		t.Errorf("resource service.version = %q, want the dev fallback", attrs["service.version"])

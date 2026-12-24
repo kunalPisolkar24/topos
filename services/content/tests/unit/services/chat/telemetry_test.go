@@ -6,13 +6,13 @@ import (
 	"go.uber.org/zap"
 	"testing"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	chatservice "github.com/kunalPisolkar24/detectAI/services/chats/internal/services/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 func newRecordingService(repo *fakeRepository, entries *fakeCache) (*chatservice.ChatService, *testsupport.RecordingTelemetry) {

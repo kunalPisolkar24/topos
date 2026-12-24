@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
 )
 
 var errRepository = errors.New("repository is down")

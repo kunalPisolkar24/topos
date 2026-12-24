@@ -12,23 +12,23 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/entries"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/store"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
-	chatservice "github.com/kunalPisolkar24/detectAI/services/chats/internal/services/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
-const testDatabase = "chat_db_test"
+const testDatabase = "content_db_test"
 
 func TestMain(m *testing.M) {
 	support.Main(m)

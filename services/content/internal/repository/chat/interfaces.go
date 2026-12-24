@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
 )
 
 // Repository is the chat data-access contract the service codes against. Every

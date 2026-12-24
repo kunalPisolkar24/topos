@@ -8,7 +8,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	chats "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
+	chats "github.com/kunalPisolkar24/topos/services/content/proto/chats"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	http "net/http"
 	strings "strings"

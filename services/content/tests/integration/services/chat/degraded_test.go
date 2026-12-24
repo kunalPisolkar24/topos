@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/setup"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	chatservice "github.com/kunalPisolkar24/detectAI/services/chats/internal/services/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/setup"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
 func TestBootDegradesToTheSourceWhenRedisIsUnreachable(t *testing.T) {

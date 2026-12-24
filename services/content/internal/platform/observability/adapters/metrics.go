@@ -32,7 +32,7 @@ func (a *MetricsAdapter) Meter() (otelmetric.Meter, error) {
 	if a.provider == nil {
 		return nil, fmt.Errorf("adapters: the metrics provider never started")
 	}
-	return a.provider.Meter("chats"), nil
+	return a.provider.Meter("content"), nil
 }
 
 func (a *MetricsAdapter) Shutdown(ctx context.Context) error {

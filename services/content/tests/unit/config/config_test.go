@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 )
 
 const testLicenseKey = "lic-0123456789abcdef79"
@@ -91,7 +91,7 @@ func TestResolveContracts(t *testing.T) {
 		if cfg.MongoURI != testMongoURI {
 			t.Errorf("MongoURI = %q, want the seeded URI", cfg.MongoURI)
 		}
-		if cfg.MongoDatabase != "chat_db" {
+		if cfg.MongoDatabase != "content_db" {
 			t.Errorf("MongoDatabase = %q, want the default", cfg.MongoDatabase)
 		}
 		if cfg.RedisEndpoint != testRedisEndpoint {
@@ -145,7 +145,7 @@ func TestResolveContracts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.MongoDatabase != "chat_db" {
+		if cfg.MongoDatabase != "content_db" {
 			t.Errorf("MongoDatabase = %q, want the default", cfg.MongoDatabase)
 		}
 	})
@@ -445,7 +445,7 @@ func TestLoadEndToEnd(t *testing.T) {
 		if cfg.OTelSampleRatio != 0.5 || cfg.OTelEndpoint != "" {
 			t.Errorf("cfg = %+v, want the plane's half sampling with the endpoint gate still unset", cfg)
 		}
-		if cfg.MongoURI != testMongoURI || cfg.MongoDatabase != "chat_db" {
+		if cfg.MongoURI != testMongoURI || cfg.MongoDatabase != "content_db" {
 			t.Errorf("cfg = %+v, want the plane's mongo URI with the default database", cfg)
 		}
 		if cfg.RedisEndpoint != testRedisEndpoint {
@@ -509,7 +509,7 @@ func TestLoadEndToEnd(t *testing.T) {
 
 		_, err := config.Load()
 		var cfgErr *config.ConfigError
-		if !errors.As(err, &cfgErr) || !strings.Contains(err.Error(), `could not fetch secret "detectai/chats/secrets"`) {
+		if !errors.As(err, &cfgErr) || !strings.Contains(err.Error(), `could not fetch secret "topos/content/secrets"`) {
 			t.Errorf("err = %v, want the prod fetch failure; the process env must not serve the prod plane", err)
 		}
 	})

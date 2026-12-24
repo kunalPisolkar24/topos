@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/app/server"
+	"github.com/kunalPisolkar24/topos/services/content/internal/app/server"
 	"go.uber.org/zap"
 )
 

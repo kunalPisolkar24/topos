@@ -5,10 +5,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/apierrors"
-	auth "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/auth"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
-	chatv1connect "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats/chatv1connect"
+	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 )
 
 // Handler serves the ChatService surface; the identity of every request comes

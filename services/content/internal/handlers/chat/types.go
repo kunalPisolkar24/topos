@@ -4,7 +4,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
+	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
 )
 
 type (

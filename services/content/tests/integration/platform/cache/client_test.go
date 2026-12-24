@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

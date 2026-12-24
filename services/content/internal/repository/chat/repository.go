@@ -9,8 +9,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	driver "go.mongodb.org/mongo-driver/v2/mongo"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
 type Mongo struct {

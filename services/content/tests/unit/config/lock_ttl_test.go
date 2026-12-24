@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 )
 
 func TestResolveLockTTL(t *testing.T) {

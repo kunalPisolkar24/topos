@@ -8,14 +8,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	chathandler "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/chat"
-	auth "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/auth"
-	telemetry "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/telemetry"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
-	chatv1connect "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats/chatv1connect"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chat"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
+	telemetry "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/telemetry"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
+	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 func telemetryServer(t *testing.T, service *chathandler.Handler, recorder *testsupport.RecordingTelemetry) (*httptest.Server, chatv1connect.ChatServiceClient) {

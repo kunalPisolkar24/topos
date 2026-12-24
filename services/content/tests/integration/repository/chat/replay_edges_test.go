@@ -5,8 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
 )
 
 func completedAnalysis() *chatmodels.Analysis {

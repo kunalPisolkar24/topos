@@ -3,9 +3,9 @@ package entries
 import (
 	"context"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/store"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
 )
 
 type Entries struct {

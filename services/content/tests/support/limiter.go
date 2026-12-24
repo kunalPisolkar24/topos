@@ -3,7 +3,7 @@ package testsupport
 import (
 	"context"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 )
 
 type AllowAllLimiter struct{}

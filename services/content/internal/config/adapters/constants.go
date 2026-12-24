@@ -1,9 +1,9 @@
 package adapters
 
-const SSMPrefix = "/detectai/chats/"
+const SSMPrefix = "/topos/content/"
 
-const SecretsName = "detectai/chats/secrets"
+const SecretsName = "topos/content/secrets"
 
-const fetchFix = "apply the plane it reads (from the repo root: orbit apply --plane <floci|aws> chats-secrets) and check the runtime role"
+const fetchFix = "apply the plane it reads (from the repo root: orbit apply --plane <floci|aws> content-secrets) and check the runtime role"
 
 const dotenvFix = "create it with make env (copies infra/environments/.env.example) or fix the file"

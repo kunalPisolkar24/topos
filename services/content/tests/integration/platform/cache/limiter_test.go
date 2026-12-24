@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	driver "github.com/redis/go-redis/v9"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 )
 
 func newLimiter(t *testing.T) limiter.Limiter {

@@ -3,10 +3,10 @@ package repository_test
 import (
 	"testing"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 func TestTheRepositoryRecordsEveryOperationAndItsOutcome(t *testing.T) {

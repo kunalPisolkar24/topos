@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
 func decodeLines(t *testing.T, out *bytes.Buffer) []map[string]any {

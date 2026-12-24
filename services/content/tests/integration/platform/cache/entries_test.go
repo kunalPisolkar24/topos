@@ -8,11 +8,11 @@ import (
 	"github.com/google/uuid"
 	driver "github.com/redis/go-redis/v9"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/entries"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/keys"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/store"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
 func newEntries(t *testing.T) *entries.Entries {

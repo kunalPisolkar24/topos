@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
 )
 
 func (s *ChatService) CreateChat(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error) {

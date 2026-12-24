@@ -5,7 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/hex"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability/otel"
+	otelobs "github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/otel"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +17,7 @@ import (
 	tracev1 "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
 const (

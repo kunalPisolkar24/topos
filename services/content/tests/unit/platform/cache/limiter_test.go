@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 )
 
 // TestConsumeGivesUpOnASilentServer checks that the limiter's own deadline

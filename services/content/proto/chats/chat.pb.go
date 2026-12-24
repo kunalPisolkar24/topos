@@ -185,7 +185,7 @@ const file_chats_chat_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x129\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtBGZEgithub.com/kunalPisolkar24/detectAI/services/chats/proto/chats;chatv1b\x06proto3"
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtBFZDgithub.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1b\x06proto3"
 
 var (
 	file_chats_chat_proto_rawDescOnce sync.Once

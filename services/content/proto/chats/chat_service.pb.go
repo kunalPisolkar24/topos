@@ -649,7 +649,7 @@ const file_chats_chat_service_proto_rawDesc = "" +
 	"DeleteChat\x12\x1b.chats.v1.DeleteChatRequest\x1a\x16.google.protobuf.Empty\x12F\n" +
 	"\x0fSaveUserMessage\x12 .chats.v1.SaveUserMessageRequest\x1a\x11.chats.v1.Message\x12N\n" +
 	"\x13SaveAnalysisMessage\x12$.chats.v1.SaveAnalysisMessageRequest\x1a\x11.chats.v1.Message\x12S\n" +
-	"\x0eGetChatHistory\x12\x1f.chats.v1.GetChatHistoryRequest\x1a .chats.v1.GetChatHistoryResponseBGZEgithub.com/kunalPisolkar24/detectAI/services/chats/proto/chats;chatv1b\x06proto3"
+	"\x0eGetChatHistory\x12\x1f.chats.v1.GetChatHistoryRequest\x1a .chats.v1.GetChatHistoryResponseBFZDgithub.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1b\x06proto3"
 
 var (
 	file_chats_chat_service_proto_rawDescOnce sync.Once

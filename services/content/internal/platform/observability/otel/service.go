@@ -16,8 +16,8 @@ import (
 	otelmetric "go.opentelemetry.io/otel/metric"
 	oteltrace "go.opentelemetry.io/otel/trace"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/adapters"
 )
 
 type TelemetryService struct {

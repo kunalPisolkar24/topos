@@ -11,7 +11,7 @@ const (
 	defaultSampleRatio = 1.0
 	defaultLogLevel    = "info"
 
-	defaultMongoDatabase = "chat_db"
+	defaultMongoDatabase = "content_db"
 
 	defaultMongoMaxPoolSize            = 10
 	defaultMongoMinPoolSize            = 2

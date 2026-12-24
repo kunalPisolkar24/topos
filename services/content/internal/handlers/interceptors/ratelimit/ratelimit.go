@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	auth "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/auth"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
 	"go.uber.org/zap"
 	"strconv"
 	"strings"
@@ -14,9 +14,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatv1connect "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats/chatv1connect"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 )
 
 type scope string

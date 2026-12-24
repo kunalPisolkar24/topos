@@ -9,7 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/aws/smithy-go"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
 )
 
 func stringParameter(name, value string) types.Parameter {
@@ -75,7 +75,7 @@ func TestParametersAdapterRefusesSecureStrings(t *testing.T) {
 		}},
 	}}}
 	_, err := adapters.NewParameterStoreAdapter(fake).Fetch()
-	if err == nil || !strings.Contains(err.Error(), `parameter "/detectai/chats/NEW_RELIC_LICENSE_KEY" under "/detectai/chats/" is SecureString`) {
+	if err == nil || !strings.Contains(err.Error(), `parameter "/topos/content/NEW_RELIC_LICENSE_KEY" under "/topos/content/" is SecureString`) {
 		t.Errorf("err = %v, want the SecureString refusal", err)
 	}
 }
@@ -83,10 +83,10 @@ func TestParametersAdapterRefusesSecureStrings(t *testing.T) {
 func TestParametersAdapterFailsLoudOnAPIErrors(t *testing.T) {
 	fake := &fakeParameters{err: &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "nope"}}
 	_, err := adapters.NewParameterStoreAdapter(fake).Fetch()
-	if err == nil || !strings.Contains(err.Error(), `could not read the SSM path "/detectai/chats/"`) {
+	if err == nil || !strings.Contains(err.Error(), `could not read the SSM path "/topos/content/"`) {
 		t.Errorf("err = %v, want the SSM read failure naming the path", err)
 	}
-	if !strings.Contains(err.Error(), "orbit apply --plane <floci|aws> chats-secrets") {
+	if !strings.Contains(err.Error(), "orbit apply --plane <floci|aws> content-secrets") {
 		t.Errorf("err = %v, want the apply fix hint", err)
 	}
 }

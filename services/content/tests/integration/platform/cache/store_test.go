@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/store"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
 )
 
 func TestSetSpreadsEqualTTLs(t *testing.T) {

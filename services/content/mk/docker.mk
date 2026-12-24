@@ -7,7 +7,7 @@ REDIS_PORT_FILE := $(shell sed -n 's/^REDIS_PORT=//p' $(REDIS_ENV_FILE) 2>/dev/n
 
 ENV_FILE := $(if $(wildcard infra/environments/.env),infra/environments/.env,infra/environments/.env.example)
 COMPOSE := docker compose --env-file $(ENV_FILE) -f infra/compose/compose.yml
-PROJECT := detectai-chats
+PROJECT := topos-content
 
 .PHONY: build up down stop-all logs ps db-up db-down cache-up cache-down clean help-docker
 
@@ -17,7 +17,7 @@ help-docker:
 	@echo "  up         db-up + cache-up, then compose up --build -d (the flick rides infra/environments/.env; compose run -e for one-offs)"
 	@echo "  down       compose down; the datastores keep running under their own verbs"
 	@echo "  stop-all   down + cache-down + db-down (volumes stay; mongo data kept)"
-	@echo "  logs       compose logs -f (chats)"
+	@echo "  logs       compose logs -f (content)"
 	@echo "  ps         compose ps"
 	@echo "  db-up      start the local mongo (a running one is left untouched; port lives in iac/infra/docker/mongo/.env)"
 	@echo "  db-down    mongo compose down (the volume and its data stay)"
@@ -39,7 +39,7 @@ down:
 stop-all: down cache-down db-down
 
 logs:
-	$(COMPOSE) logs -f chats
+	$(COMPOSE) logs -f content
 
 ps:
 	$(COMPOSE) ps
@@ -52,7 +52,7 @@ db-up:
 	fi
 	@echo ""
 	@echo "  uri     mongodb://localhost:$(or $(MONGO_PORT),$(MONGO_PORT_FILE),27017)"
-	@echo "  next    MONGO_URI=mongodb://host.docker.internal:$(or $(MONGO_PORT),$(MONGO_PORT_FILE),27017) MONGO_DATABASE=chat_db in infra/environments/.env, then make run"
+	@echo "  next    MONGO_URI=mongodb://host.docker.internal:$(or $(MONGO_PORT),$(MONGO_PORT_FILE),27017) MONGO_DATABASE=content_db in infra/environments/.env, then make run"
 
 db-down:
 	$(MONGO_COMPOSE) down --remove-orphans

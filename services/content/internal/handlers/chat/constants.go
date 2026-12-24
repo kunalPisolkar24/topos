@@ -1,6 +1,6 @@
 package chat
 
-import chatv1 "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
+import chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
 
 const (
 	Role_ROLE_UNSPECIFIED                    = chatv1.Role_ROLE_UNSPECIFIED

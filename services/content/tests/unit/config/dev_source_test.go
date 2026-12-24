@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/planes"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/planes"
 )
 
 func TestNewDevSourceEnvWinsOverTheFile(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/smithy-go"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
 )
 
 func TestSecretsAdapterFetchesTheBlob(t *testing.T) {
@@ -96,10 +96,10 @@ func TestSecretsAdapterFailsLoudOnAPIErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("the API failure must fail the fetch")
 	}
-	if !strings.Contains(err.Error(), `could not fetch secret "detectai/chats/secrets"`) {
+	if !strings.Contains(err.Error(), `could not fetch secret "topos/content/secrets"`) {
 		t.Errorf("err = %v, want the fetch error naming the secret", err)
 	}
-	if !strings.Contains(err.Error(), "orbit apply --plane <floci|aws> chats-secrets") {
+	if !strings.Contains(err.Error(), "orbit apply --plane <floci|aws> content-secrets") {
 		t.Errorf("err = %v, want the apply fix hint", err)
 	}
 }

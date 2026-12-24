@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
 )
 
 type wrongTypeCoalescer struct{}

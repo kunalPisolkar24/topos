@@ -9,12 +9,12 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	chathandler "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 func TestEveryRPCRejectsAMissingOwner(t *testing.T) {

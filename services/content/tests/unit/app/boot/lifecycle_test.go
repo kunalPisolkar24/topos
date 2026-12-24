@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/app/boot"
+	"github.com/kunalPisolkar24/topos/services/content/internal/app/boot"
 )
 
 func TestLifecycleDrainInRegistrationOrder(t *testing.T) {

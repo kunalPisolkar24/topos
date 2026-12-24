@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/detectAI/services/chats/internal/repository/chat"
-	chatservice "github.com/kunalPisolkar24/detectAI/services/chats/internal/services/chat"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
 type passthroughCoalescer struct{}

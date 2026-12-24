@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 )
 
 func TestBlankRateLimitAndServiceNameTakeTheDefaults(t *testing.T) {

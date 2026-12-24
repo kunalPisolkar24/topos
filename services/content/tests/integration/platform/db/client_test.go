@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
-const testDatabase = "chat_db_test"
+const testDatabase = "content_db_test"
 
 func TestMain(m *testing.M) {
 	support.Main(m)

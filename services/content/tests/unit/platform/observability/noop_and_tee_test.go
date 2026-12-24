@@ -7,8 +7,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability/otel"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	otelobs "github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/otel"
 )
 
 func TestNullTelemetryAcceptsEveryRecordingCall(t *testing.T) {

@@ -8,13 +8,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	chathandler "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/chat"
-	auth "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/auth"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/models"
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
-	chatv1 "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chat"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 const testAPIKey = "key-0123456789abcdef79"

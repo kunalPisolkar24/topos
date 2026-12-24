@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"go.uber.org/zap"
 )
 

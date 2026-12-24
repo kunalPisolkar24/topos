@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	chatmodels "github.com/kunalPisolkar24/detectAI/services/chats/internal/models/chat"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
 )
 
 func userMessage(content string) chatmodels.Message {

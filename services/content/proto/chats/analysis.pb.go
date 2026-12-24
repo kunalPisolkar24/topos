@@ -490,7 +490,7 @@ const file_chats_analysis_proto_rawDesc = "" +
 	"\x05Label\x12\x15\n" +
 	"\x11LABEL_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bLABEL_AI\x10\x01\x12\x0f\n" +
-	"\vLABEL_HUMAN\x10\x02BGZEgithub.com/kunalPisolkar24/detectAI/services/chats/proto/chats;chatv1b\x06proto3"
+	"\vLABEL_HUMAN\x10\x02BFZDgithub.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1b\x06proto3"
 
 var (
 	file_chats_analysis_proto_rawDescOnce sync.Once

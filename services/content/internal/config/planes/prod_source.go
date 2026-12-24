@@ -33,7 +33,7 @@ func NewProdSource(parameters, secrets Plane) (*ProdSource, error) {
 	if len(overlap) > 0 {
 		sort.Strings(overlap)
 		return nil, fmt.Errorf(
-			"config: key(s) seeded on both planes: %s; the secrets blob and the SSM prefix are disjoint by contract — remove the duplicates and re-apply (from the repo root: orbit apply --plane <floci|aws> chats-secrets)",
+			"config: key(s) seeded on both planes: %s; the secrets blob and the SSM prefix are disjoint by contract — remove the duplicates and re-apply (from the repo root: orbit apply --plane <floci|aws> content-secrets)",
 			strings.Join(overlap, ", "))
 	}
 	values := make(map[string]string, len(blob)+len(tree))

@@ -9,7 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
 )
 
 type AWSClientFactory struct {

@@ -8,7 +8,7 @@ import "chats/message.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats;chatv1";
+option go_package = "github.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1";
 
 service ChatService {
   rpc CreateChat(CreateChatRequest) returns (Chat);

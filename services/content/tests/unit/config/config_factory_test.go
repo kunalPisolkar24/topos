@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/factories"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/planes"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/factories"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/planes"
 )
 
 func TestCreateDevWiresTheDotenvPlane(t *testing.T) {
@@ -33,7 +33,7 @@ func TestCreateProdFetchesTheSecretsPlaneFirst(t *testing.T) {
 	t.Setenv("AWS_ENDPOINT_URL_SECRETS_MANAGER", "http://127.0.0.1:1")
 	t.Setenv("AWS_ENDPOINT_URL_SSM", "http://127.0.0.1:1")
 	_, err := factories.ConfigFactory{}.Create("prod")
-	if err == nil || !strings.Contains(err.Error(), `could not fetch secret "detectai/chats/secrets"`) {
+	if err == nil || !strings.Contains(err.Error(), `could not fetch secret "topos/content/secrets"`) {
 		t.Errorf("err = %v, want the secrets fetch failure", err)
 	}
 }

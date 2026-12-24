@@ -1,8 +1,8 @@
 package config
 
 import (
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/planes"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/planes"
 )
 
 type Source = planes.Source

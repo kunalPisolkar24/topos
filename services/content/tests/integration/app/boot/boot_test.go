@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/app/boot"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/integration/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/app/boot"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
 func TestMain(m *testing.M) {

@@ -1,4 +1,4 @@
-module github.com/kunalPisolkar24/detectAI/services/chats
+module github.com/kunalPisolkar24/topos/services/content
 
 go 1.27.1
 

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/keys"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/keys"
 )
 
 func TestNegativeMarkerRoundTripsWithItsTTL(t *testing.T) {

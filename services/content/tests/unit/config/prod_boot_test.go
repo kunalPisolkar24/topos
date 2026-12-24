@@ -9,9 +9,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/smithy-go"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/planes"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/planes"
 )
 
 const seededBlob = `{"NEW_RELIC_LICENSE_KEY":"` + testLicenseKey + `"}`
@@ -83,7 +83,7 @@ func TestProdSeededBadValuesFailTheBoot(t *testing.T) {
 
 func TestProdSeededSSMFailureFailsTheBoot(t *testing.T) {
 	_, err := seedProdPlane(t, seededBlob, nil, &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "nope"})
-	if err == nil || !strings.Contains(err.Error(), `could not read the SSM path "/detectai/chats/"`) {
+	if err == nil || !strings.Contains(err.Error(), `could not read the SSM path "/topos/content/"`) {
 		t.Errorf("err = %v, want the SSM read failure with healthy secrets", err)
 	}
 }

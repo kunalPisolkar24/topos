@@ -10,14 +10,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	chathandler "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/chat"
-	auth "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/auth"
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/ratelimit"
-	telemetry "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/telemetry"
-	timeout "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/timeout"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/probes"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	chatv1connect "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats/chatv1connect"
+	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chat"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
+	telemetry "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/telemetry"
+	timeout "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/timeout"
+	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/probes"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 )
 
 func New(deps Dependencies) *gin.Engine {

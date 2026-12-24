@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/probes"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/probes"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 func newServer(t *testing.T, database testsupport.FakeDatabase) *httptest.Server {

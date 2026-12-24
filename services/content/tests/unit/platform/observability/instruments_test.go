@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	otelobs "github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability/otel"
+	otelobs "github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/otel"
 	"io"
 	"testing"
 	"time"
@@ -15,7 +15,7 @@ import (
 	otlptrace "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
 type metricPoint struct {

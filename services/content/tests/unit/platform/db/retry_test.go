@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 )
 
 func TestConnectWithRetryStopsAtTheCallerBudget(t *testing.T) {

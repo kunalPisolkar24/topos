@@ -14,10 +14,10 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/chats/proto/chats"
-	chatv1connect "github.com/kunalPisolkar24/detectAI/services/chats/proto/chats/chatv1connect"
-	"github.com/kunalPisolkar24/detectAI/services/chats/tests/support"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/proto/chats"
+	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
+	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 type stubLimiter struct {

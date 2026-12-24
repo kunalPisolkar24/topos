@@ -3,12 +3,12 @@ package boot
 import (
 	"net/http"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config"
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/ratelimit"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/lock"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/router"
-	chatservice "github.com/kunalPisolkar24/detectAI/services/chats/internal/services/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/router"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
 func NewRouter(cfg config.Config, deps *Dependencies) http.Handler {

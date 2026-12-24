@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/config/adapters"
+	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
 )
 
 func TestNewDotEnvAdapterParsesThePlane(t *testing.T) {

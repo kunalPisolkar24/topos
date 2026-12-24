@@ -4,8 +4,8 @@ LOAD_ENV_FILE := infra/environments/.env.load
 LOAD_ENV_EXAMPLE := infra/environments/.env.load.example
 COMPOSE_LOAD := docker compose -f infra/compose/compose.load.yml
 COMPOSE_K6 := docker compose -f infra/compose/compose.k6.yml
-LOAD_PROJECT := chats-load
-LOAD_E2E_PROJECT := e2e-chats
+LOAD_PROJECT := content-load
+LOAD_E2E_PROJECT := e2e-content
 
 # SCENARIO comes only from the file; missing or bare -> smoke.
 LOAD_FILE_SCENARIO := $(shell test -f $(LOAD_ENV_FILE) && sed -n 's/^SCENARIO=[[:space:]]*//p' $(LOAD_ENV_FILE) | head -n1 | tr -d ' \r')
@@ -25,7 +25,7 @@ load-check:
 help-load:
 	@echo "Load + e2e (mk/load.mk): everything is configured in infra/environments/.env.load"
 	@echo "  load-env     create infra/environments/.env.load from infra/environments/.env.load.example if missing"
-	@echo "  load-test    container rig: chats + k6 on an isolated network (mongo and redis are the running local stacks)"
+	@echo "  load-test    container rig: content + k6 on an isolated network (mongo and redis are the running local stacks)"
 	@echo "  load-e2e     k6 only, against whatever the file's API_URL names"
 	@echo "  load-down    remove the rig and the e2e-run leftovers"
 	@echo "  the file's SCENARIO line picks the script; edit the file to change anything"

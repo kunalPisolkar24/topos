@@ -1,12 +1,12 @@
-name: chats-load
+name: content-load
 
 include:
   - compose.yml
   - compose.k6.yml
 
 services:
-  chats:
-    container_name: chats-load
+  content:
+    container_name: content-load
     restart: "no"
     ports: !override []
     environment:
@@ -28,7 +28,7 @@ services:
 
   k6:
     depends_on:
-      chats:
+      content:
         condition: service_healthy
 
 networks:

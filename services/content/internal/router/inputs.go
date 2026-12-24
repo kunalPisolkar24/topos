@@ -3,11 +3,11 @@ package router
 import (
 	"go.uber.org/zap"
 
-	ratelimit "github.com/kunalPisolkar24/detectAI/services/chats/internal/handlers/interceptors/ratelimit"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/db"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/platform/observability"
-	"github.com/kunalPisolkar24/detectAI/services/chats/internal/services"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	"github.com/kunalPisolkar24/topos/services/content/internal/services"
 )
 
 type Dependencies struct {
