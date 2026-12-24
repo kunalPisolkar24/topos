@@ -104,7 +104,7 @@ func (s *CachedChats) ChatHistory(ctx context.Context, in chatsrepo.ChatHistoryI
 // and the negative marker is keyed by the owner-scoped lookup while the
 // lock is keyed by the chat.
 func (s *CachedChats) cachedChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
-	return loadThrough(s, ctx, "chat", keys.ChatResource(chatID),
+	return loadThrough(s.meta, ctx, "chat", keys.ChatResource(chatID),
 		func(ctx context.Context) (chatmodels.Chat, bool, error) {
 			return s.readChatCache(ctx, ownerID, chatID)
 		},
@@ -126,17 +126,17 @@ func (s *CachedChats) cachedChat(ctx context.Context, ownerID, chatID string) (c
 // replicas fill a cold key once, with a cache re-read inside the lock
 // before touching the source.
 func loadThrough[T any](
-	s *CachedChats,
+	base decorator.Base,
 	ctx context.Context,
 	kind, resource string,
 	read func(context.Context) (T, bool, error),
 	fill func(context.Context) (T, error),
 ) (T, error) {
-	return coalescer.Coalesce(s.meta.Flights, ctx, keys.FlightKey(kind, resource), func(ctx context.Context) (T, error) {
+	return coalescer.Coalesce(base.Flights, ctx, keys.FlightKey(kind, resource), func(ctx context.Context) (T, error) {
 		if value, found, err := read(ctx); found || err != nil {
 			return value, err
 		}
-		return lock.Execute(ctx, s.meta.Locker, keys.LockKey(resource), s.meta.Policy, s.meta.Logger, func(ctx context.Context) (T, error) {
+		return lock.Execute(ctx, base.Locker, keys.LockKey(resource), base.Policy, base.Logger, func(ctx context.Context) (T, error) {
 			if value, found, err := read(ctx); found || err != nil {
 				return value, err
 			}

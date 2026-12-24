@@ -1,0 +1,271 @@
+package services_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"sync"
+	"testing"
+	"time"
+
+	"go.uber.org/zap"
+
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
+	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
+)
+
+// fakeCacheStore is an in-memory store.Store holding typed values as
+// written; a type-mismatched read counts as a miss.
+type fakeCacheStore struct {
+	mu   sync.Mutex
+	data map[string]any
+}
+
+func newFakeCacheStore() *fakeCacheStore {
+	return &fakeCacheStore{data: map[string]any{}}
+}
+
+func (f *fakeCacheStore) Get(_ context.Context, key string, into any) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	value, ok := f.data[key]
+	if !ok {
+		return false, nil
+	}
+	if !assignCachedValue(reflect.ValueOf(into).Elem(), value) {
+		return false, nil
+	}
+	return true, nil
+}
+
+func assignCachedValue(target reflect.Value, stored any) bool {
+	source := reflect.ValueOf(stored)
+	if source.Type() == target.Type() {
+		target.Set(source)
+		return true
+	}
+	if target.Kind() != reflect.Struct || source.Kind() != reflect.Struct {
+		return false
+	}
+	for i := 0; i < target.NumField(); i++ {
+		field := target.Type().Field(i)
+		if !field.IsExported() {
+			continue
+		}
+		sourceField := source.FieldByName(field.Name)
+		if !sourceField.IsValid() || !sourceField.Type().AssignableTo(field.Type) {
+			return false
+		}
+		target.Field(i).Set(sourceField)
+	}
+	return true
+}
+
+func (f *fakeCacheStore) Set(_ context.Context, key string, value any, _ time.Duration) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.data[key] = value
+	return nil
+}
+
+func (f *fakeCacheStore) Delete(_ context.Context, keysToDelete ...string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, key := range keysToDelete {
+		delete(f.data, key)
+	}
+	return nil
+}
+
+type allowAllLocker struct{}
+
+func (allowAllLocker) Acquire(context.Context, string, time.Duration) (string, error) {
+	return "fake", nil
+}
+
+func (allowAllLocker) Release(context.Context, string, string) error { return nil }
+
+func newCachedPosts(repo postsrepo.PostRepository, store *fakeCacheStore) postsrepo.PostRepository {
+	return svccache.NewCachedPosts(svccache.CachedPostsDependencies{
+		Repo: repo,
+		Config: decorator.Config{
+			Store:        store,
+			Locker:       allowAllLocker{},
+			Policy:       lock.NewPolicy(10 * time.Second),
+			Flights:      coalescer.NewFlightGroup(),
+			QueryTimeout: 3 * time.Second,
+			Telemetry:    observability.NullTelemetry{},
+			Logger:       zap.NewNop(),
+		},
+	})
+}
+
+func countCall(calls []string, name string) int {
+	count := 0
+	for _, call := range calls {
+		if call == name {
+			count++
+		}
+	}
+	return count
+}
+
+func TestCachedPostServesRepeatsFromMeta(t *testing.T) {
+	stored := storedPost()
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+
+	for i := 0; i < 2; i++ {
+		post, err := cached.Post(context.Background(), stored.ID)
+		if err != nil {
+			t.Fatalf("Post: %v", err)
+		}
+		if post.Title != stored.Title {
+			t.Errorf("post title = %q, want %q", post.Title, stored.Title)
+		}
+	}
+	if count := countCall(repo.calls, "Post"); count != 1 {
+		t.Errorf("repository Post calls = %d, want 1 (second read cached)", count)
+	}
+}
+
+func TestCachedPostBySlugNegativeCachesMisses(t *testing.T) {
+	repo := &fakePostRepository{
+		postBySlug: func(_ context.Context, _ string) (postmodels.Post, error) {
+			return postmodels.Post{}, models.ErrNotFound
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+
+	for i := 0; i < 2; i++ {
+		_, err := cached.PostBySlug(context.Background(), "missing-slug")
+		if !errors.Is(err, models.ErrNotFound) {
+			t.Fatalf("PostBySlug err = %v, want ErrNotFound", err)
+		}
+	}
+	if count := countCall(repo.calls, "PostBySlug"); count != 1 {
+		t.Errorf("repository PostBySlug calls = %d, want 1 (miss negative-cached)", count)
+	}
+}
+
+func TestCachedPostsFirstPageTrimsAndCaches(t *testing.T) {
+	five := make([]postmodels.Post, 5)
+	for i := range five {
+		five[i] = postmodels.Post{ID: string(rune('a' + i)), Title: "t"}
+	}
+	repo := &fakePostRepository{
+		posts: func(_ context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
+			return postmodels.PostPage{Posts: five, TotalPosts: 5, TotalPages: 1, Page: in.Page}, nil
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+
+	for i := 0; i < 2; i++ {
+		page, err := cached.Posts(context.Background(), postsrepo.ListInput{Page: 1, Limit: 2})
+		if err != nil {
+			t.Fatalf("Posts: %v", err)
+		}
+		if len(page.Posts) != 2 {
+			t.Fatalf("page posts = %d, want trimmed to 2", len(page.Posts))
+		}
+		if page.TotalPosts != 5 || page.TotalPages != 3 || page.Page != 1 {
+			t.Errorf("page totals = %+v, want 5 posts over 3 pages at page 1", page)
+		}
+	}
+	if count := countCall(repo.calls, "Posts"); count != 1 {
+		t.Errorf("repository Posts calls = %d, want 1 (first page cached)", count)
+	}
+
+	// Pages beyond the first always reach the repository.
+	if _, err := cached.Posts(context.Background(), postsrepo.ListInput{Page: 2, Limit: 2}); err != nil {
+		t.Fatalf("Posts page 2: %v", err)
+	}
+	if count := countCall(repo.calls, "Posts"); count != 2 {
+		t.Errorf("repository Posts calls after page 2 = %d, want 2", count)
+	}
+}
+
+func TestCachedPostUpdateRefreshesMetaAndLists(t *testing.T) {
+	stored := storedPost()
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			stored.Title = *in.Title
+			return stored, nil
+		},
+		posts: func(_ context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
+			return postmodels.PostPage{Posts: []postmodels.Post{stored}, TotalPosts: 1, TotalPages: 1, Page: in.Page}, nil
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+	ctx := context.Background()
+
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("seed Post: %v", err)
+	}
+	if _, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10}); err != nil {
+		t.Fatalf("seed Posts: %v", err)
+	}
+
+	if _, err := cached.Update(ctx, stored.AuthorID, stored.ID, postsrepo.UpdateInput{Title: strPtr("Updated Title")}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	post, err := cached.Post(ctx, stored.ID)
+	if err != nil {
+		t.Fatalf("Post after update: %v", err)
+	}
+	if post.Title != "Updated Title" {
+		t.Errorf("post title = %q, want the updated value served from refreshed meta", post.Title)
+	}
+
+	listCalls := countCall(repo.calls, "Posts")
+	page, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10})
+	if err != nil {
+		t.Fatalf("Posts after update: %v", err)
+	}
+	if countCall(repo.calls, "Posts") != listCalls+1 {
+		t.Errorf("repository Posts calls = %d, want a refetch after invalidation", countCall(repo.calls, "Posts"))
+	}
+	if len(page.Posts) != 1 || page.Posts[0].Title != "Updated Title" {
+		t.Errorf("list after update = %+v, want the updated post", page.Posts)
+	}
+}
+
+func TestCachedPostDeleteMarksMissing(t *testing.T) {
+	stored := storedPost()
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+	ctx := context.Background()
+
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("seed Post: %v", err)
+	}
+	if err := cached.Delete(ctx, stored.AuthorID, stored.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	callsAfterDelete := countCall(repo.calls, "Post")
+
+	// The fake repository still returns the post; the negative marker
+	// from the delete must answer first.
+	post, err := cached.Post(ctx, stored.ID)
+	if !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("Post after delete err = %v, want ErrNotFound", err)
+	}
+	if post.ID != "" {
+		t.Errorf("post = %+v, want zero value", post)
+	}
+	if count := countCall(repo.calls, "Post"); count != callsAfterDelete {
+		t.Errorf("repository Post calls = %d, want unchanged %d after delete", count, callsAfterDelete)
+	}
+}

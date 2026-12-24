@@ -22,18 +22,24 @@ const (
 )
 
 const (
-	CacheOperationChat            = "chat"
-	CacheOperationNegative        = "negative"
-	CacheOperationPutNegative     = "put_negative"
-	CacheOperationClearNegative   = "clear_negative"
-	CacheOperationChatList        = "chat_list"
-	CacheOperationHead            = "head"
-	CacheOperationPutChat         = "put_chat"
-	CacheOperationPutChatList     = "put_chat_list"
-	CacheOperationPutHead         = "put_head"
-	CacheOperationInvalidateMeta  = "invalidate_meta"
-	CacheOperationInvalidateChat  = "invalidate_chat"
-	CacheOperationInvalidateOwner = "invalidate_owner"
+	CacheOperationChat               = "chat"
+	CacheOperationNegative           = "negative"
+	CacheOperationPutNegative        = "put_negative"
+	CacheOperationClearNegative      = "clear_negative"
+	CacheOperationChatList           = "chat_list"
+	CacheOperationHead               = "head"
+	CacheOperationPutChat            = "put_chat"
+	CacheOperationPutChatList        = "put_chat_list"
+	CacheOperationPutHead            = "put_head"
+	CacheOperationInvalidateMeta     = "invalidate_meta"
+	CacheOperationInvalidateChat     = "invalidate_chat"
+	CacheOperationInvalidateOwner    = "invalidate_owner"
+	CacheOperationPost               = "post"
+	CacheOperationPutPost            = "put_post"
+	CacheOperationInvalidatePost     = "invalidate_post"
+	CacheOperationPostList           = "post_list"
+	CacheOperationPutPostList        = "put_post_list"
+	CacheOperationInvalidatePostList = "invalidate_post_list"
 )
 
 const (

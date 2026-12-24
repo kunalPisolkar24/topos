@@ -4,6 +4,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chats"
+	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
 )
 
 // CachedChats is the cache-aside decorator over the chat repository: reads
@@ -40,6 +41,36 @@ func NewCachedChats(deps CachedChatsDependencies) *CachedChats {
 			Put:               observability.CacheOperationPutHead,
 			Invalidate:        observability.CacheOperationInvalidateChat,
 			InvalidateWarning: "cache: chat head invalidation failed",
+		}),
+	}
+}
+
+// CachedPosts is the cache-aside decorator over the post repository:
+// meta entries by id and slug, plus first-page list entries. Posts are
+// publicly readable, so entries carry no owner guard.
+type CachedPosts struct {
+	repo postsrepo.PostRepository
+	meta decorator.Base
+	list decorator.Base
+}
+
+var _ postsrepo.PostRepository = (*CachedPosts)(nil)
+
+func NewCachedPosts(deps CachedPostsDependencies) *CachedPosts {
+	return &CachedPosts{
+		repo: deps.Repo,
+		meta: decorator.New(deps.Config, decorator.Operations{
+			Get:               observability.CacheOperationPost,
+			Negative:          observability.CacheOperationNegative,
+			Put:               observability.CacheOperationPutPost,
+			Invalidate:        observability.CacheOperationInvalidatePost,
+			InvalidateWarning: "cache: post invalidation failed",
+		}),
+		list: decorator.New(deps.Config, decorator.Operations{
+			Get:               observability.CacheOperationPostList,
+			Put:               observability.CacheOperationPutPostList,
+			Invalidate:        observability.CacheOperationInvalidatePostList,
+			InvalidateWarning: "cache: post list invalidation failed",
 		}),
 	}
 }

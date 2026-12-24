@@ -37,3 +37,23 @@ func OwnerChatsResource(ownerID string) string {
 func ChatLookupResource(ownerID, chatID string) string {
 	return "user:" + ownerID + ":chat:" + chatID
 }
+
+func PostResource(postID string) string {
+	return "post:" + postID
+}
+
+func PostSlugResource(slug string) string {
+	return "post:slug:" + slug
+}
+
+func LatestPostsResource() string {
+	return "posts:latest"
+}
+
+func AuthorPostsResource(authorID string) string {
+	return "user:" + authorID + ":posts"
+}
+
+func TagPostsResource(tag string) string {
+	return "tag:" + tag + ":posts"
+}
