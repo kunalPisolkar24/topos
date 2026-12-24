@@ -95,7 +95,7 @@ func stubService() testsupport.StubService {
 func newGraphStack(t *testing.T, telemetry observability.Telemetry, rateLimiter limiter.Limiter) string {
 	t.Helper()
 	limited := ratelimit.NewRateLimiter(rateLimiter, ratelimit.Limits{Read: 5, Create: 5, Write: 5}, zap.NewNop(), telemetry)
-	gql := graph.NewServer(graph.NewResolver(stubService(), nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: telemetry})
+	gql := graph.NewServer(graph.NewResolver(stubService(), nil, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: telemetry})
 	engine := router.New(router.Dependencies{
 		Database:  testsupport.FakeDatabase{},
 		GraphQL:   gql,
@@ -260,7 +260,7 @@ func TestServiceErrorsMapToWireCodes(t *testing.T) {
 				},
 			}
 			limited := ratelimit.NewRateLimiter(testsupport.AllowAllLimiter{}, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, zap.NewNop(), observability.NullTelemetry{})
-			gql := graph.NewServer(graph.NewResolver(service, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+			gql := graph.NewServer(graph.NewResolver(service, nil, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
 			engine := router.New(router.Dependencies{Database: testsupport.FakeDatabase{}, GraphQL: gql, APIKey: testAPIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
 			server := httptest.NewServer(engine)
 			t.Cleanup(server.Close)
@@ -288,7 +288,7 @@ func TestSaveAssistantMessageMapsCitationsAndTimestamp(t *testing.T) {
 		},
 	}
 	limited := ratelimit.NewRateLimiter(testsupport.AllowAllLimiter{}, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, zap.NewNop(), observability.NullTelemetry{})
-	gql := graph.NewServer(graph.NewResolver(service, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+	gql := graph.NewServer(graph.NewResolver(service, nil, nil, nil), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
 	engine := router.New(router.Dependencies{Database: testsupport.FakeDatabase{}, GraphQL: gql, APIKey: testAPIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
 	server := httptest.NewServer(engine)
 	t.Cleanup(server.Close)
@@ -340,7 +340,7 @@ func TestSaveAssistantMessageMapsCitationsAndTimestamp(t *testing.T) {
 }
 
 func TestResolversRejectACallWithoutAnOwner(t *testing.T) {
-	resolver := graph.NewResolver(testsupport.StubService{}, nil, nil)
+	resolver := graph.NewResolver(testsupport.StubService{}, nil, nil, nil)
 	ctx := context.Background()
 
 	calls := map[string]func() error{
@@ -387,7 +387,7 @@ func TestResolversRejectACallWithoutAnOwner(t *testing.T) {
 }
 
 func TestNilResolversUnimplemented(t *testing.T) {
-	resolver := graph.NewResolver(nil, nil, nil)
+	resolver := graph.NewResolver(nil, nil, nil, nil)
 	ctx := context.Background()
 
 	if _, err := resolver.Query().Chat(ctx, "chat-1"); !errors.Is(err, apierrors.ErrUnimplemented) {
@@ -478,7 +478,7 @@ func TestPostQueriesArePublicAndMissingIsNull(t *testing.T) {
 		Tags: []string{"golang"}, SummaryStatus: postmodels.SummaryStatusPending,
 		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
 	}
-	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{})
+	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{}, nil)
 	ctx := context.Background()
 
 	post, err := resolver.Query().Post(ctx, "post-1")
@@ -515,7 +515,7 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 		Tags: []string{"golang"}, SummaryStatus: postmodels.SummaryStatusPending,
 		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
 	}
-	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{})
+	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{}, nil)
 	ctx := context.Background() // no owner asserted: profile posts are public
 
 	page, err := resolver.User().Posts(ctx, &model.User{ID: "author-1"}, nil, nil)
@@ -544,7 +544,7 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 	}
 
 	// The stub needs no post service; the posts field does.
-	bare := graph.NewResolver(nil, nil, nil)
+	bare := graph.NewResolver(nil, nil, nil, nil)
 	if entity, err := bare.Entity().FindUserByID(ctx, "author-1"); err != nil || entity == nil {
 		t.Fatalf("FindUserByID without PostService = %+v, %v; want the stub user", entity, err)
 	}
@@ -554,7 +554,7 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 }
 
 func TestPostMutationsRejectACallWithoutAnOwner(t *testing.T) {
-	resolver := graph.NewResolver(nil, fakePostService{}, fakeTagService{})
+	resolver := graph.NewResolver(nil, fakePostService{}, fakeTagService{}, nil)
 	ctx := context.Background()
 
 	calls := map[string]func() error{

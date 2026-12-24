@@ -11,6 +11,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
+	interactionsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/interactions"
 	postsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
 	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 )
@@ -19,6 +20,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	chatService := newChatService(cfg, deps)
 	postService := newPostService(cfg, deps)
 	tagService := newTagService(deps)
+	interactionService := newInteractionService(deps)
 	limits := ratelimit.Limits{
 		Read:   cfg.RateLimitReadMax,
 		Create: cfg.RateLimitCreateMax,
@@ -26,7 +28,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	}
 	rateLimiter := ratelimit.NewRateLimiter(deps.plane.Limiter, limits, deps.logger, deps.telemetry)
 	gql := graph.NewServer(
-		graph.NewResolver(chatService, postService, tagService),
+		graph.NewResolver(chatService, postService, tagService, interactionService),
 		graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: deps.telemetry, Timeout: rpcTimeout},
 	)
 	return router.New(router.Dependencies{
@@ -66,4 +68,8 @@ func newPostService(cfg config.Config, deps *dependencies) postsvc.PostService {
 
 func newTagService(deps *dependencies) tagsvc.TagService {
 	return tagsvc.NewTagService(tagsvc.TagDependencies{Tags: deps.repo})
+}
+
+func newInteractionService(deps *dependencies) interactionsvc.InteractionService {
+	return interactionsvc.NewInteractionService(interactionsvc.InteractionDependencies{Interactions: deps.repo})
 }
