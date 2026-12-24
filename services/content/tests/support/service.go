@@ -8,14 +8,14 @@ import (
 )
 
 type StubService struct {
-	CreateChatFunc          func(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error)
-	GetChatFunc             func(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error)
-	ListChatsFunc           func(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error)
-	RenameChatFunc          func(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
-	DeleteChatFunc          func(ctx context.Context, ownerID, chatID string) error
-	SaveUserMessageFunc     func(ctx context.Context, in services.SaveUserMessageInput) (chatmodels.Message, error)
-	SaveAnalysisMessageFunc func(ctx context.Context, in services.SaveAnalysisMessageInput) (chatmodels.Message, error)
-	GetChatHistoryFunc      func(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error)
+	CreateChatFunc           func(ctx context.Context, ownerID, initialMessage string) (chatmodels.Chat, error)
+	GetChatFunc              func(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error)
+	ListChatsFunc            func(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error)
+	RenameChatFunc           func(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
+	DeleteChatFunc           func(ctx context.Context, ownerID, chatID string) error
+	SaveUserMessageFunc      func(ctx context.Context, in services.SaveUserMessageInput) (chatmodels.Message, error)
+	SaveAssistantMessageFunc func(ctx context.Context, in services.SaveAssistantMessageInput) (chatmodels.Message, error)
+	GetChatHistoryFunc       func(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error)
 }
 
 var _ services.Service = StubService{}
@@ -62,11 +62,11 @@ func (s StubService) SaveUserMessage(ctx context.Context, in services.SaveUserMe
 	return s.SaveUserMessageFunc(ctx, in)
 }
 
-func (s StubService) SaveAnalysisMessage(ctx context.Context, in services.SaveAnalysisMessageInput) (chatmodels.Message, error) {
-	if s.SaveAnalysisMessageFunc == nil {
+func (s StubService) SaveAssistantMessage(ctx context.Context, in services.SaveAssistantMessageInput) (chatmodels.Message, error) {
+	if s.SaveAssistantMessageFunc == nil {
 		return chatmodels.Message{}, nil
 	}
-	return s.SaveAnalysisMessageFunc(ctx, in)
+	return s.SaveAssistantMessageFunc(ctx, in)
 }
 
 func (s StubService) GetChatHistory(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error) {

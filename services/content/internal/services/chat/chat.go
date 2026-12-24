@@ -28,8 +28,6 @@ func (s *ChatService) CreateChat(ctx context.Context, ownerID, initialMessage st
 	}); err != nil {
 		return chatmodels.Chat{}, err
 	}
-	s.clearMissing(ctx, ownerID, chat.ID)
-	s.invalidateOwner(ctx, ownerID)
 	return chat, nil
 }
 
@@ -37,19 +35,27 @@ func (s *ChatService) GetChat(ctx context.Context, ownerID, chatID string) (chat
 	if err := chatmodels.ValidateChatID(chatID); err != nil {
 		return chatmodels.Chat{}, nil, "", err
 	}
-	chat, err := s.cachedChat(ctx, ownerID, chatID)
+	chat, err := s.repo.Chat(ctx, ownerID, chatID)
 	if err != nil {
 		return chatmodels.Chat{}, nil, "", err
 	}
-	page, err := s.headPage(ctx, ownerID, chatID, chatmodels.DefaultHistoryLimit)
+	messages, next, err := s.repo.ChatHistory(ctx, chatrepo.ChatHistoryInput{
+		OwnerID: ownerID, ChatID: chatID, Limit: chatmodels.DefaultHistoryLimit,
+	})
 	if err != nil {
 		return chatmodels.Chat{}, nil, "", err
 	}
-	return chat, page.Messages, page.NextCursor, nil
+	return chat, messages, next, nil
 }
 
 func (s *ChatService) ListChats(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error) {
-	return s.cachedList(ctx, ownerID, cursor, chatmodels.ClampChatsLimit(limit))
+	chats, next, err := s.repo.Chats(ctx, chatrepo.ListChatsInput{
+		OwnerID: ownerID, Cursor: cursor, Limit: chatmodels.ClampChatsLimit(limit),
+	})
+	if err != nil {
+		return chatmodels.ChatListPage{}, err
+	}
+	return chatmodels.ChatListPage{Chats: chats, NextCursor: next}, nil
 }
 
 func (s *ChatService) RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error) {
@@ -59,23 +65,14 @@ func (s *ChatService) RenameChat(ctx context.Context, ownerID, chatID, title str
 	if err := chatmodels.ValidateChatTitle(title); err != nil {
 		return chatmodels.ChatSummary{}, err
 	}
-	summary, err := s.repo.RenameChat(ctx, ownerID, chatID, title)
-	if err != nil {
-		return chatmodels.ChatSummary{}, err
-	}
-	s.invalidateMeta(ctx, chatID, ownerID)
-	return summary, nil
+	return s.repo.RenameChat(ctx, ownerID, chatID, title)
 }
 
 func (s *ChatService) DeleteChat(ctx context.Context, ownerID, chatID string) error {
 	if err := chatmodels.ValidateChatID(chatID); err != nil {
 		return err
 	}
-	if err := s.repo.DeleteChat(ctx, ownerID, chatID); err != nil {
-		return err
-	}
-	s.invalidateChat(ctx, chatID, ownerID)
-	return nil
+	return s.repo.DeleteChat(ctx, ownerID, chatID)
 }
 
 func (s *ChatService) SaveUserMessage(ctx context.Context, in services.SaveUserMessageInput) (chatmodels.Message, error) {
@@ -89,53 +86,36 @@ func (s *ChatService) SaveUserMessage(ctx context.Context, in services.SaveUserM
 	if err := message.ValidateUser(); err != nil {
 		return chatmodels.Message{}, err
 	}
-	saved, err := s.repo.SaveUserMessage(ctx, in.OwnerID, message)
-	if err != nil {
-		return chatmodels.Message{}, err
-	}
-	s.invalidateChat(ctx, in.ChatID, in.OwnerID)
-	return saved, nil
+	return s.repo.SaveUserMessage(ctx, in.OwnerID, message)
 }
 
-func (s *ChatService) SaveAnalysisMessage(ctx context.Context, in services.SaveAnalysisMessageInput) (chatmodels.Message, error) {
+func (s *ChatService) SaveAssistantMessage(ctx context.Context, in services.SaveAssistantMessageInput) (chatmodels.Message, error) {
 	message := chatmodels.Message{
-		ID:        in.MessageID,
-		ChatID:    in.ChatID,
-		Role:      chatmodels.RoleAssistant,
-		CreatedAt: in.CreatedAt,
-		Analysis:  in.Analysis,
+		ID:           in.MessageID,
+		ChatID:       in.ChatID,
+		Role:         chatmodels.RoleAssistant,
+		Content:      in.Content,
+		CitedPostIDs: in.CitedPostIDs,
+		CreatedAt:    in.CreatedAt,
 	}
-	if err := message.ValidateAnalysis(); err != nil {
+	if err := message.ValidateAssistant(); err != nil {
 		return chatmodels.Message{}, err
 	}
-	saved, err := s.repo.SaveAnalysisMessage(ctx, in.OwnerID, message)
-	if err != nil {
-		return chatmodels.Message{}, err
-	}
-	s.invalidateChat(ctx, in.ChatID, in.OwnerID)
-	return saved, nil
+	return s.repo.SaveAssistantMessage(ctx, in.OwnerID, message)
 }
 
 func (s *ChatService) GetChatHistory(ctx context.Context, in services.GetChatHistoryInput) ([]chatmodels.Message, string, error) {
 	if err := chatmodels.ValidateChatID(in.ChatID); err != nil {
 		return nil, "", err
 	}
-	limit := chatmodels.ClampHistoryLimit(in.Limit)
-	if in.Cursor != "" {
-		messages, next, err := s.repo.ChatHistory(ctx, chatrepo.ChatHistoryInput{
-			OwnerID: in.OwnerID, ChatID: in.ChatID, Cursor: in.Cursor, Limit: limit,
-		})
-		if err != nil {
+	if in.Cursor == "" {
+		// The first page may be served from the per-chat head cache, so
+		// ownership is checked against the meta entry first.
+		if _, err := s.repo.Chat(ctx, in.OwnerID, in.ChatID); err != nil {
 			return nil, "", err
 		}
-		return messages, next, nil
 	}
-	if _, err := s.cachedChat(ctx, in.OwnerID, in.ChatID); err != nil {
-		return nil, "", err
-	}
-	page, err := s.headPage(ctx, in.OwnerID, in.ChatID, limit)
-	if err != nil {
-		return nil, "", err
-	}
-	return page.Messages, page.NextCursor, nil
+	return s.repo.ChatHistory(ctx, chatrepo.ChatHistoryInput{
+		OwnerID: in.OwnerID, ChatID: in.ChatID, Cursor: in.Cursor, Limit: chatmodels.ClampHistoryLimit(in.Limit),
+	})
 }

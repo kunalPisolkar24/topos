@@ -13,6 +13,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
@@ -68,5 +69,6 @@ func newDegradedService(t *testing.T) *chatservice.ChatService {
 	}
 	t.Cleanup(func() { _ = drain(context.Background()) })
 
-	return chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: plane.Entries, Locker: plane.Locker, Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{Repo: repo, Cache: plane.Entries, Locker: plane.Locker, Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	return chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 }

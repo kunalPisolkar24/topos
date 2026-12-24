@@ -26,6 +26,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
 	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
@@ -624,7 +625,8 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 
-	service := chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	service := chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
 	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, Service: service, APIKey: cfg.APIKey, RateLimiter: limiter.NewRedis(cacheClient), Limits: limits, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)

@@ -3,12 +3,9 @@ package services_test
 import (
 	"context"
 	"errors"
-	"go.uber.org/zap"
 	"testing"
 
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
@@ -17,8 +14,7 @@ import (
 
 func newRecordingService(repo *fakeRepository, entries *fakeCache) (*chatservice.ChatService, *testsupport.RecordingTelemetry) {
 	recorder := &testsupport.RecordingTelemetry{}
-	service := chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: entries, Locker: lock.Null{}, Flights: coalescer.NewFlightGroup(), Policy: testPolicy(), Logger: zap.NewNop(), Telemetry: recorder})
-	return service, recorder
+	return newServiceWithTelemetry(repo, entries, recorder), recorder
 }
 
 func readingRepo() *fakeRepository {

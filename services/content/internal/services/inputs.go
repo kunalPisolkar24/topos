@@ -1,10 +1,6 @@
 package services
 
-import (
-	"time"
-
-	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
-)
+import "time"
 
 type SaveUserMessageInput struct {
 	OwnerID   string
@@ -14,12 +10,13 @@ type SaveUserMessageInput struct {
 	CreatedAt time.Time
 }
 
-type SaveAnalysisMessageInput struct {
-	OwnerID   string
-	ChatID    string
-	MessageID string
-	CreatedAt time.Time
-	Analysis  *chatmodels.Analysis
+type SaveAssistantMessageInput struct {
+	OwnerID      string
+	ChatID       string
+	MessageID    string
+	Content      string
+	CitedPostIDs []string
+	CreatedAt    time.Time
 }
 
 type GetChatHistoryInput struct {

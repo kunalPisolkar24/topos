@@ -17,6 +17,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
@@ -54,7 +55,8 @@ func TestMongoOutageKeepsCachedReadsAndFailsWrites(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 
-	svc := chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	svc := chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 	ownerID := owner()
 	chat, err := svc.CreateChat(ctx, ownerID, "a question")
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
@@ -329,8 +330,10 @@ func newStackWith(t *testing.T, endpoint string, logger *zap.Logger) *stack {
 	raw := driver.NewClient(opts)
 	t.Cleanup(func() { _ = raw.Close() })
 
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: logger, Telemetry: observability.NullTelemetry{}})
+
 	return &stack{
-		service: chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: logger, Telemetry: observability.NullTelemetry{}}),
+		service: chatservice.NewChatService(chatservice.Dependencies{Repo: cached}),
 		redis:   raw,
 	}
 }

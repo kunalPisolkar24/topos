@@ -8,6 +8,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
@@ -30,7 +31,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 }
 
 func newChatService(cfg config.Config, deps *dependencies) *chatservice.ChatService {
-	return chatservice.NewChatService(chatservice.Dependencies{
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{
 		Repo:      deps.repo,
 		Cache:     deps.plane.Entries,
 		Locker:    deps.plane.Locker,
@@ -39,4 +40,5 @@ func newChatService(cfg config.Config, deps *dependencies) *chatservice.ChatServ
 		Logger:    deps.logger,
 		Telemetry: deps.telemetry,
 	})
+	return chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 }

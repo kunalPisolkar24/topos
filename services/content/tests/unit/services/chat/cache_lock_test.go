@@ -12,6 +12,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
@@ -124,7 +125,7 @@ func (r *stampedeRepo) DeleteChat(context.Context, string, string) error { retur
 func (r *stampedeRepo) SaveUserMessage(context.Context, string, chatmodels.Message) (chatmodels.Message, error) {
 	return chatmodels.Message{}, nil
 }
-func (r *stampedeRepo) SaveAnalysisMessage(context.Context, string, chatmodels.Message) (chatmodels.Message, error) {
+func (r *stampedeRepo) SaveAssistantMessage(context.Context, string, chatmodels.Message) (chatmodels.Message, error) {
 	return chatmodels.Message{}, nil
 }
 func (r *stampedeRepo) ChatHistory(context.Context, chatrepo.ChatHistoryInput) ([]chatmodels.Message, string, error) {
@@ -134,10 +135,11 @@ func (r *stampedeRepo) ChatHistory(context.Context, chatrepo.ChatHistoryInput) (
 func TestConcurrentColdReadsFetchTheSourceOnce(t *testing.T) {
 	repo := &stampedeRepo{}
 	entries := &stampedeCache{chats: map[string]chatmodels.Chat{}, misses: map[string]bool{}}
-	service := chatservice.NewChatService(chatservice.Dependencies{
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{
 		Repo: repo, Cache: entries, Locker: newSingleHolderLocker(), Flights: passthroughCoalescer{},
 		Policy: lock.NewPolicy(time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{},
 	})
+	service := chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 
 	var wg sync.WaitGroup
 	for range 4 {

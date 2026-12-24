@@ -14,6 +14,6 @@ type Service interface {
 	RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
 	DeleteChat(ctx context.Context, ownerID, chatID string) error
 	SaveUserMessage(ctx context.Context, in SaveUserMessageInput) (chatmodels.Message, error)
-	SaveAnalysisMessage(ctx context.Context, in SaveAnalysisMessageInput) (chatmodels.Message, error)
+	SaveAssistantMessage(ctx context.Context, in SaveAssistantMessageInput) (chatmodels.Message, error)
 	GetChatHistory(ctx context.Context, in GetChatHistoryInput) ([]chatmodels.Message, string, error)
 }

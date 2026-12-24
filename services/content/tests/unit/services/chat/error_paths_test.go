@@ -69,13 +69,11 @@ func TestRepositoryFaultsPropagateThroughEveryMethod(t *testing.T) {
 			_, err := newService(r, newFakeCache()).SaveUserMessage(ctx, services.SaveUserMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "m1", Content: "hello", CreatedAt: time.Now()})
 			return err
 		},
-		"SaveAnalysisMessage": func(r *fakeRepository) error {
-			r.saveAnalysisMessage = func(context.Context, string, chatmodels.Message) (chatmodels.Message, error) {
+		"SaveAssistantMessage": func(r *fakeRepository) error {
+			r.saveAssistantMessage = func(context.Context, string, chatmodels.Message) (chatmodels.Message, error) {
 				return chatmodels.Message{}, errRepository
 			}
-			_, err := newService(r, newFakeCache()).SaveAnalysisMessage(ctx, services.SaveAnalysisMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "m1", CreatedAt: time.Now(), Analysis: &chatmodels.Analysis{
-				State: chatmodels.StateRunning, Model: chatmodels.ModelSpark, SourceMessageID: "source-1",
-			}})
+			_, err := newService(r, newFakeCache()).SaveAssistantMessage(ctx, services.SaveAssistantMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "m1", CreatedAt: time.Now(), Content: "grounded answer", CitedPostIDs: []string{"post-1"}})
 			return err
 		},
 		"GetChatHistory / cursor page": func(r *fakeRepository) error {
@@ -193,15 +191,13 @@ func TestALongInitialMessageBecomesACappedTitle(t *testing.T) {
 	}
 }
 
-func TestAnAnalysisMessageWithoutAChatIDIsRejected(t *testing.T) {
+func TestAnAssistantMessageWithoutAChatIDIsRejected(t *testing.T) {
 	repo := &fakeRepository{}
 	service := newService(repo, newFakeCache())
 
-	_, err := service.SaveAnalysisMessage(context.Background(), services.SaveAnalysisMessageInput{OwnerID: "owner-1", ChatID: "", MessageID: "m1", CreatedAt: time.Now(), Analysis: &chatmodels.Analysis{
-		State: chatmodels.StateRunning, Model: chatmodels.ModelSpark, SourceMessageID: "source-1",
-	}})
+	_, err := service.SaveAssistantMessage(context.Background(), services.SaveAssistantMessageInput{OwnerID: "owner-1", ChatID: "", MessageID: "m1", CreatedAt: time.Now(), Content: "grounded answer"})
 	if err == nil {
-		t.Fatal("SaveAnalysisMessage with an empty chat id must fail validation")
+		t.Fatal("SaveAssistantMessage with an empty chat id must fail validation")
 	}
 	if len(repo.calls) != 0 {
 		t.Errorf("repository calls = %v, want none", repo.calls)

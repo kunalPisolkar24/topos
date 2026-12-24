@@ -1,4 +1,4 @@
-package chat
+package cache
 
 import (
 	"context"
@@ -15,11 +15,70 @@ import (
 	"go.uber.org/zap"
 )
 
+func (s *CachedChat) CreateChat(ctx context.Context, ownerID, title string) (chatmodels.Chat, error) {
+	return s.repo.CreateChat(ctx, ownerID, title)
+}
+
+func (s *CachedChat) Chat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
+	return s.cachedChat(ctx, ownerID, chatID)
+}
+
+func (s *CachedChat) Chats(ctx context.Context, in chatrepo.ListChatsInput) ([]chatmodels.ChatSummary, string, error) {
+	page, err := s.cachedList(ctx, in.OwnerID, in.Cursor, in.Limit)
+	if err != nil {
+		return nil, "", err
+	}
+	return page.Chats, page.NextCursor, nil
+}
+
+func (s *CachedChat) RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error) {
+	summary, err := s.repo.RenameChat(ctx, ownerID, chatID, title)
+	if err == nil {
+		s.invalidateMeta(ctx, chatID, ownerID)
+	}
+	return summary, err
+}
+
+func (s *CachedChat) DeleteChat(ctx context.Context, ownerID, chatID string) error {
+	err := s.repo.DeleteChat(ctx, ownerID, chatID)
+	if err == nil {
+		s.invalidateChat(ctx, chatID, ownerID)
+	}
+	return err
+}
+
+func (s *CachedChat) SaveUserMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
+	saved, err := s.repo.SaveUserMessage(ctx, ownerID, msg)
+	if err == nil {
+		s.invalidateChat(ctx, saved.ChatID, ownerID)
+	}
+	return saved, err
+}
+
+func (s *CachedChat) SaveAssistantMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
+	saved, err := s.repo.SaveAssistantMessage(ctx, ownerID, msg)
+	if err == nil {
+		s.invalidateChat(ctx, saved.ChatID, ownerID)
+	}
+	return saved, err
+}
+
+func (s *CachedChat) ChatHistory(ctx context.Context, in chatrepo.ChatHistoryInput) ([]chatmodels.Message, string, error) {
+	if in.Cursor != "" {
+		return s.repo.ChatHistory(ctx, in)
+	}
+	page, err := s.headPage(ctx, in.OwnerID, in.ChatID, chatmodels.ClampHistoryLimit(in.Limit))
+	if err != nil {
+		return nil, "", err
+	}
+	return page.Messages, page.NextCursor, nil
+}
+
 // loadThrough is the cache-aside skeleton every cold read shares: coalesce
 // same-process duplicates, then lock so replicas fill a cold key once, with
 // a cache re-read inside the lock before touching the source.
 func loadThrough[T any](
-	s *ChatService,
+	s *CachedChat,
 	ctx context.Context,
 	kind, resource string,
 	read func(context.Context) (T, bool, error),
@@ -40,7 +99,7 @@ func loadThrough[T any](
 
 // cachedChat returns the chat meta, cache first. A cached chat carries its
 // owner, so the ownership rule holds on a hit as well as on a miss.
-func (s *ChatService) cachedChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
+func (s *CachedChat) cachedChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
 	return loadThrough(s, ctx, "chat", keys.ChatResource(chatID),
 		func(ctx context.Context) (chatmodels.Chat, bool, error) {
 			return s.readChatCache(ctx, ownerID, chatID)
@@ -58,7 +117,7 @@ func (s *ChatService) cachedChat(ctx context.Context, ownerID, chatID string) (c
 		})
 }
 
-func (s *ChatService) cachedList(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error) {
+func (s *CachedChat) cachedList(ctx context.Context, ownerID, cursor string, limit int) (chatmodels.ChatListPage, error) {
 	if cursor != "" {
 		chats, next, err := s.repo.Chats(ctx, chatrepo.ListChatsInput{OwnerID: ownerID, Cursor: cursor, Limit: limit})
 		if err != nil {
@@ -84,7 +143,7 @@ func (s *ChatService) cachedList(ctx context.Context, ownerID, cursor string, li
 // headPage returns a chat's head page, cache first, trimmed to the requested
 // limit. The cache always holds a full page, so a smaller request trims it
 // and the larger one reads the source.
-func (s *ChatService) headPage(ctx context.Context, ownerID, chatID string, limit int) (chatmodels.Page, error) {
+func (s *CachedChat) headPage(ctx context.Context, ownerID, chatID string, limit int) (chatmodels.Page, error) {
 	return loadThrough(s, ctx, "head", keys.ChatHeadResource(chatID),
 		func(ctx context.Context) (chatmodels.Page, bool, error) {
 			return s.readHeadCache(ctx, chatID, limit)
@@ -102,7 +161,7 @@ func (s *ChatService) headPage(ctx context.Context, ownerID, chatID string, limi
 		})
 }
 
-func (s *ChatService) readChatCache(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, bool, error) {
+func (s *CachedChat) readChatCache(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, bool, error) {
 	start := time.Now()
 	cached, found, err := s.cache.Chat(ctx, chatID)
 	s.recordCacheRead(observability.CacheOperationChat, found, err, start)
@@ -130,19 +189,19 @@ func (s *ChatService) readChatCache(ctx context.Context, ownerID, chatID string)
 	return chatmodels.Chat{}, false, nil
 }
 
-func (s *ChatService) markMissing(ctx context.Context, ownerID, chatID string) {
+func (s *CachedChat) markMissing(ctx context.Context, ownerID, chatID string) {
 	s.cacheWrite(ctx, observability.CacheOperationPutNegative, "negative write", func() error {
 		return s.cache.MarkMissing(ctx, ownerID, chatID)
 	})
 }
 
-func (s *ChatService) clearMissing(ctx context.Context, ownerID, chatID string) {
+func (s *CachedChat) clearMissing(ctx context.Context, ownerID, chatID string) {
 	s.cacheWrite(ctx, observability.CacheOperationClearNegative, "negative invalidation", func() error {
 		return s.cache.ClearMissing(ctx, ownerID, chatID)
 	})
 }
 
-func (s *ChatService) readListCache(ctx context.Context, ownerID string, limit int) (chatmodels.ChatListPage, bool, error) {
+func (s *CachedChat) readListCache(ctx context.Context, ownerID string, limit int) (chatmodels.ChatListPage, bool, error) {
 	start := time.Now()
 	cached, found, err := s.cache.ChatList(ctx, ownerID)
 	s.recordCacheRead(observability.CacheOperationChatList, found, err, start)
@@ -157,7 +216,7 @@ func (s *ChatService) readListCache(ctx context.Context, ownerID string, limit i
 	return page, true, err
 }
 
-func (s *ChatService) readHeadCache(ctx context.Context, chatID string, limit int) (chatmodels.Page, bool, error) {
+func (s *CachedChat) readHeadCache(ctx context.Context, chatID string, limit int) (chatmodels.Page, bool, error) {
 	start := time.Now()
 	cached, found, err := s.cache.Head(ctx, chatID)
 	s.recordCacheRead(observability.CacheOperationHead, found, err, start)
@@ -172,7 +231,7 @@ func (s *ChatService) readHeadCache(ctx context.Context, chatID string, limit in
 	return page, true, err
 }
 
-func (s *ChatService) invalidateChat(ctx context.Context, chatID, ownerID string) {
+func (s *CachedChat) invalidateChat(ctx context.Context, chatID, ownerID string) {
 	s.cacheWrite(ctx, observability.CacheOperationInvalidateChat, "chat invalidation", func() error {
 		return s.cache.InvalidateChat(ctx, chatID)
 	})
@@ -180,7 +239,7 @@ func (s *ChatService) invalidateChat(ctx context.Context, chatID, ownerID string
 	s.invalidateOwner(ctx, ownerID)
 }
 
-func (s *ChatService) invalidateMeta(ctx context.Context, chatID, ownerID string) {
+func (s *CachedChat) invalidateMeta(ctx context.Context, chatID, ownerID string) {
 	s.cacheWrite(ctx, observability.CacheOperationInvalidateMeta, "chat meta invalidation", func() error {
 		return s.cache.InvalidateMeta(ctx, chatID)
 	})
@@ -188,25 +247,25 @@ func (s *ChatService) invalidateMeta(ctx context.Context, chatID, ownerID string
 	s.invalidateOwner(ctx, ownerID)
 }
 
-func (s *ChatService) invalidateOwner(ctx context.Context, ownerID string) {
+func (s *CachedChat) invalidateOwner(ctx context.Context, ownerID string) {
 	s.cacheWrite(ctx, observability.CacheOperationInvalidateOwner, "owner invalidation", func() error {
 		return s.cache.InvalidateOwner(ctx, ownerID)
 	})
 }
 
-func (s *ChatService) putChat(ctx context.Context, chat chatmodels.Chat) {
+func (s *CachedChat) putChat(ctx context.Context, chat chatmodels.Chat) {
 	s.cacheWrite(ctx, observability.CacheOperationPutChat, "chat write", func() error {
 		return s.cache.PutChat(ctx, chat)
 	})
 }
 
-func (s *ChatService) putChatList(ctx context.Context, ownerID string, page chatmodels.ChatListPage) {
+func (s *CachedChat) putChatList(ctx context.Context, ownerID string, page chatmodels.ChatListPage) {
 	s.cacheWrite(ctx, observability.CacheOperationPutChatList, "chat list write", func() error {
 		return s.cache.PutChatList(ctx, ownerID, page)
 	})
 }
 
-func (s *ChatService) putHead(ctx context.Context, chatID string, page chatmodels.Page) {
+func (s *CachedChat) putHead(ctx context.Context, chatID string, page chatmodels.Page) {
 	s.cacheWrite(ctx, observability.CacheOperationPutHead, "head write", func() error {
 		return s.cache.PutHead(ctx, chatID, page)
 	})
@@ -214,7 +273,7 @@ func (s *ChatService) putHead(ctx context.Context, chatID string, page chatmodel
 
 // cacheWrite runs a best-effort cache mutation: it records the outcome and
 // absorbs any fault, because a cache fault never fails an RPC.
-func (s *ChatService) cacheWrite(ctx context.Context, operation, label string, fn func() error) {
+func (s *CachedChat) cacheWrite(ctx context.Context, operation, label string, fn func() error) {
 	start := time.Now()
 	err := fn()
 	s.recordCacheWrite(operation, err, start)
@@ -223,7 +282,7 @@ func (s *ChatService) cacheWrite(ctx context.Context, operation, label string, f
 	}
 }
 
-func (s *ChatService) recordCacheRead(operation string, found bool, err error, start time.Time) {
+func (s *CachedChat) recordCacheRead(operation string, found bool, err error, start time.Time) {
 	result := observability.CacheMiss
 	switch {
 	case err != nil:
@@ -234,7 +293,7 @@ func (s *ChatService) recordCacheRead(operation string, found bool, err error, s
 	s.telemetry.RecordCacheOp(operation, result, time.Since(start))
 }
 
-func (s *ChatService) recordCacheWrite(operation string, err error, start time.Time) {
+func (s *CachedChat) recordCacheWrite(operation string, err error, start time.Time) {
 	result := observability.CacheOK
 	if err != nil {
 		result = observability.CacheError
@@ -242,7 +301,7 @@ func (s *ChatService) recordCacheWrite(operation string, err error, start time.T
 	s.telemetry.RecordCacheOp(operation, result, time.Since(start))
 }
 
-func (s *ChatService) absorb(ctx context.Context, op string, err error) {
+func (s *CachedChat) absorb(ctx context.Context, op string, err error) {
 	observability.FromContext(ctx, s.logger).Warn("cache fault absorbed", zap.String("op", op), zap.Error(err))
 }
 

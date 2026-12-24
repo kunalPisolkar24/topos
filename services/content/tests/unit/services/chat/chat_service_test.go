@@ -16,18 +16,19 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
 	"github.com/kunalPisolkar24/topos/services/content/internal/services"
+	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
 )
 
 type fakeRepository struct {
-	createChat          func(ctx context.Context, ownerID, title string) (chatmodels.Chat, error)
-	chat                func(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error)
-	chats               func(ctx context.Context, in chatrepo.ListChatsInput) ([]chatmodels.ChatSummary, string, error)
-	renameChat          func(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
-	deleteChat          func(ctx context.Context, ownerID, chatID string) error
-	saveUserMessage     func(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
-	saveAnalysisMessage func(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
-	chatHistory         func(ctx context.Context, in chatrepo.ChatHistoryInput) ([]chatmodels.Message, string, error)
+	createChat           func(ctx context.Context, ownerID, title string) (chatmodels.Chat, error)
+	chat                 func(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error)
+	chats                func(ctx context.Context, in chatrepo.ListChatsInput) ([]chatmodels.ChatSummary, string, error)
+	renameChat           func(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error)
+	deleteChat           func(ctx context.Context, ownerID, chatID string) error
+	saveUserMessage      func(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
+	saveAssistantMessage func(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
+	chatHistory          func(ctx context.Context, in chatrepo.ChatHistoryInput) ([]chatmodels.Message, string, error)
 
 	calls []string
 }
@@ -80,12 +81,12 @@ func (f *fakeRepository) SaveUserMessage(ctx context.Context, ownerID string, ms
 	return f.saveUserMessage(ctx, ownerID, msg)
 }
 
-func (f *fakeRepository) SaveAnalysisMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
-	f.calls = append(f.calls, "SaveAnalysisMessage")
-	if f.saveAnalysisMessage == nil {
+func (f *fakeRepository) SaveAssistantMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
+	f.calls = append(f.calls, "SaveAssistantMessage")
+	if f.saveAssistantMessage == nil {
 		return msg, nil
 	}
-	return f.saveAnalysisMessage(ctx, ownerID, msg)
+	return f.saveAssistantMessage(ctx, ownerID, msg)
 }
 
 func (f *fakeRepository) ChatHistory(ctx context.Context, in chatrepo.ChatHistoryInput) ([]chatmodels.Message, string, error) {
@@ -232,7 +233,15 @@ func (f *fakeCache) ClearMissing(_ context.Context, ownerID, chatID string) erro
 }
 
 func newService(repo chatrepo.Repository, cachePlane entries.Cache) *chatservice.ChatService {
-	return chatservice.NewChatService(chatservice.Dependencies{Repo: repo, Cache: cachePlane, Locker: lock.Null{}, Flights: coalescer.NewFlightGroup(), Policy: testPolicy(), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
+	return newServiceWithTelemetry(repo, cachePlane, observability.NullTelemetry{})
+}
+
+func newServiceWithTelemetry(repo chatrepo.Repository, cachePlane entries.Cache, telemetry observability.Telemetry) *chatservice.ChatService {
+	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{
+		Repo: repo, Cache: cachePlane, Locker: lock.Null{}, Flights: coalescer.NewFlightGroup(),
+		Policy: testPolicy(), Logger: zap.NewNop(), Telemetry: telemetry,
+	})
+	return chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
 }
 
 func testPolicy() lock.Policy {
@@ -456,15 +465,11 @@ func TestSaveUserMessageValidatesAndInvalidates(t *testing.T) {
 	}
 }
 
-func TestSaveAnalysisMessageRejectsACompletionWithoutAResult(t *testing.T) {
+func TestSaveAssistantMessageRejectsAnEmptyAnswer(t *testing.T) {
 	repo := &fakeRepository{}
 	service := newService(repo, newFakeCache())
 
-	_, err := service.SaveAnalysisMessage(context.Background(), services.SaveAnalysisMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "a1", CreatedAt: time.Time{}, Analysis: &chatmodels.Analysis{
-		State:           chatmodels.StateCompleted,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-	}})
+	_, err := service.SaveAssistantMessage(context.Background(), services.SaveAssistantMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "a1", CreatedAt: time.Time{}, Content: ""})
 	var validation *chatmodels.ValidationError
 	if !errors.As(err, &validation) {
 		t.Fatalf("err = %v, want a validation error", err)
@@ -474,17 +479,13 @@ func TestSaveAnalysisMessageRejectsACompletionWithoutAResult(t *testing.T) {
 	}
 }
 
-func TestSaveAnalysisMessageInvalidatesTheChat(t *testing.T) {
+func TestSaveAssistantMessageInvalidatesTheChat(t *testing.T) {
 	repo := &fakeRepository{}
 	entries := newFakeCache()
 	service := newService(repo, entries)
 
-	if _, err := service.SaveAnalysisMessage(context.Background(), services.SaveAnalysisMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "a1", CreatedAt: time.Time{}, Analysis: &chatmodels.Analysis{
-		State:           chatmodels.StateRunning,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-	}}); err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+	if _, err := service.SaveAssistantMessage(context.Background(), services.SaveAssistantMessageInput{OwnerID: "owner-1", ChatID: "chat-1", MessageID: "a1", CreatedAt: time.Time{}, Content: "grounded answer", CitedPostIDs: []string{"post-1"}}); err != nil {
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 	if !slices.Contains(entries.invalidated, "chat:chat-1") {
 		t.Errorf("invalidated = %v, want the chat dropped", entries.invalidated)
