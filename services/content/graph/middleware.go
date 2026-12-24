@@ -186,3 +186,24 @@ func interactionMemoFrom(ctx context.Context) *interactionStateMemo {
 	memo, _ := ctx.Value(interactionMemoContextKey{}).(*interactionStateMemo)
 	return memo
 }
+
+// interactionState loads one post's like/save state for the viewer,
+// sharing the per-request memo when middleware installed one. An
+// unidentified viewer reads the neutral zero state.
+func (r *postResolver) interactionState(ctx context.Context, postID string) (interactionmodels.State, error) {
+	userID, ok := optionalOwnerID(ctx)
+	if !ok {
+		return interactionmodels.State{}, nil
+	}
+	if r.InteractionService == nil {
+		return interactionmodels.State{}, apierrors.ErrUnimplemented
+	}
+	if memo := interactionMemoFrom(ctx); memo != nil {
+		return memo.state(ctx, r.InteractionService, userID, postID)
+	}
+	states, err := r.InteractionService.States(ctx, userID, []string{postID})
+	if err != nil {
+		return interactionmodels.State{}, err
+	}
+	return states[postID], nil
+}

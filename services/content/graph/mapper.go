@@ -112,7 +112,6 @@ func postModel(post postmodels.Post) *model.Post {
 		Summary:       summaryPtr(post.Summary),
 		SummaryStatus: summaryStatusModel(post.SummaryStatus),
 		AuthorID:      post.AuthorID,
-		ApprovedByID:  strPtrOrNil(post.ApprovedByID),
 		Tags:          tags,
 		CreatedAt:     formatTime(post.CreatedAt),
 		UpdatedAt:     formatTime(post.UpdatedAt),

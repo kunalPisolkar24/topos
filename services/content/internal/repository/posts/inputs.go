@@ -31,7 +31,4 @@ type UpdateInput struct {
 	Tags          []string
 	Summary       *string
 	SummaryStatus *postmodels.SummaryStatus
-	// ApprovedByID applies only when non-empty; direct author edits
-	// leave the stored reviewer attribution untouched.
-	ApprovedByID string
 }

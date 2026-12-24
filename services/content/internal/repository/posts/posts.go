@@ -96,9 +96,6 @@ func (r *PostStore) update(ctx context.Context, authorID, id string, in UpdateIn
 	if in.SummaryStatus != nil {
 		set["summary_status"] = *in.SummaryStatus
 	}
-	if in.ApprovedByID != "" {
-		set["approved_by_id"] = in.ApprovedByID
-	}
 
 	var post postmodels.Post
 	err := r.posts.FindOneAndUpdate(ctx,
