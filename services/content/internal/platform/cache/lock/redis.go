@@ -8,8 +8,6 @@ import (
 	"time"
 
 	driver "github.com/redis/go-redis/v9"
-
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
 )
 
 var releaseScript = driver.NewScript(`
@@ -25,8 +23,8 @@ type Redis struct {
 
 var _ Locker = (*Redis)(nil)
 
-func NewRedis(client *client.Client) *Redis {
-	return &Redis{client: client.Raw()}
+func NewRedis(client driver.UniversalClient) *Redis {
+	return &Redis{client: client}
 }
 
 func (l *Redis) Acquire(ctx context.Context, key string, ttl time.Duration) (string, error) {

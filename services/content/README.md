@@ -49,12 +49,12 @@ services/content/
 │   ├── app/boot             composition root, lifecycle, wiring
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, grpchealth, reflection, Connect handler
-│   ├── handlers/            chat RPCs + mapper (placeholder), probes, apierrors, interceptors/
-│   ├── services/            Service contract; chat/ use cases, cache-aside
-│   ├── repository/chat/     MongoDB access, keyset cursor, indexes
-│   ├── platform/            db · cache (client/keys/store/entries/limiter/lock/coalescer/setup) · observability
+│   ├── handlers/            chats RPCs + mapper (placeholder), probes, apierrors, middlewares/
+│   ├── services/            chats/ use cases (ChatService contract), cache/ cache-aside decorator
+│   ├── repository/          Mongo aggregator; chats/ MongoDB access, keyset cursor, indexes
+│   ├── platform/            db · cache (client/keys/store/decorator/limiter/lock/coalescer/util/setup) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes
-│   └── models/              sentinel errors; chat/ shapes, enums, limits, cursor codec
+│   └── models/              sentinel errors; chats/ shapes, enums, limits, cursor codec
 ├── proto/chats/             chats.v1 .proto contract + generated Go (placeholder)
 ├── infra/                   compose/ stacks, environments/ env templates
 ├── tests/                   unit + integration + load (k6)

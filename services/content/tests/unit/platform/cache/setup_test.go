@@ -6,17 +6,17 @@ import (
 	"time"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/setup"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
 	"go.uber.org/zap"
 )
 
 func assertRedisPlane(t *testing.T, plane setup.Plane) {
 	t.Helper()
-	if _, ok := plane.Entries.(*entries.Entries); !ok {
-		t.Fatalf("entries = %T, want *entries.Entries", plane.Entries)
+	if _, ok := plane.Store.(*store.Redis); !ok {
+		t.Fatalf("store = %T, want *store.Redis", plane.Store)
 	}
 	if _, ok := plane.Limiter.(*limiter.Redis); !ok {
 		t.Fatalf("limiter = %T, want *limiter.Redis", plane.Limiter)

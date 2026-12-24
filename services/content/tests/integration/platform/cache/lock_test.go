@@ -17,7 +17,7 @@ import (
 
 func TestAcquireIsMutuallyExclusive(t *testing.T) {
 	client := connectContainer(t)
-	locker := lock.NewRedis(client)
+	locker := lock.NewRedis(client.Raw())
 	ctx := testContext(t)
 	key := keys.LockKey("test:" + uuid.NewString())
 
@@ -40,7 +40,7 @@ func TestAcquireIsMutuallyExclusive(t *testing.T) {
 
 func TestReleaseOnlyDeletesTheHeldToken(t *testing.T) {
 	client := connectContainer(t)
-	locker := lock.NewRedis(client)
+	locker := lock.NewRedis(client.Raw())
 	ctx := testContext(t)
 	key := keys.LockKey("test:" + uuid.NewString())
 
@@ -64,7 +64,7 @@ func TestReleaseOnlyDeletesTheHeldToken(t *testing.T) {
 
 func TestTheLockCarriesItsTTL(t *testing.T) {
 	client := connectContainer(t)
-	locker := lock.NewRedis(client)
+	locker := lock.NewRedis(client.Raw())
 	ctx := testContext(t)
 	key := keys.LockKey("test:" + uuid.NewString())
 
@@ -82,7 +82,7 @@ func TestTheLockCarriesItsTTL(t *testing.T) {
 
 func TestExecuteSerializesConcurrentFills(t *testing.T) {
 	client := connectContainer(t)
-	locker := lock.NewRedis(client)
+	locker := lock.NewRedis(client.Raw())
 	ctx := context.Background()
 	key := keys.LockKey("fill:" + uuid.NewString())
 
@@ -111,16 +111,5 @@ func TestExecuteSerializesConcurrentFills(t *testing.T) {
 
 	if got := fills.Load(); got != 1 {
 		t.Errorf("fills = %d, want exactly one", got)
-	}
-}
-
-func TestNullLockerAlwaysAcquires(t *testing.T) {
-	var locker lock.Locker = lock.Null{}
-	token, err := locker.Acquire(context.Background(), "key", time.Second)
-	if err != nil || token == "" {
-		t.Fatalf("Acquire = (%q, %v), want a token", token, err)
-	}
-	if err := locker.Release(context.Background(), "key", token); err != nil {
-		t.Errorf("Release: %v", err)
 	}
 }

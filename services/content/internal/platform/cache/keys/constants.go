@@ -5,9 +5,10 @@ import "time"
 const prefix = "chats:"
 
 const (
-	lockSegment   = "lock:"
-	flightSegment = "flight:"
-	missSegment   = "nf:"
+	lockSegment      = "lock:"
+	flightSegment    = "flight:"
+	missSegment      = "nf:"
+	rateLimitSegment = "rate_limit:"
 )
 
 const (

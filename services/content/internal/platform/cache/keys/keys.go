@@ -1,19 +1,11 @@
 package keys
 
-func ChatKey(chatID string) string {
-	return prefix + "chat:" + chatID
-}
-
-func ChatHeadKey(chatID string) string {
-	return prefix + "chat:" + chatID + ":head"
-}
-
-func OwnerChatsKey(ownerID string) string {
-	return prefix + "user:" + ownerID + ":chats"
+func DataKey(resource string) string {
+	return prefix + resource
 }
 
 func RateLimitKey(ownerID, scope string) string {
-	return prefix + "rate_limit:" + ownerID + ":" + scope
+	return prefix + rateLimitSegment + ownerID + ":" + scope
 }
 
 func LockKey(resource string) string {

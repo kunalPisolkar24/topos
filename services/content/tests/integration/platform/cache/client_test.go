@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	driver "github.com/redis/go-redis/v9"
+
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
@@ -52,4 +54,22 @@ func connectContainer(t *testing.T) *client.Client {
 		_ = conn.Disconnect(disCtx)
 	})
 	return conn
+}
+
+func testContext(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func rawClient(t *testing.T) *driver.Client {
+	t.Helper()
+	opts, err := driver.ParseURL(support.Redis(t).Endpoint)
+	if err != nil {
+		t.Fatalf("parse endpoint: %v", err)
+	}
+	client := driver.NewClient(opts)
+	t.Cleanup(func() { _ = client.Close() })
+	return client
 }

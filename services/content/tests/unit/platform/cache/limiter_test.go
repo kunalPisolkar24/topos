@@ -31,7 +31,7 @@ func TestConsumeGivesUpOnASilentServer(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Disconnect(context.Background()) })
 
-	lim := limiter.NewRedis(conn)
+	lim := limiter.NewRedis(conn.Raw())
 
 	start := time.Now()
 	_, err = lim.Consume(context.Background(), "owner-1", "create", 10)

@@ -29,6 +29,7 @@ type Config struct {
 	RedisDialTimeout            time.Duration
 	RedisReadTimeout            time.Duration
 	RedisWriteTimeout           time.Duration
+	QueryTimeout                time.Duration
 	LockTTL                     time.Duration
 	RateLimitReadMax            int
 	RateLimitCreateMax          int
@@ -49,6 +50,7 @@ func defaultConfig() Config {
 		Port:               defaultPort,
 		DrainTimeout:       defaultDrain,
 		MongoDatabase:      defaultMongoDatabase,
+		QueryTimeout:       defaultQueryTimeout,
 		LockTTL:            defaultLockTTL,
 		RateLimitReadMax:   defaultRateLimitReadMax,
 		RateLimitCreateMax: defaultRateLimitCreateMax,
@@ -120,11 +122,14 @@ func Resolve(source Source) (Config, error) {
 // A lock must outlive the slowest source read it protects, or two workers can
 // fill the same cold key after the first lock expires.
 func resolveLockTTL(source Source, cfg *Config) error {
+	if err := resolveDuration(source, "QUERY_TIMEOUT", &cfg.QueryTimeout); err != nil {
+		return err
+	}
 	if err := resolveDuration(source, "LOCK_TTL", &cfg.LockTTL); err != nil {
 		return err
 	}
-	if cfg.LockTTL <= cfg.MongoServerSelectionTimeout+lockTTLSlack {
-		return fmt.Errorf("config: LOCK_TTL must exceed the mongo server selection timeout (%s) by at least %s", cfg.MongoServerSelectionTimeout, lockTTLSlack)
+	if cfg.LockTTL <= cfg.QueryTimeout+lockTTLSlack {
+		return fmt.Errorf("config: LOCK_TTL must exceed the query timeout (%s) by at least %s", cfg.QueryTimeout, lockTTLSlack)
 	}
 	return nil
 }

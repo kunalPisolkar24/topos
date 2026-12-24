@@ -89,8 +89,8 @@ func TestEveryProcedureDrawsFromItsScope(t *testing.T) {
 			_, err := client.SaveUserMessage(ctx, authenticated(&chatv1.SaveUserMessageRequest{ChatId: "chat-1", Content: "hi"}))
 			return err
 		}},
-		{"SaveAnalysisMessage", func() error {
-			_, err := client.SaveAnalysisMessage(ctx, authenticated(&chatv1.SaveAnalysisMessageRequest{ChatId: "chat-1", MessageId: "message-1"}))
+		{"SaveAssistantMessage", func() error {
+			_, err := client.SaveAssistantMessage(ctx, authenticated(&chatv1.SaveAssistantMessageRequest{ChatId: "chat-1", MessageId: "message-1"}))
 			return err
 		}},
 	}

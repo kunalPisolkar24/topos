@@ -6,6 +6,7 @@ const (
 	defaultPort               = 8091
 	defaultDrain              = 10 * time.Second
 	minCredentialChars        = 16
+	defaultQueryTimeout       = 3 * time.Second
 	defaultLockTTL            = 10 * time.Second
 	lockTTLSlack              = time.Second
 	defaultRateLimitReadMax   = 600

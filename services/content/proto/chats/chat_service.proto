@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package chats.v1;
 
-import "chats/analysis.proto";
 import "chats/chat.proto";
 import "chats/message.proto";
 import "google/protobuf/empty.proto";
@@ -18,7 +17,7 @@ service ChatService {
   rpc DeleteChat(DeleteChatRequest) returns (google.protobuf.Empty);
 
   rpc SaveUserMessage(SaveUserMessageRequest) returns (Message);
-  rpc SaveAnalysisMessage(SaveAnalysisMessageRequest) returns (Message);
+  rpc SaveAssistantMessage(SaveAssistantMessageRequest) returns (Message);
   rpc GetChatHistory(GetChatHistoryRequest) returns (GetChatHistoryResponse);
 }
 
@@ -56,15 +55,12 @@ message SaveUserMessageRequest {
   google.protobuf.Timestamp created_at = 4; // optional; immutable after insert
 }
 
-message SaveAnalysisMessageRequest {
+message SaveAssistantMessageRequest {
   string chat_id = 1;
-  string message_id = 2; // optional on first save; the stable identity for every later state write
+  string message_id = 2; // optional; server-generated fallback
   google.protobuf.Timestamp created_at = 3; // optional; immutable after insert
-  AnalysisState state = 4;
-  Model model = 5;
-  string source_message_id = 6;
-  string error = 7; // required for FAILED
-  AnalysisResult analysis = 8; // required for COMPLETED
+  string content = 4;
+  repeated string cited_post_ids = 5; // posts the answer was grounded on
 }
 
 message GetChatHistoryRequest {

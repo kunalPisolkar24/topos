@@ -15,19 +15,19 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
-	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
-	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
+	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
 	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
 	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
@@ -181,7 +181,7 @@ func TestSaveUserMessageIsInsertOnly(t *testing.T) {
 	}
 }
 
-func TestSaveAnalysisMessageWalksTheStateMachine(t *testing.T) {
+func TestSaveAssistantMessageRoundTripsCitations(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
 	ctx := context.Background()
@@ -192,44 +192,38 @@ func TestSaveAnalysisMessageWalksTheStateMachine(t *testing.T) {
 	}
 	messageID := uuid.NewString()
 
-	running, err := stack.client.SaveAnalysisMessage(ctx, request(ownerID, &chatv1.SaveAnalysisMessageRequest{
-		ChatId:          chat.Msg.Id,
-		MessageId:       messageID,
-		State:           chatv1.AnalysisState_ANALYSIS_STATE_RUNNING,
-		Model:           chatv1.Model_MODEL_SPARK,
-		SourceMessageId: "source-1",
+	saved, err := stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
+		ChatId:       chat.Msg.Id,
+		MessageId:    messageID,
+		Content:      "grounded answer",
+		CitedPostIds: []string{"post-1", "post-2"},
 	}))
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
-	if running.Msg.Analysis == nil || running.Msg.Analysis.State != chatv1.AnalysisState_ANALYSIS_STATE_RUNNING {
-		t.Fatalf("analysis = %+v, want the running state", running.Msg.Analysis)
+	if saved.Msg.Role != chatv1.Role_ROLE_ASSISTANT || saved.Msg.Content != "grounded answer" {
+		t.Fatalf("message = %+v, want the assistant answer", saved.Msg)
+	}
+	if len(saved.Msg.CitedPostIds) != 2 || saved.Msg.CitedPostIds[1] != "post-2" {
+		t.Errorf("citations = %v, want the stored citations", saved.Msg.CitedPostIds)
 	}
 
-	completed, err := stack.client.SaveAnalysisMessage(ctx, request(ownerID, &chatv1.SaveAnalysisMessageRequest{
-		ChatId:          chat.Msg.Id,
-		MessageId:       messageID,
-		State:           chatv1.AnalysisState_ANALYSIS_STATE_COMPLETED,
-		Model:           chatv1.Model_MODEL_SPARK,
-		SourceMessageId: "source-1",
-		Analysis: &chatv1.AnalysisResult{
-			Label:      chatv1.Label_LABEL_AI,
-			Confidence: 0.9,
-			Scores:     &chatv1.Scores{Ai: 0.9, Human: 0.1},
-		},
+	// An identical replay under the same id returns the stored message.
+	replayed, err := stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
+		ChatId:       chat.Msg.Id,
+		MessageId:    messageID,
+		Content:      "grounded answer",
+		CitedPostIds: []string{"post-1", "post-2"},
 	}))
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage replay: %v", err)
 	}
-	if completed.Msg.Analysis == nil || completed.Msg.Analysis.State != chatv1.AnalysisState_ANALYSIS_STATE_COMPLETED {
-		t.Fatalf("analysis = %+v, want the completed state", completed.Msg.Analysis)
-	}
-	if completed.Msg.Analysis.Result == nil || completed.Msg.Analysis.Result.Label != chatv1.Label_LABEL_AI {
-		t.Errorf("result = %+v, want the ai verdict", completed.Msg.Analysis.Result)
+	if replayed.Msg.Id != messageID {
+		t.Errorf("replayed id = %q, want %q", replayed.Msg.Id, messageID)
 	}
 }
 
-func TestSaveAnalysisMessageRejectsAConflictingTerminalWrite(t *testing.T) {
+func TestSaveAssistantMessageRejectsAConflictingReplay(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
 	ctx := context.Background()
@@ -240,40 +234,28 @@ func TestSaveAnalysisMessageRejectsAConflictingTerminalWrite(t *testing.T) {
 	}
 	messageID := uuid.NewString()
 
-	_, err = stack.client.SaveAnalysisMessage(ctx, request(ownerID, &chatv1.SaveAnalysisMessageRequest{
-		ChatId:          chat.Msg.Id,
-		MessageId:       messageID,
-		State:           chatv1.AnalysisState_ANALYSIS_STATE_COMPLETED,
-		Model:           chatv1.Model_MODEL_SPARK,
-		SourceMessageId: "source-1",
-		Analysis: &chatv1.AnalysisResult{
-			Label:      chatv1.Label_LABEL_AI,
-			Confidence: 0.9,
-			Scores:     &chatv1.Scores{Ai: 0.9, Human: 0.1},
-		},
+	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
+		ChatId:       chat.Msg.Id,
+		MessageId:    messageID,
+		Content:      "first answer",
+		CitedPostIds: []string{"post-1"},
 	}))
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	_, err = stack.client.SaveAnalysisMessage(ctx, request(ownerID, &chatv1.SaveAnalysisMessageRequest{
-		ChatId:          chat.Msg.Id,
-		MessageId:       messageID,
-		State:           chatv1.AnalysisState_ANALYSIS_STATE_COMPLETED,
-		Model:           chatv1.Model_MODEL_SPARK,
-		SourceMessageId: "source-1",
-		Analysis: &chatv1.AnalysisResult{
-			Label:      chatv1.Label_LABEL_HUMAN,
-			Confidence: 0.2,
-			Scores:     &chatv1.Scores{Ai: 0.2, Human: 0.8},
-		},
+	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
+		ChatId:       chat.Msg.Id,
+		MessageId:    messageID,
+		Content:      "different answer",
+		CitedPostIds: []string{"post-1"},
 	}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("SaveAnalysisMessage code = %v, want %v", connect.CodeOf(err), connect.CodeFailedPrecondition)
+		t.Fatalf("SaveAssistantMessage code = %v, want %v", connect.CodeOf(err), connect.CodeFailedPrecondition)
 	}
 }
 
-func TestSaveAnalysisMessageRejectsCompletedWithoutAResult(t *testing.T) {
+func TestSaveAssistantMessageRejectsAnEmptyAnswer(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
 	ctx := context.Background()
@@ -283,15 +265,12 @@ func TestSaveAnalysisMessageRejectsCompletedWithoutAResult(t *testing.T) {
 		t.Fatalf("CreateChat: %v", err)
 	}
 
-	_, err = stack.client.SaveAnalysisMessage(ctx, request(ownerID, &chatv1.SaveAnalysisMessageRequest{
-		ChatId:          chat.Msg.Id,
-		MessageId:       uuid.NewString(),
-		State:           chatv1.AnalysisState_ANALYSIS_STATE_COMPLETED,
-		Model:           chatv1.Model_MODEL_SPARK,
-		SourceMessageId: "source-1",
+	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
+		ChatId:    chat.Msg.Id,
+		MessageId: uuid.NewString(),
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("SaveAnalysisMessage code = %v, want %v", connect.CodeOf(err), connect.CodeInvalidArgument)
+		t.Fatalf("SaveAssistantMessage code = %v, want %v", connect.CodeOf(err), connect.CodeInvalidArgument)
 	}
 }
 
@@ -606,9 +585,9 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	}
 	t.Cleanup(func() { _ = dbClient.Disconnect(context.Background()) })
 
-	repo, err := chatrepo.New(bootCtx, dbClient.Database(), observability.NullTelemetry{})
+	repo, err := repository.New(bootCtx, dbClient.Database(), observability.NullTelemetry{})
 	if err != nil {
-		t.Fatalf("chatrepo.New: %v", err)
+		t.Fatalf("repository.New: %v", err)
 	}
 
 	cacheClient, err := client.Connect(bootCtx, cfg.RedisEndpoint, client.PoolConfig{
@@ -625,10 +604,10 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 
-	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{Repo: repo, Cache: entries.New(store.NewRedis(cacheClient)), Locker: lock.NewRedis(cacheClient), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}})
-	service := chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
+	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: repo, Config: decorator.Config{Store: store.NewRedis(cacheClient.Raw()), Locker: lock.NewRedis(cacheClient.Raw()), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), QueryTimeout: 3 * time.Second, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}})
+	service := chatservice.NewChatService(chatservice.ChatDependencies{Chats: cached})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
-	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, Service: service, APIKey: cfg.APIKey, RateLimiter: limiter.NewRedis(cacheClient), Limits: limits, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
+	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, Chats: service, APIKey: cfg.APIKey, RateLimiter: limiter.NewRedis(cacheClient.Raw()), Limits: limits, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 
 	return &stack{

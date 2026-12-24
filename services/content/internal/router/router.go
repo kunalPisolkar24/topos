@@ -1,20 +1,19 @@
+// Package router wires the route surface onto the gin engine: the Connect
+// chat service, gRPC health/reflection, and probes.
 package router
 
 import (
-	"time"
-
 	connectrpc "connectrpc.com/connect"
 	"connectrpc.com/grpchealth"
 	"connectrpc.com/grpcreflect"
-	"github.com/gin-contrib/zap"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chat"
-	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/auth"
-	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
-	telemetry "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/telemetry"
-	timeout "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/timeout"
+	chathandler "github.com/kunalPisolkar24/topos/services/content/internal/handlers/chats"
+	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
+	telemetry "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/telemetry"
+	timeout "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/timeout"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/probes"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
@@ -26,17 +25,12 @@ func New(deps Dependencies) *gin.Engine {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	// The trace middleware is registered first so its span brackets the
-	// recovery: a panic the recovery absorbs would otherwise leave the span
-	// open and the crash untraced.
-	r := gin.New()
-	observability.Wire(deps.Telemetry, r)
-	r.Use(ginzap.GinzapWithConfig(logger, &ginzap.Config{
-		TimeFormat: time.RFC3339,
-		UTC:        true,
-		SkipPaths:  []string{"/api/v1/health", "/api/v1/ready"},
-	}), ginzap.RecoveryWithZap(logger, true))
+	obs := deps.Telemetry
+	if obs == nil {
+		obs = observability.NullTelemetry{}
+	}
 
+	r := newEngine(logger, obs)
 	v1 := r.Group("/api/v1")
 	v1.GET("/health", probes.Health)
 	v1.GET("/ready", probes.Ready(deps.Database))
@@ -51,12 +45,12 @@ func New(deps Dependencies) *gin.Engine {
 	r.Any(reflectPathAlpha+"*any", gin.WrapH(reflectHandlerAlpha))
 
 	chatPath, chatHandler := chatv1connect.NewChatServiceHandler(
-		chathandler.New(deps.Service),
+		chathandler.New(deps.Chats),
 		connectrpc.WithInterceptors(
-			telemetry.NewTelemetryInterceptor(deps.Telemetry),
+			telemetry.NewTelemetryInterceptor(obs),
 			timeout.NewTimeoutInterceptor(rpcTimeout),
-			auth.NewAuthInterceptor(deps.APIKey, deps.Telemetry),
-			ratelimit.NewRateLimitInterceptor(deps.RateLimiter, deps.Limits, logger, deps.Telemetry),
+			auth.NewAuthInterceptor(deps.APIKey, obs),
+			ratelimit.NewRateLimitInterceptor(deps.RateLimiter, deps.Limits, logger, obs),
 		),
 	)
 	r.Any(chatPath+"*any", gin.WrapH(chatHandler))

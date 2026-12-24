@@ -47,9 +47,9 @@ const (
 	// ChatServiceSaveUserMessageProcedure is the fully-qualified name of the ChatService's
 	// SaveUserMessage RPC.
 	ChatServiceSaveUserMessageProcedure = "/chats.v1.ChatService/SaveUserMessage"
-	// ChatServiceSaveAnalysisMessageProcedure is the fully-qualified name of the ChatService's
-	// SaveAnalysisMessage RPC.
-	ChatServiceSaveAnalysisMessageProcedure = "/chats.v1.ChatService/SaveAnalysisMessage"
+	// ChatServiceSaveAssistantMessageProcedure is the fully-qualified name of the ChatService's
+	// SaveAssistantMessage RPC.
+	ChatServiceSaveAssistantMessageProcedure = "/chats.v1.ChatService/SaveAssistantMessage"
 	// ChatServiceGetChatHistoryProcedure is the fully-qualified name of the ChatService's
 	// GetChatHistory RPC.
 	ChatServiceGetChatHistoryProcedure = "/chats.v1.ChatService/GetChatHistory"
@@ -63,7 +63,7 @@ type ChatServiceClient interface {
 	RenameChat(context.Context, *connect.Request[chats.RenameChatRequest]) (*connect.Response[chats.ChatSummary], error)
 	DeleteChat(context.Context, *connect.Request[chats.DeleteChatRequest]) (*connect.Response[emptypb.Empty], error)
 	SaveUserMessage(context.Context, *connect.Request[chats.SaveUserMessageRequest]) (*connect.Response[chats.Message], error)
-	SaveAnalysisMessage(context.Context, *connect.Request[chats.SaveAnalysisMessageRequest]) (*connect.Response[chats.Message], error)
+	SaveAssistantMessage(context.Context, *connect.Request[chats.SaveAssistantMessageRequest]) (*connect.Response[chats.Message], error)
 	GetChatHistory(context.Context, *connect.Request[chats.GetChatHistoryRequest]) (*connect.Response[chats.GetChatHistoryResponse], error)
 }
 
@@ -114,10 +114,10 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(chatServiceMethods.ByName("SaveUserMessage")),
 			connect.WithClientOptions(opts...),
 		),
-		saveAnalysisMessage: connect.NewClient[chats.SaveAnalysisMessageRequest, chats.Message](
+		saveAssistantMessage: connect.NewClient[chats.SaveAssistantMessageRequest, chats.Message](
 			httpClient,
-			baseURL+ChatServiceSaveAnalysisMessageProcedure,
-			connect.WithSchema(chatServiceMethods.ByName("SaveAnalysisMessage")),
+			baseURL+ChatServiceSaveAssistantMessageProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("SaveAssistantMessage")),
 			connect.WithClientOptions(opts...),
 		),
 		getChatHistory: connect.NewClient[chats.GetChatHistoryRequest, chats.GetChatHistoryResponse](
@@ -131,14 +131,14 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // chatServiceClient implements ChatServiceClient.
 type chatServiceClient struct {
-	createChat          *connect.Client[chats.CreateChatRequest, chats.Chat]
-	getChat             *connect.Client[chats.GetChatRequest, chats.Chat]
-	listChats           *connect.Client[chats.ListChatsRequest, chats.ListChatsResponse]
-	renameChat          *connect.Client[chats.RenameChatRequest, chats.ChatSummary]
-	deleteChat          *connect.Client[chats.DeleteChatRequest, emptypb.Empty]
-	saveUserMessage     *connect.Client[chats.SaveUserMessageRequest, chats.Message]
-	saveAnalysisMessage *connect.Client[chats.SaveAnalysisMessageRequest, chats.Message]
-	getChatHistory      *connect.Client[chats.GetChatHistoryRequest, chats.GetChatHistoryResponse]
+	createChat           *connect.Client[chats.CreateChatRequest, chats.Chat]
+	getChat              *connect.Client[chats.GetChatRequest, chats.Chat]
+	listChats            *connect.Client[chats.ListChatsRequest, chats.ListChatsResponse]
+	renameChat           *connect.Client[chats.RenameChatRequest, chats.ChatSummary]
+	deleteChat           *connect.Client[chats.DeleteChatRequest, emptypb.Empty]
+	saveUserMessage      *connect.Client[chats.SaveUserMessageRequest, chats.Message]
+	saveAssistantMessage *connect.Client[chats.SaveAssistantMessageRequest, chats.Message]
+	getChatHistory       *connect.Client[chats.GetChatHistoryRequest, chats.GetChatHistoryResponse]
 }
 
 // CreateChat calls chats.v1.ChatService.CreateChat.
@@ -171,9 +171,9 @@ func (c *chatServiceClient) SaveUserMessage(ctx context.Context, req *connect.Re
 	return c.saveUserMessage.CallUnary(ctx, req)
 }
 
-// SaveAnalysisMessage calls chats.v1.ChatService.SaveAnalysisMessage.
-func (c *chatServiceClient) SaveAnalysisMessage(ctx context.Context, req *connect.Request[chats.SaveAnalysisMessageRequest]) (*connect.Response[chats.Message], error) {
-	return c.saveAnalysisMessage.CallUnary(ctx, req)
+// SaveAssistantMessage calls chats.v1.ChatService.SaveAssistantMessage.
+func (c *chatServiceClient) SaveAssistantMessage(ctx context.Context, req *connect.Request[chats.SaveAssistantMessageRequest]) (*connect.Response[chats.Message], error) {
+	return c.saveAssistantMessage.CallUnary(ctx, req)
 }
 
 // GetChatHistory calls chats.v1.ChatService.GetChatHistory.
@@ -189,7 +189,7 @@ type ChatServiceHandler interface {
 	RenameChat(context.Context, *connect.Request[chats.RenameChatRequest]) (*connect.Response[chats.ChatSummary], error)
 	DeleteChat(context.Context, *connect.Request[chats.DeleteChatRequest]) (*connect.Response[emptypb.Empty], error)
 	SaveUserMessage(context.Context, *connect.Request[chats.SaveUserMessageRequest]) (*connect.Response[chats.Message], error)
-	SaveAnalysisMessage(context.Context, *connect.Request[chats.SaveAnalysisMessageRequest]) (*connect.Response[chats.Message], error)
+	SaveAssistantMessage(context.Context, *connect.Request[chats.SaveAssistantMessageRequest]) (*connect.Response[chats.Message], error)
 	GetChatHistory(context.Context, *connect.Request[chats.GetChatHistoryRequest]) (*connect.Response[chats.GetChatHistoryResponse], error)
 }
 
@@ -236,10 +236,10 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(chatServiceMethods.ByName("SaveUserMessage")),
 		connect.WithHandlerOptions(opts...),
 	)
-	chatServiceSaveAnalysisMessageHandler := connect.NewUnaryHandler(
-		ChatServiceSaveAnalysisMessageProcedure,
-		svc.SaveAnalysisMessage,
-		connect.WithSchema(chatServiceMethods.ByName("SaveAnalysisMessage")),
+	chatServiceSaveAssistantMessageHandler := connect.NewUnaryHandler(
+		ChatServiceSaveAssistantMessageProcedure,
+		svc.SaveAssistantMessage,
+		connect.WithSchema(chatServiceMethods.ByName("SaveAssistantMessage")),
 		connect.WithHandlerOptions(opts...),
 	)
 	chatServiceGetChatHistoryHandler := connect.NewUnaryHandler(
@@ -262,8 +262,8 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 			chatServiceDeleteChatHandler.ServeHTTP(w, r)
 		case ChatServiceSaveUserMessageProcedure:
 			chatServiceSaveUserMessageHandler.ServeHTTP(w, r)
-		case ChatServiceSaveAnalysisMessageProcedure:
-			chatServiceSaveAnalysisMessageHandler.ServeHTTP(w, r)
+		case ChatServiceSaveAssistantMessageProcedure:
+			chatServiceSaveAssistantMessageHandler.ServeHTTP(w, r)
 		case ChatServiceGetChatHistoryProcedure:
 			chatServiceGetChatHistoryHandler.ServeHTTP(w, r)
 		default:
@@ -299,8 +299,8 @@ func (UnimplementedChatServiceHandler) SaveUserMessage(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chats.v1.ChatService.SaveUserMessage is not implemented"))
 }
 
-func (UnimplementedChatServiceHandler) SaveAnalysisMessage(context.Context, *connect.Request[chats.SaveAnalysisMessageRequest]) (*connect.Response[chats.Message], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chats.v1.ChatService.SaveAnalysisMessage is not implemented"))
+func (UnimplementedChatServiceHandler) SaveAssistantMessage(context.Context, *connect.Request[chats.SaveAssistantMessageRequest]) (*connect.Response[chats.Message], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chats.v1.ChatService.SaveAssistantMessage is not implemented"))
 }
 
 func (UnimplementedChatServiceHandler) GetChatHistory(context.Context, *connect.Request[chats.GetChatHistoryRequest]) (*connect.Response[chats.GetChatHistoryResponse], error) {

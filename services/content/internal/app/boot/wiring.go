@@ -13,12 +13,12 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/setup"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
-	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chat"
+	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 )
 
 type dependencies struct {
 	dbClient  *db.Client
-	repo      *chatrepo.Mongo
+	repo      *repository.Mongo
 	plane     setup.Plane
 	telemetry observability.Telemetry
 	logger    *zap.Logger
@@ -85,8 +85,8 @@ func connectCache(cfg config.Config, lifecycle *lifecycle, logger *zap.Logger) (
 	return plane, nil
 }
 
-func newRepository(ctx context.Context, dbClient *db.Client, obs observability.Telemetry) (*chatrepo.Mongo, error) {
-	repo, err := chatrepo.New(ctx, dbClient.Database(), obs)
+func newRepository(ctx context.Context, dbClient *db.Client, obs observability.Telemetry) (*repository.Mongo, error) {
+	repo, err := repository.New(ctx, dbClient.Database(), obs)
 	if err != nil {
 		return nil, fmt.Errorf("boot: repository: %w", err)
 	}

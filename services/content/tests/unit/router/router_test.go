@@ -15,8 +15,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
-	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
@@ -40,7 +40,7 @@ func newServerWithLimiter(t *testing.T, database db.Database, service testsuppor
 
 func newServerWithLogger(t *testing.T, database db.Database, service testsupport.StubService, rateLimiter limiter.Limiter, logger *zap.Logger) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(router.New(router.Dependencies{Database: database, Service: service, APIKey: testAPIKey, RateLimiter: rateLimiter, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: logger, Telemetry: observability.NullTelemetry{}}))
+	srv := httptest.NewServer(router.New(router.Dependencies{Database: database, Chats: service, APIKey: testAPIKey, RateLimiter: rateLimiter, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: logger, Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -54,7 +54,7 @@ func newH2CServer(t *testing.T, database db.Database, service testsupport.StubSe
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 
-	srv := httptest.NewUnstartedServer(router.New(router.Dependencies{Database: database, Service: service, APIKey: testAPIKey, RateLimiter: testsupport.AllowAllLimiter{}, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
+	srv := httptest.NewUnstartedServer(router.New(router.Dependencies{Database: database, Chats: service, APIKey: testAPIKey, RateLimiter: testsupport.AllowAllLimiter{}, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	srv.Config.Protocols = protocols
 	srv.Start()
 	t.Cleanup(srv.Close)

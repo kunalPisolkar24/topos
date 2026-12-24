@@ -4,12 +4,12 @@ import (
 	"net/http"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
-	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/interceptors/ratelimit"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
+	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
-	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chat"
+	chatsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
 )
 
 func newRouter(cfg config.Config, deps *dependencies) http.Handler {
@@ -21,7 +21,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	}
 	return router.New(router.Dependencies{
 		Database:    deps.dbClient,
-		Service:     service,
+		Chats:       service,
 		APIKey:      cfg.APIKey,
 		RateLimiter: deps.plane.Limiter,
 		Limits:      limits,
@@ -30,15 +30,16 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	})
 }
 
-func newChatService(cfg config.Config, deps *dependencies) *chatservice.ChatService {
-	cached := svccache.NewCachedChat(svccache.CachedChatDependencies{
-		Repo:      deps.repo,
-		Cache:     deps.plane.Entries,
-		Locker:    deps.plane.Locker,
-		Flights:   coalescer.NewFlightGroup(),
-		Policy:    lock.NewPolicy(cfg.LockTTL),
-		Logger:    deps.logger,
-		Telemetry: deps.telemetry,
-	})
-	return chatservice.NewChatService(chatservice.Dependencies{Repo: cached})
+func newChatService(cfg config.Config, deps *dependencies) chatsvc.ChatService {
+	cacheCfg := decorator.Config{
+		Store:        deps.plane.Store,
+		Locker:       deps.plane.Locker,
+		Policy:       lock.NewPolicy(cfg.LockTTL),
+		Flights:      deps.plane.Flights,
+		QueryTimeout: cfg.QueryTimeout,
+		Telemetry:    deps.telemetry,
+		Logger:       deps.logger,
+	}
+	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: deps.repo, Config: cacheCfg})
+	return chatsvc.NewChatService(chatsvc.ChatDependencies{Chats: cached})
 }

@@ -6,13 +6,13 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
-	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
+	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
 )
 
 var (
 	errChatNotFound      = errors.New("chat not found")
 	errInvalidCursor     = errors.New("invalid cursor")
-	errAnalysisConflict  = errors.New("analysis state conflict")
+	errMessageConflict   = errors.New("conflicting message")
 	errSourceUnavailable = errors.New("source unavailable")
 	errInternal          = errors.New("internal error")
 )
@@ -24,7 +24,7 @@ func ToConnectError(err error) error {
 	case errors.Is(err, models.ErrInvalidCursor):
 		return connect.NewError(connect.CodeInvalidArgument, errInvalidCursor)
 	case errors.Is(err, models.ErrConflict):
-		return connect.NewError(connect.CodeFailedPrecondition, errAnalysisConflict)
+		return connect.NewError(connect.CodeFailedPrecondition, errMessageConflict)
 	case errors.Is(err, models.ErrUnavailable):
 		return connect.NewError(connect.CodeUnavailable, errSourceUnavailable)
 	default:

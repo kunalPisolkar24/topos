@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package chats.v1;
 
-import "chats/analysis.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1";
@@ -17,7 +16,10 @@ message Message {
   string id = 1;
   string chat_id = 2;
   Role role = 3;
-  string content = 4; // empty on analysis messages
-  Analysis analysis = 5; // set on analysis messages
+  string content = 4;
+  reserved 5; // was Analysis, removed with the RAG rework
   google.protobuf.Timestamp created_at = 6;
+  // cited_post_ids lists the posts an assistant answer was grounded on;
+  // set on assistant messages only.
+  repeated string cited_post_ids = 7;
 }

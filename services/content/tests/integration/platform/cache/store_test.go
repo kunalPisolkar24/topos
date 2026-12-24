@@ -11,7 +11,7 @@ import (
 
 func TestSetSpreadsEqualTTLs(t *testing.T) {
 	conn := connectContainer(t)
-	entries := store.NewRedis(conn)
+	entries := store.NewRedis(conn.Raw())
 	raw := rawClient(t)
 	ctx := testContext(t)
 
@@ -36,7 +36,7 @@ func TestSetSpreadsEqualTTLs(t *testing.T) {
 
 func TestSetPassesThroughTTLsWithNoSpread(t *testing.T) {
 	conn := connectContainer(t)
-	entries := store.NewRedis(conn)
+	entries := store.NewRedis(conn.Raw())
 	raw := rawClient(t)
 	ctx := testContext(t)
 

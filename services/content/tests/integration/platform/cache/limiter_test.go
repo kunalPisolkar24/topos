@@ -13,7 +13,7 @@ import (
 
 func newLimiter(t *testing.T) limiter.Limiter {
 	t.Helper()
-	return limiter.NewRedis(connectContainer(t))
+	return limiter.NewRedis(connectContainer(t).Raw())
 }
 
 func TestConsumeSpendsTheBudgetThenRefuses(t *testing.T) {
@@ -142,7 +142,7 @@ func TestTheBudgetRefillsWithoutAWindowBoundary(t *testing.T) {
 
 func TestAFaultSurfacesAsAnError(t *testing.T) {
 	client := connectContainer(t)
-	lim := limiter.NewRedis(client)
+	lim := limiter.NewRedis(client.Raw())
 	ctx := testContext(t)
 
 	if _, err := lim.Consume(ctx, uuid.NewString(), "create", 10); err != nil {

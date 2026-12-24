@@ -3,11 +3,11 @@ package lock
 import (
 	"context"
 	"errors"
-	"math/rand/v2"
 	"time"
 
 	"go.uber.org/zap"
 
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/util"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
@@ -41,7 +41,7 @@ func Execute[T any](
 		select {
 		case <-ctx.Done():
 			return zero, ctx.Err()
-		case <-time.After(jitter(delay, policy.MaxDelay)):
+		case <-time.After(util.JitterDown(delay, policy.MaxDelay)):
 		}
 
 		token, err := locker.Acquire(ctx, key, policy.TTL)
@@ -74,15 +74,4 @@ func runLocked[T any](
 		}
 	}()
 	return fn(ctx)
-}
-
-func jitter(delay, limit time.Duration) time.Duration {
-	if limit <= 0 {
-		limit = delay
-	}
-	if delay <= 0 {
-		return 0
-	}
-	bound := min(delay, limit)
-	return time.Duration(rand.Int64N(int64(bound)))
 }

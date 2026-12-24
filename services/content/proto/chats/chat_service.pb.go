@@ -379,34 +379,31 @@ func (x *SaveUserMessageRequest) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type SaveAnalysisMessageRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	ChatId          string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
-	MessageId       string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"` // optional on first save; the stable identity for every later state write
-	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // optional; immutable after insert
-	State           AnalysisState          `protobuf:"varint,4,opt,name=state,proto3,enum=chats.v1.AnalysisState" json:"state,omitempty"`
-	Model           Model                  `protobuf:"varint,5,opt,name=model,proto3,enum=chats.v1.Model" json:"model,omitempty"`
-	SourceMessageId string                 `protobuf:"bytes,6,opt,name=source_message_id,json=sourceMessageId,proto3" json:"source_message_id,omitempty"`
-	Error           string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`       // required for FAILED
-	Analysis        *AnalysisResult        `protobuf:"bytes,8,opt,name=analysis,proto3" json:"analysis,omitempty"` // required for COMPLETED
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+type SaveAssistantMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChatId        string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"` // optional; server-generated fallback
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // optional; immutable after insert
+	Content       string                 `protobuf:"bytes,4,opt,name=content,proto3" json:"content,omitempty"`
+	CitedPostIds  []string               `protobuf:"bytes,5,rep,name=cited_post_ids,json=citedPostIds,proto3" json:"cited_post_ids,omitempty"` // posts the answer was grounded on
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SaveAnalysisMessageRequest) Reset() {
-	*x = SaveAnalysisMessageRequest{}
+func (x *SaveAssistantMessageRequest) Reset() {
+	*x = SaveAssistantMessageRequest{}
 	mi := &file_chats_chat_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SaveAnalysisMessageRequest) String() string {
+func (x *SaveAssistantMessageRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SaveAnalysisMessageRequest) ProtoMessage() {}
+func (*SaveAssistantMessageRequest) ProtoMessage() {}
 
-func (x *SaveAnalysisMessageRequest) ProtoReflect() protoreflect.Message {
+func (x *SaveAssistantMessageRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_chats_chat_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -418,63 +415,42 @@ func (x *SaveAnalysisMessageRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SaveAnalysisMessageRequest.ProtoReflect.Descriptor instead.
-func (*SaveAnalysisMessageRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SaveAssistantMessageRequest.ProtoReflect.Descriptor instead.
+func (*SaveAssistantMessageRequest) Descriptor() ([]byte, []int) {
 	return file_chats_chat_service_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *SaveAnalysisMessageRequest) GetChatId() string {
+func (x *SaveAssistantMessageRequest) GetChatId() string {
 	if x != nil {
 		return x.ChatId
 	}
 	return ""
 }
 
-func (x *SaveAnalysisMessageRequest) GetMessageId() string {
+func (x *SaveAssistantMessageRequest) GetMessageId() string {
 	if x != nil {
 		return x.MessageId
 	}
 	return ""
 }
 
-func (x *SaveAnalysisMessageRequest) GetCreatedAt() *timestamppb.Timestamp {
+func (x *SaveAssistantMessageRequest) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
 	}
 	return nil
 }
 
-func (x *SaveAnalysisMessageRequest) GetState() AnalysisState {
+func (x *SaveAssistantMessageRequest) GetContent() string {
 	if x != nil {
-		return x.State
-	}
-	return AnalysisState_ANALYSIS_STATE_UNSPECIFIED
-}
-
-func (x *SaveAnalysisMessageRequest) GetModel() Model {
-	if x != nil {
-		return x.Model
-	}
-	return Model_MODEL_UNSPECIFIED
-}
-
-func (x *SaveAnalysisMessageRequest) GetSourceMessageId() string {
-	if x != nil {
-		return x.SourceMessageId
+		return x.Content
 	}
 	return ""
 }
 
-func (x *SaveAnalysisMessageRequest) GetError() string {
+func (x *SaveAssistantMessageRequest) GetCitedPostIds() []string {
 	if x != nil {
-		return x.Error
-	}
-	return ""
-}
-
-func (x *SaveAnalysisMessageRequest) GetAnalysis() *AnalysisResult {
-	if x != nil {
-		return x.Analysis
+		return x.CitedPostIds
 	}
 	return nil
 }
@@ -595,7 +571,7 @@ var File_chats_chat_service_proto protoreflect.FileDescriptor
 
 const file_chats_chat_service_proto_rawDesc = "" +
 	"\n" +
-	"\x18chats/chat_service.proto\x12\bchats.v1\x1a\x14chats/analysis.proto\x1a\x10chats/chat.proto\x1a\x13chats/message.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"a\n" +
+	"\x18chats/chat_service.proto\x12\bchats.v1\x1a\x10chats/chat.proto\x1a\x13chats/message.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"a\n" +
 	"\x11ListChatsResponse\x12+\n" +
 	"\x05chats\x18\x01 \x03(\v2\x15.chats.v1.ChatSummaryR\x05chats\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
@@ -618,18 +594,15 @@ const file_chats_chat_service_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x03 \x01(\tR\tmessageId\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xdd\x02\n" +
-	"\x1aSaveAnalysisMessageRequest\x12\x17\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xd0\x01\n" +
+	"\x1bSaveAssistantMessageRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\tR\tmessageId\x129\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12-\n" +
-	"\x05state\x18\x04 \x01(\x0e2\x17.chats.v1.AnalysisStateR\x05state\x12%\n" +
-	"\x05model\x18\x05 \x01(\x0e2\x0f.chats.v1.ModelR\x05model\x12*\n" +
-	"\x11source_message_id\x18\x06 \x01(\tR\x0fsourceMessageId\x12\x14\n" +
-	"\x05error\x18\a \x01(\tR\x05error\x124\n" +
-	"\banalysis\x18\b \x01(\v2\x18.chats.v1.AnalysisResultR\banalysis\"^\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x18\n" +
+	"\acontent\x18\x04 \x01(\tR\acontent\x12$\n" +
+	"\x0ecited_post_ids\x18\x05 \x03(\tR\fcitedPostIds\"^\n" +
 	"\x15GetChatHistoryRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
@@ -637,7 +610,7 @@ const file_chats_chat_service_proto_rawDesc = "" +
 	"\x16GetChatHistoryResponse\x12-\n" +
 	"\bmessages\x18\x01 \x03(\v2\x11.chats.v1.MessageR\bmessages\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor2\xb5\x04\n" +
+	"nextCursor2\xb7\x04\n" +
 	"\vChatService\x129\n" +
 	"\n" +
 	"CreateChat\x12\x1b.chats.v1.CreateChatRequest\x1a\x0e.chats.v1.Chat\x123\n" +
@@ -647,8 +620,8 @@ const file_chats_chat_service_proto_rawDesc = "" +
 	"RenameChat\x12\x1b.chats.v1.RenameChatRequest\x1a\x15.chats.v1.ChatSummary\x12A\n" +
 	"\n" +
 	"DeleteChat\x12\x1b.chats.v1.DeleteChatRequest\x1a\x16.google.protobuf.Empty\x12F\n" +
-	"\x0fSaveUserMessage\x12 .chats.v1.SaveUserMessageRequest\x1a\x11.chats.v1.Message\x12N\n" +
-	"\x13SaveAnalysisMessage\x12$.chats.v1.SaveAnalysisMessageRequest\x1a\x11.chats.v1.Message\x12S\n" +
+	"\x0fSaveUserMessage\x12 .chats.v1.SaveUserMessageRequest\x1a\x11.chats.v1.Message\x12P\n" +
+	"\x14SaveAssistantMessage\x12%.chats.v1.SaveAssistantMessageRequest\x1a\x11.chats.v1.Message\x12S\n" +
 	"\x0eGetChatHistory\x12\x1f.chats.v1.GetChatHistoryRequest\x1a .chats.v1.GetChatHistoryResponseBFZDgithub.com/kunalPisolkar24/topos/services/content/proto/chats;chatv1b\x06proto3"
 
 var (
@@ -665,54 +638,48 @@ func file_chats_chat_service_proto_rawDescGZIP() []byte {
 
 var file_chats_chat_service_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_chats_chat_service_proto_goTypes = []any{
-	(*ListChatsResponse)(nil),          // 0: chats.v1.ListChatsResponse
-	(*CreateChatRequest)(nil),          // 1: chats.v1.CreateChatRequest
-	(*GetChatRequest)(nil),             // 2: chats.v1.GetChatRequest
-	(*ListChatsRequest)(nil),           // 3: chats.v1.ListChatsRequest
-	(*RenameChatRequest)(nil),          // 4: chats.v1.RenameChatRequest
-	(*DeleteChatRequest)(nil),          // 5: chats.v1.DeleteChatRequest
-	(*SaveUserMessageRequest)(nil),     // 6: chats.v1.SaveUserMessageRequest
-	(*SaveAnalysisMessageRequest)(nil), // 7: chats.v1.SaveAnalysisMessageRequest
-	(*GetChatHistoryRequest)(nil),      // 8: chats.v1.GetChatHistoryRequest
-	(*GetChatHistoryResponse)(nil),     // 9: chats.v1.GetChatHistoryResponse
-	(*ChatSummary)(nil),                // 10: chats.v1.ChatSummary
-	(*timestamppb.Timestamp)(nil),      // 11: google.protobuf.Timestamp
-	(AnalysisState)(0),                 // 12: chats.v1.AnalysisState
-	(Model)(0),                         // 13: chats.v1.Model
-	(*AnalysisResult)(nil),             // 14: chats.v1.AnalysisResult
-	(*Message)(nil),                    // 15: chats.v1.Message
-	(*Chat)(nil),                       // 16: chats.v1.Chat
-	(*emptypb.Empty)(nil),              // 17: google.protobuf.Empty
+	(*ListChatsResponse)(nil),           // 0: chats.v1.ListChatsResponse
+	(*CreateChatRequest)(nil),           // 1: chats.v1.CreateChatRequest
+	(*GetChatRequest)(nil),              // 2: chats.v1.GetChatRequest
+	(*ListChatsRequest)(nil),            // 3: chats.v1.ListChatsRequest
+	(*RenameChatRequest)(nil),           // 4: chats.v1.RenameChatRequest
+	(*DeleteChatRequest)(nil),           // 5: chats.v1.DeleteChatRequest
+	(*SaveUserMessageRequest)(nil),      // 6: chats.v1.SaveUserMessageRequest
+	(*SaveAssistantMessageRequest)(nil), // 7: chats.v1.SaveAssistantMessageRequest
+	(*GetChatHistoryRequest)(nil),       // 8: chats.v1.GetChatHistoryRequest
+	(*GetChatHistoryResponse)(nil),      // 9: chats.v1.GetChatHistoryResponse
+	(*ChatSummary)(nil),                 // 10: chats.v1.ChatSummary
+	(*timestamppb.Timestamp)(nil),       // 11: google.protobuf.Timestamp
+	(*Message)(nil),                     // 12: chats.v1.Message
+	(*Chat)(nil),                        // 13: chats.v1.Chat
+	(*emptypb.Empty)(nil),               // 14: google.protobuf.Empty
 }
 var file_chats_chat_service_proto_depIdxs = []int32{
 	10, // 0: chats.v1.ListChatsResponse.chats:type_name -> chats.v1.ChatSummary
 	11, // 1: chats.v1.SaveUserMessageRequest.created_at:type_name -> google.protobuf.Timestamp
-	11, // 2: chats.v1.SaveAnalysisMessageRequest.created_at:type_name -> google.protobuf.Timestamp
-	12, // 3: chats.v1.SaveAnalysisMessageRequest.state:type_name -> chats.v1.AnalysisState
-	13, // 4: chats.v1.SaveAnalysisMessageRequest.model:type_name -> chats.v1.Model
-	14, // 5: chats.v1.SaveAnalysisMessageRequest.analysis:type_name -> chats.v1.AnalysisResult
-	15, // 6: chats.v1.GetChatHistoryResponse.messages:type_name -> chats.v1.Message
-	1,  // 7: chats.v1.ChatService.CreateChat:input_type -> chats.v1.CreateChatRequest
-	2,  // 8: chats.v1.ChatService.GetChat:input_type -> chats.v1.GetChatRequest
-	3,  // 9: chats.v1.ChatService.ListChats:input_type -> chats.v1.ListChatsRequest
-	4,  // 10: chats.v1.ChatService.RenameChat:input_type -> chats.v1.RenameChatRequest
-	5,  // 11: chats.v1.ChatService.DeleteChat:input_type -> chats.v1.DeleteChatRequest
-	6,  // 12: chats.v1.ChatService.SaveUserMessage:input_type -> chats.v1.SaveUserMessageRequest
-	7,  // 13: chats.v1.ChatService.SaveAnalysisMessage:input_type -> chats.v1.SaveAnalysisMessageRequest
-	8,  // 14: chats.v1.ChatService.GetChatHistory:input_type -> chats.v1.GetChatHistoryRequest
-	16, // 15: chats.v1.ChatService.CreateChat:output_type -> chats.v1.Chat
-	16, // 16: chats.v1.ChatService.GetChat:output_type -> chats.v1.Chat
-	0,  // 17: chats.v1.ChatService.ListChats:output_type -> chats.v1.ListChatsResponse
-	10, // 18: chats.v1.ChatService.RenameChat:output_type -> chats.v1.ChatSummary
-	17, // 19: chats.v1.ChatService.DeleteChat:output_type -> google.protobuf.Empty
-	15, // 20: chats.v1.ChatService.SaveUserMessage:output_type -> chats.v1.Message
-	15, // 21: chats.v1.ChatService.SaveAnalysisMessage:output_type -> chats.v1.Message
-	9,  // 22: chats.v1.ChatService.GetChatHistory:output_type -> chats.v1.GetChatHistoryResponse
-	15, // [15:23] is the sub-list for method output_type
-	7,  // [7:15] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	11, // 2: chats.v1.SaveAssistantMessageRequest.created_at:type_name -> google.protobuf.Timestamp
+	12, // 3: chats.v1.GetChatHistoryResponse.messages:type_name -> chats.v1.Message
+	1,  // 4: chats.v1.ChatService.CreateChat:input_type -> chats.v1.CreateChatRequest
+	2,  // 5: chats.v1.ChatService.GetChat:input_type -> chats.v1.GetChatRequest
+	3,  // 6: chats.v1.ChatService.ListChats:input_type -> chats.v1.ListChatsRequest
+	4,  // 7: chats.v1.ChatService.RenameChat:input_type -> chats.v1.RenameChatRequest
+	5,  // 8: chats.v1.ChatService.DeleteChat:input_type -> chats.v1.DeleteChatRequest
+	6,  // 9: chats.v1.ChatService.SaveUserMessage:input_type -> chats.v1.SaveUserMessageRequest
+	7,  // 10: chats.v1.ChatService.SaveAssistantMessage:input_type -> chats.v1.SaveAssistantMessageRequest
+	8,  // 11: chats.v1.ChatService.GetChatHistory:input_type -> chats.v1.GetChatHistoryRequest
+	13, // 12: chats.v1.ChatService.CreateChat:output_type -> chats.v1.Chat
+	13, // 13: chats.v1.ChatService.GetChat:output_type -> chats.v1.Chat
+	0,  // 14: chats.v1.ChatService.ListChats:output_type -> chats.v1.ListChatsResponse
+	10, // 15: chats.v1.ChatService.RenameChat:output_type -> chats.v1.ChatSummary
+	14, // 16: chats.v1.ChatService.DeleteChat:output_type -> google.protobuf.Empty
+	12, // 17: chats.v1.ChatService.SaveUserMessage:output_type -> chats.v1.Message
+	12, // 18: chats.v1.ChatService.SaveAssistantMessage:output_type -> chats.v1.Message
+	9,  // 19: chats.v1.ChatService.GetChatHistory:output_type -> chats.v1.GetChatHistoryResponse
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_chats_chat_service_proto_init() }
@@ -720,7 +687,6 @@ func file_chats_chat_service_proto_init() {
 	if File_chats_chat_service_proto != nil {
 		return
 	}
-	file_chats_analysis_proto_init()
 	file_chats_chat_proto_init()
 	file_chats_message_proto_init()
 	type x struct{}

@@ -6,7 +6,7 @@ import (
 )
 
 type Limiter interface {
-	Consume(ctx context.Context, ownerID, scope string, limit int) (Decision, error)
+	Consume(ctx context.Context, identity, scope string, limit int) (Decision, error)
 }
 
 type Decision struct {

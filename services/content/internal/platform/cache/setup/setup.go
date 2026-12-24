@@ -7,16 +7,17 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/entries"
+	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/lock"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/store"
 )
 
 type Plane struct {
-	Entries entries.Cache
-	Limiter limiter.Limiter
+	Store   store.Store
 	Locker  lock.Locker
+	Limiter limiter.Limiter
+	Flights coalescer.Coalescer
 }
 
 // New builds the Redis-backed plane. A malformed endpoint is a permanent
@@ -36,8 +37,9 @@ func New(ctx context.Context, endpoint string, pool client.PoolConfig, logger *z
 		logger.Warn("redis unavailable at boot; continuing on mongo only, will reconnect", zap.Error(err))
 	}
 	return Plane{
-		Entries: entries.New(store.NewRedis(conn)),
-		Limiter: limiter.NewRedis(conn),
-		Locker:  lock.NewRedis(conn),
+		Store:   store.NewRedis(conn.Raw()),
+		Locker:  lock.NewRedis(conn.Raw()),
+		Limiter: limiter.NewRedis(conn.Raw()),
+		Flights: coalescer.NewFlightGroup(),
 	}, conn.Disconnect, nil
 }
