@@ -1,22 +1,16 @@
 package repository_test
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
-	driver "go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 	chatrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/chats"
@@ -35,24 +29,17 @@ func owner() string {
 
 func newRepository(t *testing.T) *repository.Mongo {
 	t.Helper()
-	dbClient := connectContainer(t)
-	repo, err := repository.New(testContext(t), dbClient.Database(), observability.NullTelemetry{})
+	dbClient := support.ConnectMongo(t, testDatabase)
+	repo, err := repository.New(support.TestContext(t), dbClient.Database(), observability.NullTelemetry{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return repo
 }
 
-func testContext(t *testing.T) context.Context {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
-	return ctx
-}
-
 func createChat(t *testing.T, repo *repository.Mongo, ownerID, title string) chatmodels.Chat {
 	t.Helper()
-	chat, err := repo.CreateChat(testContext(t), ownerID, title)
+	chat, err := repo.CreateChat(support.TestContext(t), ownerID, title)
 	if err != nil {
 		t.Fatalf("CreateChat: %v", err)
 	}
@@ -78,30 +65,13 @@ func assertErrorIs(t *testing.T, err error, target error) {
 
 func countMessages(t *testing.T, chatID string) int64 {
 	t.Helper()
-	count, err := connectContainer(t).Database().
+	count, err := support.ConnectMongo(t, testDatabase).Database().
 		Collection("messages").
-		CountDocuments(testContext(t), bson.M{"chat_id": chatID})
+		CountDocuments(support.TestContext(t), bson.M{"chat_id": chatID})
 	if err != nil {
 		t.Fatalf("CountDocuments: %v", err)
 	}
 	return count
-}
-
-func connectContainer(t *testing.T) *db.Client {
-	t.Helper()
-	uri := support.Mongo(t).URI
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	client, err := db.Connect(ctx, uri, testDatabase, db.PoolConfig{})
-	if err != nil {
-		t.Fatalf("Connect: %v", err)
-	}
-	t.Cleanup(func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = client.Disconnect(disCtx)
-	})
-	return client
 }
 
 // The repository bootstrap creates the indexes, and a second create against the
@@ -109,11 +79,11 @@ func connectContainer(t *testing.T) *db.Client {
 func TestNewEnsuresDataModelIndexes(t *testing.T) {
 	newRepository(t)
 
-	chats := indexKeys(t, "chats")
+	chats := support.IndexKeys(t, testDatabase, "chats")
 	if !chats["user_id:1,updated_at:-1,_id:-1"] {
 		t.Errorf("chats indexes = %v, want the sidebar index {user_id: 1, updated_at: -1, _id: -1}", chats)
 	}
-	messages := indexKeys(t, "messages")
+	messages := support.IndexKeys(t, testDatabase, "messages")
 	if !messages["chat_id:1,created_at:-1,_id:-1"] {
 		t.Errorf("messages indexes = %v, want the history index {chat_id: 1, created_at: -1, _id: -1}", messages)
 	}
@@ -138,7 +108,7 @@ func TestCreateChatStoresOwnerAndTitle(t *testing.T) {
 		t.Errorf("timestamps = %v/%v, want both set", chat.CreatedAt, chat.UpdatedAt)
 	}
 
-	stored, err := repo.Chat(testContext(t), ownerID, chat.ID)
+	stored, err := repo.Chat(support.TestContext(t), ownerID, chat.ID)
 	if err != nil {
 		t.Fatalf("Chat: %v", err)
 	}
@@ -151,7 +121,7 @@ func TestChatRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, err := repo.Chat(testContext(t), owner(), chat.ID)
+	_, err := repo.Chat(support.TestContext(t), owner(), chat.ID)
 	assertErrorIs(t, err, models.ErrNotFound)
 }
 
@@ -165,7 +135,7 @@ func TestChatsListsNewestFirst(t *testing.T) {
 	time.Sleep(2 * time.Millisecond)
 	newest := createChat(t, repo, ownerID, "newest")
 
-	summaries, _, err := repo.Chats(testContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 0})
+	summaries, _, err := repo.Chats(support.TestContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 0})
 	if err != nil {
 		t.Fatalf("Chats: %v", err)
 	}
@@ -179,7 +149,7 @@ func TestChatsListsNewestFirst(t *testing.T) {
 		}
 	}
 
-	limited, _, err := repo.Chats(testContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 2})
+	limited, _, err := repo.Chats(support.TestContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 2})
 	if err != nil {
 		t.Fatalf("Chats: %v", err)
 	}
@@ -194,7 +164,7 @@ func TestChatsListsNewestFirst(t *testing.T) {
 func TestChatsPagesWithCursorAndTheIDTiebreaker(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
-	ctx := testContext(t)
+	ctx := support.TestContext(t)
 
 	oldest := createChat(t, repo, ownerID, "oldest")
 	tieOne := createChat(t, repo, ownerID, "tie one")
@@ -210,7 +180,7 @@ func TestChatsPagesWithCursorAndTheIDTiebreaker(t *testing.T) {
 		middle.ID: base.Add(2 * time.Second),
 		newest.ID: base.Add(3 * time.Second),
 	}
-	chats := connectContainer(t).Database().Collection("chats")
+	chats := support.ConnectMongo(t, testDatabase).Database().Collection("chats")
 	for id, stamp := range stamps {
 		if _, err := chats.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"updated_at": stamp}}); err != nil {
 			t.Fatalf("set updated_at on %s: %v", id, err)
@@ -273,7 +243,7 @@ func TestChatsRejectsAMalformedCursor(t *testing.T) {
 	createChat(t, repo, ownerID, "a chat")
 
 	for _, cursor := range []string{"not base64!!", "bm90IGpzb24"} {
-		_, _, err := repo.Chats(testContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Cursor: cursor, Limit: 10})
+		_, _, err := repo.Chats(support.TestContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Cursor: cursor, Limit: 10})
 		assertErrorIs(t, err, models.ErrInvalidCursor)
 	}
 }
@@ -287,7 +257,7 @@ func TestRenameChatUpdatesSummary(t *testing.T) {
 	// gap to land on a later order key.
 	time.Sleep(2 * time.Millisecond)
 
-	summary, err := repo.RenameChat(testContext(t), ownerID, chat.ID, "after")
+	summary, err := repo.RenameChat(support.TestContext(t), ownerID, chat.ID, "after")
 	if err != nil {
 		t.Fatalf("RenameChat: %v", err)
 	}
@@ -306,7 +276,7 @@ func TestRenameChatRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, err := repo.RenameChat(testContext(t), owner(), chat.ID, "hijacked")
+	_, err := repo.RenameChat(support.TestContext(t), owner(), chat.ID, "hijacked")
 	assertErrorIs(t, err, models.ErrNotFound)
 }
 
@@ -314,7 +284,7 @@ func TestDeleteChatRemovesChatAndMessages(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "doomed")
-	_, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	_, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  chat.ID,
 		Role:    chatmodels.RoleUser,
@@ -324,11 +294,11 @@ func TestDeleteChatRemovesChatAndMessages(t *testing.T) {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
 
-	if err := repo.DeleteChat(testContext(t), ownerID, chat.ID); err != nil {
+	if err := repo.DeleteChat(support.TestContext(t), ownerID, chat.ID); err != nil {
 		t.Fatalf("DeleteChat: %v", err)
 	}
 
-	_, err = repo.Chat(testContext(t), ownerID, chat.ID)
+	_, err = repo.Chat(support.TestContext(t), ownerID, chat.ID)
 	assertErrorIs(t, err, models.ErrNotFound)
 	if count := countMessages(t, chat.ID); count != 0 {
 		t.Errorf("messages left = %d, want 0", count)
@@ -340,10 +310,10 @@ func TestDeleteChatIsIdempotent(t *testing.T) {
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "doomed")
 
-	if err := repo.DeleteChat(testContext(t), ownerID, chat.ID); err != nil {
+	if err := repo.DeleteChat(support.TestContext(t), ownerID, chat.ID); err != nil {
 		t.Fatalf("DeleteChat: %v", err)
 	}
-	if err := repo.DeleteChat(testContext(t), ownerID, chat.ID); err != nil {
+	if err := repo.DeleteChat(support.TestContext(t), ownerID, chat.ID); err != nil {
 		t.Fatalf("re-delete = %v, want nil", err)
 	}
 }
@@ -353,10 +323,10 @@ func TestDeleteChatRejectsAnotherOwner(t *testing.T) {
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "private")
 
-	err := repo.DeleteChat(testContext(t), owner(), chat.ID)
+	err := repo.DeleteChat(support.TestContext(t), owner(), chat.ID)
 	assertErrorIs(t, err, models.ErrNotFound)
 
-	if _, err := repo.Chat(testContext(t), ownerID, chat.ID); err != nil {
+	if _, err := repo.Chat(support.TestContext(t), ownerID, chat.ID); err != nil {
 		t.Fatalf("Chat after the rejected delete: %v", err)
 	}
 }
@@ -366,7 +336,7 @@ func TestSaveUserMessageStoresTheMessage(t *testing.T) {
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "thread")
 
-	saved, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	saved, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  chat.ID,
 		Role:    chatmodels.RoleUser,
@@ -389,7 +359,7 @@ func TestSaveUserMessageReplaysTheStoredMessage(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	first, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	first, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      id,
 		ChatID:  chat.ID,
 		Role:    chatmodels.RoleUser,
@@ -399,7 +369,7 @@ func TestSaveUserMessageReplaysTheStoredMessage(t *testing.T) {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
 
-	replay, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	replay, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      id,
 		ChatID:  chat.ID,
 		Role:    chatmodels.RoleUser,
@@ -423,7 +393,7 @@ func TestSaveUserMessageRejectsMessageBoundToAnotherChat(t *testing.T) {
 	second := createChat(t, repo, ownerID, "second")
 	id := uuid.NewString()
 
-	_, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	_, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      id,
 		ChatID:  first.ID,
 		Role:    chatmodels.RoleUser,
@@ -433,7 +403,7 @@ func TestSaveUserMessageRejectsMessageBoundToAnotherChat(t *testing.T) {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
 
-	_, err = repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	_, err = repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      id,
 		ChatID:  second.ID,
 		Role:    chatmodels.RoleUser,
@@ -446,7 +416,7 @@ func TestSaveUserMessageRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, err := repo.SaveUserMessage(testContext(t), owner(), chatmodels.Message{
+	_, err := repo.SaveUserMessage(support.TestContext(t), owner(), chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  chat.ID,
 		Role:    chatmodels.RoleUser,
@@ -463,7 +433,7 @@ func TestSaveUserMessageBumpsTheSidebarOrder(t *testing.T) {
 	busy := createChat(t, repo, ownerID, "busy")
 
 	time.Sleep(2 * time.Millisecond)
-	if _, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	if _, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  quiet.ID,
 		Role:    chatmodels.RoleUser,
@@ -472,7 +442,7 @@ func TestSaveUserMessageBumpsTheSidebarOrder(t *testing.T) {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
 
-	summaries, _, err := repo.Chats(testContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 0})
+	summaries, _, err := repo.Chats(support.TestContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: 0})
 	if err != nil {
 		t.Fatalf("Chats: %v", err)
 	}
@@ -493,7 +463,7 @@ func TestSaveAssistantMessageStoresAnswerWithCitations(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	saved, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	saved, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", "post-2", "post-1", "post-2", " post-3 "))
 	if err != nil {
 		t.Fatalf("SaveAssistantMessage: %v", err)
@@ -506,7 +476,7 @@ func TestSaveAssistantMessageStoresAnswerWithCitations(t *testing.T) {
 		t.Error("created at is zero, want the server timestamp")
 	}
 
-	history, _, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Limit: 10})
+	history, _, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Limit: 10})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)
 	}
@@ -524,13 +494,13 @@ func TestSaveAssistantMessageAcceptsAnIdenticalReplay(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	first, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	first, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	replay, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	replay, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("replay: %v", err)
@@ -549,12 +519,12 @@ func TestSaveAssistantMessageRejectsAConflictingReplay(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	if _, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", "post-1")); err != nil {
 		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	_, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "a different answer", "post-1"))
 	assertErrorIs(t, err, models.ErrConflict)
 }
@@ -571,12 +541,12 @@ func TestSaveAssistantMessageRejectsChangedCitations(t *testing.T) {
 			chat := createChat(t, repo, ownerID, "thread")
 			id := uuid.NewString()
 
-			if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+			if _, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 				assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")); err != nil {
 				t.Fatalf("SaveAssistantMessage: %v", err)
 			}
 
-			_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+			_, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 				assistantMessage(chat.ID, id, "grounded answer", cited...))
 			assertErrorIs(t, err, models.ErrConflict)
 		})
@@ -590,12 +560,12 @@ func TestSaveAssistantMessageRejectsMessageBoundToAnotherChat(t *testing.T) {
 	second := createChat(t, repo, ownerID, "second")
 	id := uuid.NewString()
 
-	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	if _, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(first.ID, id, "grounded answer", "post-1")); err != nil {
 		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	_, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(second.ID, id, "grounded answer", "post-1"))
 	assertErrorIs(t, err, models.ErrNotFound)
 }
@@ -604,7 +574,7 @@ func TestSaveAssistantMessageRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, err := repo.SaveAssistantMessage(testContext(t), owner(),
+	_, err := repo.SaveAssistantMessage(support.TestContext(t), owner(),
 		assistantMessage(chat.ID, uuid.NewString(), "grounded answer", "post-1"))
 	assertErrorIs(t, err, models.ErrNotFound)
 }
@@ -616,7 +586,7 @@ func TestChatHistoryPagesWithCursor(t *testing.T) {
 	base := time.Now().UTC().Truncate(time.Second)
 
 	for i := range 5 {
-		if _, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+		if _, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 			ID:        uuid.NewString(),
 			ChatID:    chat.ID,
 			Role:      chatmodels.RoleUser,
@@ -627,7 +597,7 @@ func TestChatHistoryPagesWithCursor(t *testing.T) {
 		}
 	}
 
-	first, cursor, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: "", Limit: 2})
+	first, cursor, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: "", Limit: 2})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)
 	}
@@ -638,7 +608,7 @@ func TestChatHistoryPagesWithCursor(t *testing.T) {
 		t.Fatal("cursor is empty, want the next page boundary")
 	}
 
-	second, cursor, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 2})
+	second, cursor, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 2})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)
 	}
@@ -646,7 +616,7 @@ func TestChatHistoryPagesWithCursor(t *testing.T) {
 		t.Fatalf("second page = %d messages, want 2", len(second))
 	}
 
-	last, cursor, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 2})
+	last, cursor, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 2})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)
 	}
@@ -683,7 +653,7 @@ func TestChatHistoryRejectsAMalformedCursor(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 
 	for _, cursor := range []string{"not base64!!", "bm90IGpzb24"} {
-		_, _, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 10})
+		_, _, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Cursor: cursor, Limit: 10})
 		assertErrorIs(t, err, models.ErrInvalidCursor)
 	}
 }
@@ -694,7 +664,7 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 	first := createChat(t, repo, ownerID, "first")
 	second := createChat(t, repo, ownerID, "second")
 
-	if _, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	if _, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  first.ID,
 		Role:    chatmodels.RoleUser,
@@ -702,7 +672,7 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
-	if _, err := repo.SaveUserMessage(testContext(t), ownerID, chatmodels.Message{
+	if _, err := repo.SaveUserMessage(support.TestContext(t), ownerID, chatmodels.Message{
 		ID:      uuid.NewString(),
 		ChatID:  first.ID,
 		Role:    chatmodels.RoleUser,
@@ -713,7 +683,7 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 
 	// A page short enough to leave the second message behind yields the cursor
 	// the other chat must reject.
-	_, cursor, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: first.ID, Cursor: "", Limit: 1})
+	_, cursor, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: first.ID, Cursor: "", Limit: 1})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)
 	}
@@ -721,7 +691,7 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 		t.Fatal("cursor is empty, want the next page boundary")
 	}
 
-	_, _, err = repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: second.ID, Cursor: cursor, Limit: 10})
+	_, _, err = repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: second.ID, Cursor: cursor, Limit: 10})
 	assertErrorIs(t, err, models.ErrInvalidCursor)
 }
 
@@ -729,59 +699,6 @@ func TestChatHistoryRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, _, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: owner(), ChatID: chat.ID, Cursor: "", Limit: 10})
+	_, _, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: owner(), ChatID: chat.ID, Cursor: "", Limit: 10})
 	assertErrorIs(t, err, models.ErrNotFound)
-}
-
-func indexKeys(t *testing.T, collection string) map[string]bool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	inspector, err := driver.Connect(options.Client().
-		ApplyURI(support.Mongo(t).URI).
-		SetConnectTimeout(5 * time.Second).
-		SetServerSelectionTimeout(5 * time.Second))
-	if err != nil {
-		t.Fatalf("inspector connect: %v", err)
-	}
-	defer func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = inspector.Disconnect(disCtx)
-	}()
-
-	cursor, err := inspector.Database(testDatabase).Collection(collection).Indexes().List(ctx)
-	if err != nil {
-		t.Fatalf("list indexes on %s: %v", collection, err)
-	}
-	defer cursor.Close(ctx)
-
-	keys := make(map[string]bool)
-	for cursor.Next(ctx) {
-		var spec bson.D
-		if err := cursor.Decode(&spec); err != nil {
-			t.Fatalf("decode index spec: %v", err)
-		}
-		for _, el := range spec {
-			if el.Key != "key" {
-				continue
-			}
-			if doc, ok := el.Value.(bson.D); ok {
-				keys[keysSignature(doc)] = true
-			}
-		}
-	}
-	if err := cursor.Err(); err != nil {
-		t.Fatalf("iterate indexes on %s: %v", collection, err)
-	}
-	return keys
-}
-
-func keysSignature(keys bson.D) string {
-	parts := make([]string, 0, len(keys))
-	for _, el := range keys {
-		parts = append(parts, fmt.Sprintf("%s:%v", el.Key, el.Value))
-	}
-	return strings.Join(parts, ",")
 }

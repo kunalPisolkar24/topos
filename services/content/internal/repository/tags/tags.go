@@ -20,7 +20,7 @@ import (
 var errConcurrentWrite = errors.New("repository: create or find tag: concurrent write did not settle")
 
 func (r *TagStore) CreateOrFind(ctx context.Context, name string) (tagmodels.Tag, error) {
-	return r.recorded(observability.DatastoreOperationCreateTag, func() (tagmodels.Tag, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationCreateTag, func() (tagmodels.Tag, error) {
 		return r.createOrFind(ctx, name)
 	})
 }
@@ -66,7 +66,7 @@ func (r *TagStore) findByName(ctx context.Context, name string) (tagmodels.Tag, 
 }
 
 func (r *TagStore) Tags(ctx context.Context, in SearchInput) (tagmodels.TagPage, error) {
-	return r.recorded(observability.DatastoreOperationTags, func() (tagmodels.TagPage, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationTags, func() (tagmodels.TagPage, error) {
 		return r.search(ctx, in)
 	})
 }
@@ -96,25 +96,13 @@ func (r *TagStore) search(ctx context.Context, in SearchInput) (tagmodels.TagPag
 		}
 	}
 
-	cursor, err := r.tags.Find(ctx, filter, options.Find().
-		SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}).
-		SetLimit(int64(limit)+1))
-	if err != nil {
-		return tagmodels.TagPage{}, utils.Wrap("tags", err)
-	}
-	defer cursor.Close(ctx)
-
-	items := make([]tagmodels.Tag, 0, limit)
-	if err := cursor.All(ctx, &items); err != nil {
-		return tagmodels.TagPage{}, utils.Wrap("tags", err)
-	}
-	if len(items) <= limit {
-		return tagmodels.TagPage{Tags: items}, nil
-	}
-	page := items[:limit]
-	next, err := tagmodels.EncodeCursor(page[len(page)-1].Name, page[len(page)-1].ID)
+	items, next, err := utils.FindPageSorted(ctx, r.tags, filter,
+		bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}, limit, "tags",
+		func(tag tagmodels.Tag) (string, error) {
+			return tagmodels.EncodeCursor(tag.Name, tag.ID)
+		})
 	if err != nil {
 		return tagmodels.TagPage{}, err
 	}
-	return tagmodels.TagPage{Tags: page, NextCursor: next}, nil
+	return tagmodels.TagPage{Tags: items, NextCursor: next}, nil
 }

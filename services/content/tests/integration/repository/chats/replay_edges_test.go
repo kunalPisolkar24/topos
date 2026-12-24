@@ -7,6 +7,7 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
+	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
 // A replay arriving with unnormalized citations (duplicates, stray spaces)
@@ -18,13 +19,13 @@ func TestAssistantReplayNormalisesCitationsBeforeComparing(t *testing.T) {
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	stored, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	stored, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	replay, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+	replay, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 		assistantMessage(chat.ID, id, "grounded answer", " post-1 ", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("replay: %v", err)
@@ -50,14 +51,14 @@ func TestAssistantReplayRejectsEachChangedField(t *testing.T) {
 			chat := createChat(t, repo, ownerID, "thread")
 			id := uuid.NewString()
 
-			if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+			if _, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID,
 				assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")); err != nil {
 				t.Fatalf("SaveAssistantMessage: %v", err)
 			}
 
 			incoming := assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")
 			change(&incoming)
-			_, err := repo.SaveAssistantMessage(testContext(t), ownerID, incoming)
+			_, err := repo.SaveAssistantMessage(support.TestContext(t), ownerID, incoming)
 			assertErrorIs(t, err, models.ErrConflict)
 		})
 	}

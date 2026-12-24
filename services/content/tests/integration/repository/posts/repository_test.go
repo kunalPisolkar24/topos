@@ -1,19 +1,15 @@
 package repository_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	driver "go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 	postrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
@@ -28,76 +24,12 @@ func TestMain(m *testing.M) {
 
 func newRepository(t *testing.T) *repository.Mongo {
 	t.Helper()
-	dbClient := connectContainer(t)
-	repo, err := repository.New(testContext(t), dbClient.Database(), observability.NullTelemetry{})
+	dbClient := support.ConnectMongo(t, testDatabase)
+	repo, err := repository.New(support.TestContext(t), dbClient.Database(), observability.NullTelemetry{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return repo
-}
-
-func testContext(t *testing.T) context.Context {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
-	return ctx
-}
-
-func connectContainer(t *testing.T) *db.Client {
-	t.Helper()
-	uri := support.Mongo(t).URI
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	client, err := db.Connect(ctx, uri, testDatabase, db.PoolConfig{})
-	if err != nil {
-		t.Fatalf("Connect: %v", err)
-	}
-	t.Cleanup(func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = client.Disconnect(disCtx)
-	})
-	return client
-}
-
-func indexNames(t *testing.T, collection string) map[string]bool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	inspector, err := driver.Connect(options.Client().
-		ApplyURI(support.Mongo(t).URI).
-		SetConnectTimeout(5 * time.Second).
-		SetServerSelectionTimeout(5 * time.Second))
-	if err != nil {
-		t.Fatalf("inspector connect: %v", err)
-	}
-	defer func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = inspector.Disconnect(disCtx)
-	}()
-
-	cursor, err := inspector.Database(testDatabase).Collection(collection).Indexes().List(ctx)
-	if err != nil {
-		t.Fatalf("list indexes on %s: %v", collection, err)
-	}
-	defer cursor.Close(ctx)
-
-	names := make(map[string]bool)
-	for cursor.Next(ctx) {
-		var spec struct {
-			Name string `bson:"name"`
-		}
-		if err := cursor.Decode(&spec); err != nil {
-			t.Fatalf("decode index spec: %v", err)
-		}
-		names[spec.Name] = true
-	}
-	if err := cursor.Err(); err != nil {
-		t.Fatalf("iterate indexes on %s: %v", collection, err)
-	}
-	return names
 }
 
 func author() string {
@@ -123,7 +55,7 @@ func newPost(authorID, title string) postmodels.Post {
 
 func createPost(t *testing.T, repo *repository.Mongo, post postmodels.Post) postmodels.Post {
 	t.Helper()
-	created, err := repo.Create(testContext(t), post)
+	created, err := repo.Create(support.TestContext(t), post)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -140,7 +72,7 @@ func assertErrorIs(t *testing.T, err error, target error) {
 func TestNewEnsuresPostIndexes(t *testing.T) {
 	newRepository(t)
 
-	names := indexNames(t, "posts")
+	names := support.IndexNames(t, testDatabase, "posts")
 	for _, want := range []string{"slug_unique", "author_id_created_at", "tags_created_at", "created_at_desc"} {
 		if !names[want] {
 			t.Errorf("posts indexes = %v, want %q present", names, want)
@@ -164,7 +96,7 @@ func TestCreateStoresPost(t *testing.T) {
 		t.Error("tags = nil, want an empty slice stored")
 	}
 
-	byID, err := repo.Post(testContext(t), created.ID)
+	byID, err := repo.Post(support.TestContext(t), created.ID)
 	if err != nil {
 		t.Fatalf("Post: %v", err)
 	}
@@ -172,7 +104,7 @@ func TestCreateStoresPost(t *testing.T) {
 		t.Errorf("stored post = %+v, want slug %q and title %q", byID, post.Slug, post.Title)
 	}
 
-	bySlug, err := repo.PostBySlug(testContext(t), post.Slug)
+	bySlug, err := repo.PostBySlug(support.TestContext(t), post.Slug)
 	if err != nil {
 		t.Fatalf("PostBySlug: %v", err)
 	}
@@ -180,9 +112,9 @@ func TestCreateStoresPost(t *testing.T) {
 		t.Errorf("PostBySlug id = %q, want %q", bySlug.ID, created.ID)
 	}
 
-	_, err = repo.Post(testContext(t), "missing-"+uuid.NewString())
+	_, err = repo.Post(support.TestContext(t), "missing-"+uuid.NewString())
 	assertErrorIs(t, err, models.ErrNotFound)
-	_, err = repo.PostBySlug(testContext(t), "missing-"+uuid.NewString())
+	_, err = repo.PostBySlug(support.TestContext(t), "missing-"+uuid.NewString())
 	assertErrorIs(t, err, models.ErrNotFound)
 }
 
@@ -193,7 +125,7 @@ func TestCreateRejectsDuplicateSlug(t *testing.T) {
 
 	dupe := newPost(author(), "slug-dupe")
 	dupe.Slug = post.Slug
-	_, err := repo.Create(testContext(t), dupe)
+	_, err := repo.Create(support.TestContext(t), dupe)
 	assertErrorIs(t, err, models.ErrConflict)
 }
 
@@ -202,7 +134,7 @@ func TestUpdateAppliesPartialFieldsForAuthor(t *testing.T) {
 	owner := author()
 	created := createPost(t, repo, newPost(owner, "before-edit"))
 
-	updated, err := repo.Update(testContext(t), owner, created.ID, postrepo.UpdateInput{
+	updated, err := repo.Update(support.TestContext(t), owner, created.ID, postrepo.UpdateInput{
 		Title: strPtr("after-edit"),
 		Tags:  []string{"graphql", "mongo"},
 	})
@@ -227,12 +159,12 @@ func TestUpdateRejectsAnotherAuthor(t *testing.T) {
 	repo := newRepository(t)
 	created := createPost(t, repo, newPost(author(), "someone-elses"))
 
-	_, err := repo.Update(testContext(t), author(), created.ID, postrepo.UpdateInput{
+	_, err := repo.Update(support.TestContext(t), author(), created.ID, postrepo.UpdateInput{
 		Title: strPtr("hijacked"),
 	})
 	assertErrorIs(t, err, models.ErrNotFound)
 
-	stored, err := repo.Post(testContext(t), created.ID)
+	stored, err := repo.Post(support.TestContext(t), created.ID)
 	if err != nil {
 		t.Fatalf("Post: %v", err)
 	}
@@ -247,7 +179,7 @@ func TestUpdateRejectsSlugCollision(t *testing.T) {
 	first := createPost(t, repo, newPost(owner, "slug-first"))
 	second := createPost(t, repo, newPost(owner, "slug-second"))
 
-	_, err := repo.Update(testContext(t), owner, second.ID, postrepo.UpdateInput{
+	_, err := repo.Update(support.TestContext(t), owner, second.ID, postrepo.UpdateInput{
 		Slug: strPtr(first.Slug),
 	})
 	assertErrorIs(t, err, models.ErrConflict)
@@ -258,17 +190,17 @@ func TestDeleteIsAuthorScoped(t *testing.T) {
 	owner := author()
 	created := createPost(t, repo, newPost(owner, "delete-me"))
 
-	assertErrorIs(t, repo.Delete(testContext(t), author(), created.ID), models.ErrNotFound)
-	if _, err := repo.Post(testContext(t), created.ID); err != nil {
+	assertErrorIs(t, repo.Delete(support.TestContext(t), author(), created.ID), models.ErrNotFound)
+	if _, err := repo.Post(support.TestContext(t), created.ID); err != nil {
 		t.Fatalf("Post after another author's delete: %v", err)
 	}
 
-	if err := repo.Delete(testContext(t), owner, created.ID); err != nil {
+	if err := repo.Delete(support.TestContext(t), owner, created.ID); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	_, err := repo.Post(testContext(t), created.ID)
+	_, err := repo.Post(support.TestContext(t), created.ID)
 	assertErrorIs(t, err, models.ErrNotFound)
-	assertErrorIs(t, repo.Delete(testContext(t), owner, created.ID), models.ErrNotFound)
+	assertErrorIs(t, repo.Delete(support.TestContext(t), owner, created.ID), models.ErrNotFound)
 }
 
 func TestPostsByAuthorPagesWithTotals(t *testing.T) {
@@ -286,7 +218,7 @@ func TestPostsByAuthorPagesWithTotals(t *testing.T) {
 	// Another author's post must not leak into the totals.
 	createPost(t, repo, newPost(author(), "other-author-post"))
 
-	first, err := repo.PostsByAuthor(testContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 1, Limit: 2})
+	first, err := repo.PostsByAuthor(support.TestContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 1, Limit: 2})
 	if err != nil {
 		t.Fatalf("PostsByAuthor first page: %v", err)
 	}
@@ -300,7 +232,7 @@ func TestPostsByAuthorPagesWithTotals(t *testing.T) {
 		t.Errorf("first page order = %q, %q, want newest first", first.Posts[0].ID, first.Posts[1].ID)
 	}
 
-	last, err := repo.PostsByAuthor(testContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 3, Limit: 2})
+	last, err := repo.PostsByAuthor(support.TestContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 3, Limit: 2})
 	if err != nil {
 		t.Fatalf("PostsByAuthor last page: %v", err)
 	}
@@ -308,7 +240,7 @@ func TestPostsByAuthorPagesWithTotals(t *testing.T) {
 		t.Errorf("last page = %+v, want the oldest post alone", last.Posts)
 	}
 
-	past, err := repo.PostsByAuthor(testContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 4, Limit: 2})
+	past, err := repo.PostsByAuthor(support.TestContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 4, Limit: 2})
 	if err != nil {
 		t.Fatalf("PostsByAuthor past the end: %v", err)
 	}
@@ -326,7 +258,7 @@ func TestPostsByTagAndLatest(t *testing.T) {
 	createPost(t, repo, tagged)
 	createPost(t, repo, newPost(owner, "untagged-post"))
 
-	byTag, err := repo.PostsByTag(testContext(t), postrepo.TagInput{Tag: "tagtest-unique", Page: 1, Limit: 10})
+	byTag, err := repo.PostsByTag(support.TestContext(t), postrepo.TagInput{Tag: "tagtest-unique", Page: 1, Limit: 10})
 	if err != nil {
 		t.Fatalf("PostsByTag: %v", err)
 	}
@@ -334,7 +266,7 @@ func TestPostsByTagAndLatest(t *testing.T) {
 		t.Errorf("by-tag page = %+v, want the tagged post alone", byTag)
 	}
 
-	latest, err := repo.Posts(testContext(t), postrepo.ListInput{Page: 0, Limit: 0})
+	latest, err := repo.Posts(support.TestContext(t), postrepo.ListInput{Page: 0, Limit: 0})
 	if err != nil {
 		t.Fatalf("Posts: %v", err)
 	}
@@ -349,7 +281,7 @@ func TestPostsByIDs(t *testing.T) {
 	first := createPost(t, repo, newPost(owner, "batch-first"))
 	second := createPost(t, repo, newPost(owner, "batch-second"))
 
-	found, err := repo.PostsByIDs(testContext(t), []string{first.ID, "missing-" + uuid.NewString(), second.ID})
+	found, err := repo.PostsByIDs(support.TestContext(t), []string{first.ID, "missing-" + uuid.NewString(), second.ID})
 	if err != nil {
 		t.Fatalf("PostsByIDs: %v", err)
 	}
@@ -365,7 +297,7 @@ func TestPostsByIDs(t *testing.T) {
 	for i := range over {
 		over[i] = fmt.Sprintf("id-%d", i)
 	}
-	if _, err := repo.PostsByIDs(testContext(t), over); err == nil {
+	if _, err := repo.PostsByIDs(support.TestContext(t), over); err == nil {
 		t.Error("PostsByIDs over the cap = nil error, want a failure")
 	}
 }

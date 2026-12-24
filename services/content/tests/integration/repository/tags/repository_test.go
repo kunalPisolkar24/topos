@@ -1,18 +1,13 @@
 package repository_test
 
 import (
-	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-	driver "go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
-	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 	tagrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/tags"
@@ -27,82 +22,18 @@ func TestMain(m *testing.M) {
 
 func newRepository(t *testing.T) *repository.Mongo {
 	t.Helper()
-	dbClient := connectContainer(t)
-	repo, err := repository.New(testContext(t), dbClient.Database(), observability.NullTelemetry{})
+	dbClient := support.ConnectMongo(t, testDatabase)
+	repo, err := repository.New(support.TestContext(t), dbClient.Database(), observability.NullTelemetry{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return repo
 }
 
-func testContext(t *testing.T) context.Context {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	t.Cleanup(cancel)
-	return ctx
-}
-
-func connectContainer(t *testing.T) *db.Client {
-	t.Helper()
-	uri := support.Mongo(t).URI
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	client, err := db.Connect(ctx, uri, testDatabase, db.PoolConfig{})
-	if err != nil {
-		t.Fatalf("Connect: %v", err)
-	}
-	t.Cleanup(func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = client.Disconnect(disCtx)
-	})
-	return client
-}
-
-func indexNames(t *testing.T, collection string) map[string]bool {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	inspector, err := driver.Connect(options.Client().
-		ApplyURI(support.Mongo(t).URI).
-		SetConnectTimeout(5 * time.Second).
-		SetServerSelectionTimeout(5 * time.Second))
-	if err != nil {
-		t.Fatalf("inspector connect: %v", err)
-	}
-	defer func() {
-		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = inspector.Disconnect(disCtx)
-	}()
-
-	cursor, err := inspector.Database(testDatabase).Collection(collection).Indexes().List(ctx)
-	if err != nil {
-		t.Fatalf("list indexes on %s: %v", collection, err)
-	}
-	defer cursor.Close(ctx)
-
-	names := make(map[string]bool)
-	for cursor.Next(ctx) {
-		var spec struct {
-			Name string `bson:"name"`
-		}
-		if err := cursor.Decode(&spec); err != nil {
-			t.Fatalf("decode index spec: %v", err)
-		}
-		names[spec.Name] = true
-	}
-	if err := cursor.Err(); err != nil {
-		t.Fatalf("iterate indexes on %s: %v", collection, err)
-	}
-	return names
-}
-
 func TestNewEnsuresTagIndexes(t *testing.T) {
 	newRepository(t)
 
-	if names := indexNames(t, "tags"); !names["name_unique"] {
+	if names := support.IndexNames(t, testDatabase, "tags"); !names["name_unique"] {
 		t.Errorf("tags indexes = %v, want the unique name index", names)
 	}
 }
@@ -110,7 +41,7 @@ func TestNewEnsuresTagIndexes(t *testing.T) {
 func TestCreateOrFindCreatesAndReuses(t *testing.T) {
 	repo := newRepository(t)
 
-	first, err := repo.CreateOrFind(testContext(t), "  golang  ")
+	first, err := repo.CreateOrFind(support.TestContext(t), "  golang  ")
 	if err != nil {
 		t.Fatalf("CreateOrFind: %v", err)
 	}
@@ -121,7 +52,7 @@ func TestCreateOrFindCreatesAndReuses(t *testing.T) {
 		t.Errorf("tag name = %q, want the trimmed %q", first.Name, "golang")
 	}
 
-	second, err := repo.CreateOrFind(testContext(t), "golang")
+	second, err := repo.CreateOrFind(support.TestContext(t), "golang")
 	if err != nil {
 		t.Fatalf("CreateOrFind again: %v", err)
 	}
@@ -129,8 +60,8 @@ func TestCreateOrFindCreatesAndReuses(t *testing.T) {
 		t.Errorf("second tag id = %q, want the existing %q", second.ID, first.ID)
 	}
 
-	count, err := connectContainer(t).Database().Collection("tags").
-		CountDocuments(testContext(t), bson.M{"name": "golang"})
+	count, err := support.ConnectMongo(t, testDatabase).Database().Collection("tags").
+		CountDocuments(support.TestContext(t), bson.M{"name": "golang"})
 	if err != nil {
 		t.Fatalf("CountDocuments: %v", err)
 	}
@@ -147,7 +78,7 @@ func TestCreateOrFindRejectsInvalidNames(t *testing.T) {
 		"whitespace": "   ",
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := repo.CreateOrFind(testContext(t), tag)
+			_, err := repo.CreateOrFind(support.TestContext(t), tag)
 			var validationErr *tagmodels.ValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("CreateOrFind(%q) err = %v, want a validation error", tag, err)
@@ -159,12 +90,12 @@ func TestCreateOrFindRejectsInvalidNames(t *testing.T) {
 func TestTagsSearchesCaseInsensitively(t *testing.T) {
 	repo := newRepository(t)
 	for _, name := range []string{"searchtest-golang", "searchtest-graphql", "searchtest-mongo"} {
-		if _, err := repo.CreateOrFind(testContext(t), name); err != nil {
+		if _, err := repo.CreateOrFind(support.TestContext(t), name); err != nil {
 			t.Fatalf("CreateOrFind(%q): %v", name, err)
 		}
 	}
 
-	page, err := repo.Tags(testContext(t), tagrepo.SearchInput{Query: "SEARCHTEST-G"})
+	page, err := repo.Tags(support.TestContext(t), tagrepo.SearchInput{Query: "SEARCHTEST-G"})
 	if err != nil {
 		t.Fatalf("Tags: %v", err)
 	}
@@ -179,12 +110,12 @@ func TestTagsSearchesCaseInsensitively(t *testing.T) {
 func TestTagsPagesAscendingByCursor(t *testing.T) {
 	repo := newRepository(t)
 	for _, name := range []string{"pagetest-charlie", "pagetest-alpha", "pagetest-bravo"} {
-		if _, err := repo.CreateOrFind(testContext(t), name); err != nil {
+		if _, err := repo.CreateOrFind(support.TestContext(t), name); err != nil {
 			t.Fatalf("CreateOrFind(%q): %v", name, err)
 		}
 	}
 
-	first, err := repo.Tags(testContext(t), tagrepo.SearchInput{Query: "pagetest-", Limit: 2})
+	first, err := repo.Tags(support.TestContext(t), tagrepo.SearchInput{Query: "pagetest-", Limit: 2})
 	if err != nil {
 		t.Fatalf("Tags first page: %v", err)
 	}
@@ -195,7 +126,7 @@ func TestTagsPagesAscendingByCursor(t *testing.T) {
 		t.Errorf("first page = %v, want alpha then bravo", first.Tags)
 	}
 
-	second, err := repo.Tags(testContext(t), tagrepo.SearchInput{Query: "pagetest-", Cursor: first.NextCursor, Limit: 2})
+	second, err := repo.Tags(support.TestContext(t), tagrepo.SearchInput{Query: "pagetest-", Cursor: first.NextCursor, Limit: 2})
 	if err != nil {
 		t.Fatalf("Tags second page: %v", err)
 	}
@@ -210,7 +141,7 @@ func TestTagsPagesAscendingByCursor(t *testing.T) {
 func TestTagsRejectsAnInvalidCursor(t *testing.T) {
 	repo := newRepository(t)
 
-	_, err := repo.Tags(testContext(t), tagrepo.SearchInput{Cursor: "not-a-cursor!!"})
+	_, err := repo.Tags(support.TestContext(t), tagrepo.SearchInput{Cursor: "not-a-cursor!!"})
 	if !errors.Is(err, models.ErrInvalidCursor) {
 		t.Fatalf("Tags err = %v, want ErrInvalidCursor", err)
 	}

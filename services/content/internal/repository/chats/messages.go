@@ -18,7 +18,7 @@ import (
 var errConcurrentWrite = errors.New("repository: save assistant message: concurrent write did not settle")
 
 func (r *ChatStore) SaveUserMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
-	return r.recorded(observability.DatastoreOperationSaveUserMessage, func() (chatmodels.Message, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationSaveUserMessage, func() (chatmodels.Message, error) {
 		return r.saveUserMessage(ctx, ownerID, msg)
 	})
 }
@@ -49,7 +49,7 @@ func (r *ChatStore) saveUserMessage(ctx context.Context, ownerID string, msg cha
 }
 
 func (r *ChatStore) SaveAssistantMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
-	return r.recorded(observability.DatastoreOperationSaveAssistantMessage, func() (chatmodels.Message, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationSaveAssistantMessage, func() (chatmodels.Message, error) {
 		return r.saveAssistantMessage(ctx, ownerID, msg)
 	})
 }
@@ -111,7 +111,7 @@ func (r *ChatStore) prepareMessage(ctx context.Context, ownerID string, msg chat
 }
 
 func (r *ChatStore) ChatHistory(ctx context.Context, in ChatHistoryInput) ([]chatmodels.Message, string, error) {
-	return r.recordedPair(observability.DatastoreOperationChatHistory, func() ([]chatmodels.Message, string, error) {
+	return utils.RecordedPair(r.telemetry, observability.DatastoreOperationChatHistory, func() ([]chatmodels.Message, string, error) {
 		return r.chatHistory(ctx, in)
 	})
 }

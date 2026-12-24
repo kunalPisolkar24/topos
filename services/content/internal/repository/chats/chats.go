@@ -17,7 +17,7 @@ import (
 )
 
 func (r *ChatStore) CreateChat(ctx context.Context, ownerID, title string) (chatmodels.Chat, error) {
-	return r.recorded(observability.DatastoreOperationCreateChat, func() (chatmodels.Chat, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationCreateChat, func() (chatmodels.Chat, error) {
 		return r.createChat(ctx, ownerID, title)
 	})
 }
@@ -38,7 +38,7 @@ func (r *ChatStore) createChat(ctx context.Context, ownerID, title string) (chat
 }
 
 func (r *ChatStore) Chat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
-	return r.recorded(observability.DatastoreOperationChat, func() (chatmodels.Chat, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationChat, func() (chatmodels.Chat, error) {
 		return r.chat(ctx, ownerID, chatID)
 	})
 }
@@ -53,7 +53,7 @@ func (r *ChatStore) chat(ctx context.Context, ownerID, chatID string) (chatmodel
 }
 
 func (r *ChatStore) Chats(ctx context.Context, in ListChatsInput) ([]chatmodels.ChatSummary, string, error) {
-	return r.recordedPair(observability.DatastoreOperationChats, func() ([]chatmodels.ChatSummary, string, error) {
+	return utils.RecordedPair(r.telemetry, observability.DatastoreOperationChats, func() ([]chatmodels.ChatSummary, string, error) {
 		return r.listChats(ctx, in)
 	})
 }
@@ -84,7 +84,7 @@ func (r *ChatStore) listChats(ctx context.Context, in ListChatsInput) ([]chatmod
 }
 
 func (r *ChatStore) RenameChat(ctx context.Context, ownerID, chatID, title string) (chatmodels.ChatSummary, error) {
-	return r.recorded(observability.DatastoreOperationRenameChat, func() (chatmodels.ChatSummary, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationRenameChat, func() (chatmodels.ChatSummary, error) {
 		return r.renameChat(ctx, ownerID, chatID, title)
 	})
 }
@@ -104,7 +104,7 @@ func (r *ChatStore) renameChat(ctx context.Context, ownerID, chatID, title strin
 
 // DeleteChat runs without a transaction.
 func (r *ChatStore) DeleteChat(ctx context.Context, ownerID, chatID string) error {
-	_, err := r.recorded(observability.DatastoreOperationDeleteChat, func() (struct{}, error) {
+	_, err := utils.Recorded(r.telemetry, observability.DatastoreOperationDeleteChat, func() (struct{}, error) {
 		return struct{}{}, r.deleteChat(ctx, ownerID, chatID)
 	})
 	return err

@@ -2,12 +2,22 @@ package utils
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	driver "go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
+
+// EnsureIndexes creates the given indexes on one collection; an
+// identical existing index is a server no-op.
+func EnsureIndexes(ctx context.Context, database *driver.Database, collection string, indexes []driver.IndexModel) error {
+	if _, err := database.Collection(collection).Indexes().CreateMany(ctx, indexes); err != nil {
+		return fmt.Errorf("%s: %w", collection, err)
+	}
+	return nil
+}
 
 // KeysetFilter scopes a descending keyset page: rows strictly after the
 // (timeField, _id) boundary, within the given scope (owner or chat).
@@ -24,12 +34,19 @@ func KeysetFilter(scope bson.M, timeField string, at time.Time, id string) bson.
 }
 
 // FindPage fetches one descending keyset page matching filter, sorted by
-// (sortField, _id) descending and cut to limit rows. It fetches one row
-// past the limit so the extra row's presence is the only has-more signal;
-// mint builds the next cursor from the last kept row.
+// (sortField, _id) descending and cut to limit rows.
 func FindPage[T any](ctx context.Context, coll *driver.Collection, filter bson.M, sortField string, limit int, op string, mint func(T) (string, error)) ([]T, string, error) {
+	return FindPageSorted(ctx, coll, filter,
+		bson.D{{Key: sortField, Value: -1}, {Key: "_id", Value: -1}}, limit, op, mint)
+}
+
+// FindPageSorted fetches one keyset page matching filter in the given
+// sort order, cut to limit rows. It fetches one row past the limit so
+// the extra row's presence is the only has-more signal; mint builds
+// the next cursor from the last kept row.
+func FindPageSorted[T any](ctx context.Context, coll *driver.Collection, filter bson.M, sort bson.D, limit int, op string, mint func(T) (string, error)) ([]T, string, error) {
 	find, err := coll.Find(ctx, filter, options.Find().
-		SetSort(bson.D{{Key: sortField, Value: -1}, {Key: "_id", Value: -1}}).
+		SetSort(sort).
 		SetLimit(int64(limit)+1))
 	if err != nil {
 		return nil, "", Wrap(op, err)

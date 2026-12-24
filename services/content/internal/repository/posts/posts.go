@@ -17,7 +17,7 @@ import (
 )
 
 func (r *PostStore) Create(ctx context.Context, post postmodels.Post) (postmodels.Post, error) {
-	return r.recorded(observability.DatastoreOperationCreatePost, func() (postmodels.Post, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationCreatePost, func() (postmodels.Post, error) {
 		return r.create(ctx, post)
 	})
 }
@@ -48,13 +48,13 @@ func (r *PostStore) create(ctx context.Context, post postmodels.Post) (postmodel
 }
 
 func (r *PostStore) Post(ctx context.Context, id string) (postmodels.Post, error) {
-	return r.recorded(observability.DatastoreOperationPost, func() (postmodels.Post, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPost, func() (postmodels.Post, error) {
 		return r.findOne(ctx, bson.M{"_id": id})
 	})
 }
 
 func (r *PostStore) PostBySlug(ctx context.Context, slug string) (postmodels.Post, error) {
-	return r.recorded(observability.DatastoreOperationPostBySlug, func() (postmodels.Post, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPostBySlug, func() (postmodels.Post, error) {
 		return r.findOne(ctx, bson.M{"slug": slug})
 	})
 }
@@ -68,7 +68,7 @@ func (r *PostStore) findOne(ctx context.Context, filter bson.M) (postmodels.Post
 }
 
 func (r *PostStore) Update(ctx context.Context, authorID, id string, in UpdateInput) (postmodels.Post, error) {
-	return r.recorded(observability.DatastoreOperationUpdatePost, func() (postmodels.Post, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationUpdatePost, func() (postmodels.Post, error) {
 		return r.update(ctx, authorID, id, in)
 	})
 }
@@ -116,7 +116,7 @@ func (r *PostStore) update(ctx context.Context, authorID, id string, in UpdateIn
 }
 
 func (r *PostStore) Delete(ctx context.Context, authorID, id string) error {
-	_, err := r.recorded(observability.DatastoreOperationDeletePost, func() (struct{}, error) {
+	_, err := utils.Recorded(r.telemetry, observability.DatastoreOperationDeletePost, func() (struct{}, error) {
 		return struct{}{}, r.delete(ctx, authorID, id)
 	})
 	return err
@@ -140,19 +140,19 @@ func authoredPostFilter(authorID, id string) bson.M {
 }
 
 func (r *PostStore) Posts(ctx context.Context, in ListInput) (postmodels.PostPage, error) {
-	return r.recorded(observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
 		return r.list(ctx, bson.M{}, in.Page, in.Limit)
 	})
 }
 
 func (r *PostStore) PostsByAuthor(ctx context.Context, in AuthorInput) (postmodels.PostPage, error) {
-	return r.recorded(observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
 		return r.list(ctx, bson.M{"author_id": in.AuthorID}, in.Page, in.Limit)
 	})
 }
 
 func (r *PostStore) PostsByTag(ctx context.Context, in TagInput) (postmodels.PostPage, error) {
-	return r.recorded(observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPosts, func() (postmodels.PostPage, error) {
 		return r.list(ctx, bson.M{"tags": in.Tag}, in.Page, in.Limit)
 	})
 }
@@ -195,7 +195,7 @@ func (r *PostStore) list(ctx context.Context, filter bson.M, page, limit int) (p
 }
 
 func (r *PostStore) PostsByIDs(ctx context.Context, ids []string) ([]postmodels.Post, error) {
-	return r.recorded(observability.DatastoreOperationPostsByIDs, func() ([]postmodels.Post, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationPostsByIDs, func() ([]postmodels.Post, error) {
 		return r.postsByIDs(ctx, ids)
 	})
 }
