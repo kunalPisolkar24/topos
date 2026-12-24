@@ -67,21 +67,6 @@ func datastoreResult(err error) observability.DatastoreResult {
 	}
 }
 
-// stamp truncates a timestamp to the precision bson stores datetimes at, so a
-// timestamp the repository hands back matches the one it wrote.
-func stamp(value time.Time) time.Time {
-	return value.UTC().Truncate(time.Millisecond)
-}
-
-// wrap classifies a driver fault: an unreachable source is the shared
-// sentinel, so the transport layer can map it without the driver.
-func wrap(op string, err error) error {
-	if driver.IsNetworkError(err) || driver.IsTimeout(err) {
-		return fmt.Errorf("repository: %s: %w: %w", op, models.ErrUnavailable, err)
-	}
-	return fmt.Errorf("repository: %s: %w", op, err)
-}
-
 // ensureIndexes creates the data-model indexes; an identical existing index is a server no-op.
 func ensureIndexes(ctx context.Context, database *driver.Database) error {
 	_, err := database.Collection(chatsCollection).Indexes().CreateMany(ctx, []driver.IndexModel{

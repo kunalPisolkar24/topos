@@ -20,10 +20,11 @@ type Repository interface {
 	DeleteChat(ctx context.Context, ownerID, chatID string) error
 	// SaveUserMessage is insert-only: a duplicate id replays the existing message, never overwrites it.
 	SaveUserMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
-	// SaveAnalysisMessage upserts the analysis state machine keyed on id: created_at
-	// is set once, a foreign chat id is models.ErrNotFound, and a non-replay write
-	// into a terminal state is models.ErrConflict.
-	SaveAnalysisMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
+	// SaveAssistantMessage is insert-or-replay keyed on id: citations are
+	// normalized before comparing, an identical replay returns the stored
+	// message, a different payload under the same id is models.ErrConflict,
+	// and a foreign chat id is models.ErrNotFound.
+	SaveAssistantMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error)
 	// ChatHistory pages newest-first on the (created_at, _id) keyset; an empty cursor
 	// is the first page and the next-cursor return is empty at the end.
 	ChatHistory(ctx context.Context, in ChatHistoryInput) ([]chatmodels.Message, string, error)

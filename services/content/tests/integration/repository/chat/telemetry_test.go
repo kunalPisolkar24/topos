@@ -56,47 +56,31 @@ func TestTheRepositoryRecordsAConflictOutcome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateChat: %v", err)
 	}
-	id := "analysis-1"
+	id := "assistant-1"
 
-	if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateCompleted,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-			Result: &chatmodels.AnalysisResult{
-				Label:      chatmodels.LabelAI,
-				Confidence: 0.9,
-				Scores:     chatmodels.Scores{AI: 0.9, Human: 0.1},
-			},
-		},
+	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID, chatmodels.Message{
+		ID:           id,
+		ChatID:       chat.ID,
+		Role:         chatmodels.RoleAssistant,
+		Content:      "grounded answer",
+		CitedPostIDs: []string{"post-1"},
 	}); err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateCompleted,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-			Result: &chatmodels.AnalysisResult{
-				Label:      chatmodels.LabelHuman,
-				Confidence: 0.2,
-				Scores:     chatmodels.Scores{AI: 0.2, Human: 0.8},
-			},
-		},
+	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID, chatmodels.Message{
+		ID:           id,
+		ChatID:       chat.ID,
+		Role:         chatmodels.RoleAssistant,
+		Content:      "a different answer",
+		CitedPostIDs: []string{"post-1"},
 	}); err == nil {
-		t.Fatal("the terminal write answered without an error, want the conflict refused")
+		t.Fatal("the conflicting write answered without an error, want the conflict refused")
 	}
 
 	operations := recorder.DatastoreOperations()
 	last := operations[len(operations)-1]
-	want := testsupport.DatastoreOperation{Operation: observability.DatastoreOperationSaveAnalysisMessage, Result: observability.DatastoreConflict}
+	want := testsupport.DatastoreOperation{Operation: observability.DatastoreOperationSaveAssistantMessage, Result: observability.DatastoreConflict}
 	if last != want {
 		t.Errorf("the last operation = %+v, want %+v", last, want)
 	}

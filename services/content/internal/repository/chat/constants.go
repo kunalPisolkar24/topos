@@ -5,5 +5,5 @@ const (
 	messagesCollection = "messages"
 )
 
-// writeAttempts bounds the read-insert race on the analysis upsert.
+// writeAttempts bounds the read-insert race on the assistant upsert.
 const writeAttempts = 3

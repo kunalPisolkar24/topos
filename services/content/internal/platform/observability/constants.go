@@ -45,12 +45,12 @@ const (
 )
 
 const (
-	DatastoreOperationCreateChat          = "create_chat"
-	DatastoreOperationChat                = "chat"
-	DatastoreOperationChats               = "chats"
-	DatastoreOperationRenameChat          = "rename_chat"
-	DatastoreOperationDeleteChat          = "delete_chat"
-	DatastoreOperationSaveUserMessage     = "save_user_message"
-	DatastoreOperationSaveAnalysisMessage = "save_analysis_message"
-	DatastoreOperationChatHistory         = "chat_history"
+	DatastoreOperationCreateChat           = "create_chat"
+	DatastoreOperationChat                 = "chat"
+	DatastoreOperationChats                = "chats"
+	DatastoreOperationRenameChat           = "rename_chat"
+	DatastoreOperationDeleteChat           = "delete_chat"
+	DatastoreOperationSaveUserMessage      = "save_user_message"
+	DatastoreOperationSaveAssistantMessage = "save_assistant_message"
+	DatastoreOperationChatHistory          = "chat_history"
 )

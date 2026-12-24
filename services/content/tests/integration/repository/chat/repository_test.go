@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,16 @@ func createChat(t *testing.T, repo *chatrepo.Mongo, ownerID, title string) chatm
 		t.Fatalf("CreateChat: %v", err)
 	}
 	return chat
+}
+
+func assistantMessage(chatID, id, content string, citedPostIDs ...string) chatmodels.Message {
+	return chatmodels.Message{
+		ID:           id,
+		ChatID:       chatID,
+		Role:         chatmodels.RoleAssistant,
+		Content:      content,
+		CitedPostIDs: citedPostIDs,
+	}
 }
 
 func assertErrorIs(t *testing.T, err error, target error) {
@@ -475,237 +486,125 @@ func TestSaveUserMessageBumpsTheSidebarOrder(t *testing.T) {
 	}
 }
 
-func TestSaveAnalysisMessageWalksTheStateMachine(t *testing.T) {
+func TestSaveAssistantMessageStoresAnswerWithCitations(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	running, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateRunning,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-		},
-	})
+	saved, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", "post-2", "post-1", "post-2", " post-3 "))
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
-	if running.Analysis == nil || running.Analysis.State != chatmodels.StateRunning {
-		t.Fatalf("analysis = %+v, want the running state", running.Analysis)
+	wantCited := []string{"post-2", "post-1", "post-3"}
+	if !slices.Equal(saved.CitedPostIDs, wantCited) {
+		t.Errorf("cited post ids = %v, want the normalized %v", saved.CitedPostIDs, wantCited)
+	}
+	if saved.CreatedAt.IsZero() {
+		t.Error("created at is zero, want the server timestamp")
 	}
 
-	completed, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateCompleted,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-			Result: &chatmodels.AnalysisResult{
-				Label:      chatmodels.LabelAI,
-				Confidence: 0.9,
-				Scores:     chatmodels.Scores{AI: 0.9, Human: 0.1},
-				Highlights: []chatmodels.Highlight{{CharStart: 0, CharEnd: 4, AIConfidence: 0.8, Label: chatmodels.LabelAI}},
-				Raw:        map[string]any{"nested": map[string]any{"score": 0.5}},
-			},
-		},
-	})
+	history, _, err := repo.ChatHistory(testContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: chat.ID, Limit: 10})
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("ChatHistory: %v", err)
 	}
-	if completed.Analysis == nil || completed.Analysis.State != chatmodels.StateCompleted {
-		t.Fatalf("analysis = %+v, want the completed state", completed.Analysis)
+	if len(history) != 1 {
+		t.Fatalf("history = %d messages, want 1", len(history))
 	}
-	if completed.Analysis.Result == nil || completed.Analysis.Result.Label != chatmodels.LabelAI {
-		t.Errorf("result = %+v, want the ai verdict", completed.Analysis.Result)
-	}
-	if !completed.CreatedAt.Equal(running.CreatedAt) {
-		t.Errorf("created at = %v, want the inserted %v", completed.CreatedAt, running.CreatedAt)
+	if history[0].Content != "grounded answer" || !slices.Equal(history[0].CitedPostIDs, wantCited) {
+		t.Errorf("stored message = %+v, want the answer citing %v", history[0], wantCited)
 	}
 }
 
-func TestSaveAnalysisMessageAcceptsAnIdenticalReplay(t *testing.T) {
+func TestSaveAssistantMessageAcceptsAnIdenticalReplay(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
-	failed := &chatmodels.Analysis{
-		State:           chatmodels.StateFailed,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-		Error:           "inference timeout",
+
+	first, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
+	if err != nil {
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:       id,
-		ChatID:   chat.ID,
-		Role:     chatmodels.RoleAssistant,
-		Analysis: failed,
-	}); err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
-	}
-
-	replay, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:       id,
-		ChatID:   chat.ID,
-		Role:     chatmodels.RoleAssistant,
-		Analysis: failed,
-	})
+	replay, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("replay: %v", err)
 	}
-	if replay.Analysis == nil || replay.Analysis.Error != "inference timeout" {
-		t.Errorf("analysis = %+v, want the stored failure", replay.Analysis)
+	if replay.Content != first.Content || !slices.Equal(replay.CitedPostIDs, first.CitedPostIDs) {
+		t.Errorf("replay = %+v, want the stored message %+v", replay, first)
+	}
+	if !replay.CreatedAt.Equal(first.CreatedAt) {
+		t.Errorf("created at = %v, want the stored %v", replay.CreatedAt, first.CreatedAt)
 	}
 }
 
-func TestSaveAnalysisMessageRejectsANonReplayTerminalWrite(t *testing.T) {
+func TestSaveAssistantMessageRejectsAConflictingReplay(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateCompleted,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-			Result: &chatmodels.AnalysisResult{
-				Label:      chatmodels.LabelAI,
-				Confidence: 0.9,
-				Scores:     chatmodels.Scores{AI: 0.9, Human: 0.1},
-			},
-		},
-	}); err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", "post-1")); err != nil {
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	_, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateCompleted,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-			Result: &chatmodels.AnalysisResult{
-				Label:      chatmodels.LabelHuman,
-				Confidence: 0.2,
-				Scores:     chatmodels.Scores{AI: 0.2, Human: 0.8},
-			},
-		},
-	})
+	_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "a different answer", "post-1"))
 	assertErrorIs(t, err, models.ErrConflict)
 }
 
-func TestSaveAnalysisMessageResurrectsFailedIntoRunning(t *testing.T) {
-	repo := newRepository(t)
-	ownerID := owner()
-	chat := createChat(t, repo, ownerID, "thread")
-	id := uuid.NewString()
+func TestSaveAssistantMessageRejectsChangedCitations(t *testing.T) {
+	for name, cited := range map[string][]string{
+		"replaced citations":  {"post-9"},
+		"reordered citations": {"post-2", "post-1"},
+		"dropped citations":   {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := newRepository(t)
+			ownerID := owner()
+			chat := createChat(t, repo, ownerID, "thread")
+			id := uuid.NewString()
 
-	save := func(analysis *chatmodels.Analysis) error {
-		_, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-			ID:       id,
-			ChatID:   chat.ID,
-			Role:     chatmodels.RoleAssistant,
-			Analysis: analysis,
+			if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+				assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")); err != nil {
+				t.Fatalf("SaveAssistantMessage: %v", err)
+			}
+
+			_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+				assistantMessage(chat.ID, id, "grounded answer", cited...))
+			assertErrorIs(t, err, models.ErrConflict)
 		})
-		return err
 	}
-
-	failed := &chatmodels.Analysis{
-		State:           chatmodels.StateFailed,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-		Error:           "inference timeout",
-	}
-	if err := save(failed); err != nil {
-		t.Fatalf("save failed: %v", err)
-	}
-	if err := save(&chatmodels.Analysis{
-		State:           chatmodels.StateRunning,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-	}); err != nil {
-		t.Fatalf("resurrect into running: %v", err)
-	}
-	if err := save(&chatmodels.Analysis{
-		State:           chatmodels.StateCompleted,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-		Result: &chatmodels.AnalysisResult{
-			Label:      chatmodels.LabelHuman,
-			Confidence: 0.8,
-			Scores:     chatmodels.Scores{AI: 0.2, Human: 0.8},
-		},
-	}); err != nil {
-		t.Fatalf("complete after resurrect: %v", err)
-	}
-
-	err := save(&chatmodels.Analysis{
-		State:           chatmodels.StateRunning,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "m1",
-	})
-	assertErrorIs(t, err, models.ErrConflict)
 }
 
-func TestSaveAnalysisMessageRejectsMessageBoundToAnotherChat(t *testing.T) {
+func TestSaveAssistantMessageRejectsMessageBoundToAnotherChat(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	first := createChat(t, repo, ownerID, "first")
 	second := createChat(t, repo, ownerID, "second")
 	id := uuid.NewString()
 
-	if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: first.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateRunning,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-		},
-	}); err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+	if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(first.ID, id, "grounded answer", "post-1")); err != nil {
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	_, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID:     id,
-		ChatID: second.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateRunning,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-		},
-	})
+	_, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(second.ID, id, "grounded answer", "post-1"))
 	assertErrorIs(t, err, models.ErrNotFound)
 }
 
-func TestSaveAnalysisMessageRejectsAnotherOwner(t *testing.T) {
+func TestSaveAssistantMessageRejectsAnotherOwner(t *testing.T) {
 	repo := newRepository(t)
 	chat := createChat(t, repo, owner(), "private")
 
-	_, err := repo.SaveAnalysisMessage(testContext(t), owner(), chatmodels.Message{
-		ID:     uuid.NewString(),
-		ChatID: chat.ID,
-		Role:   chatmodels.RoleAssistant,
-		Analysis: &chatmodels.Analysis{
-			State:           chatmodels.StateRunning,
-			Model:           chatmodels.ModelSpark,
-			SourceMessageID: "m1",
-		},
-	})
+	_, err := repo.SaveAssistantMessage(testContext(t), owner(),
+		assistantMessage(chat.ID, uuid.NewString(), "grounded answer", "post-1"))
 	assertErrorIs(t, err, models.ErrNotFound)
 }
 

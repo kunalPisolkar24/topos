@@ -9,42 +9,23 @@ import (
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chat"
 )
 
-func completedAnalysis() *chatmodels.Analysis {
-	return &chatmodels.Analysis{
-		State:           chatmodels.StateCompleted,
-		Model:           chatmodels.ModelSpark,
-		SourceMessageID: "source-1",
-		Result: &chatmodels.AnalysisResult{
-			Label:      chatmodels.LabelAI,
-			Confidence: 0.9,
-			Scores:     chatmodels.Scores{AI: 0.9, Human: 0.1},
-			Highlights: []chatmodels.Highlight{{CharStart: 0, CharEnd: 4, AIConfidence: 0.8, Label: chatmodels.LabelAI}},
-			Raw: map[string]any{
-				"doc": map[string]any{"verdict": "ai"},
-				"arr": []any{"first", map[string]any{"score": 0.5}},
-				"num": 0.9,
-				"nil": nil,
-			},
-		},
-	}
-}
-
-func TestAnalysisReplayNormalisesTheBsonShapes(t *testing.T) {
+// A replay arriving with unnormalized citations (duplicates, stray spaces)
+// normalizes to the stored message, so it is an identical replay rather
+// than a conflict.
+func TestAssistantReplayNormalisesCitationsBeforeComparing(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "thread")
 	id := uuid.NewString()
 
-	stored, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID: id, ChatID: chat.ID, Role: chatmodels.RoleAssistant, Analysis: completedAnalysis(),
-	})
+	stored, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2"))
 	if err != nil {
-		t.Fatalf("SaveAnalysisMessage: %v", err)
+		t.Fatalf("SaveAssistantMessage: %v", err)
 	}
 
-	replay, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-		ID: id, ChatID: chat.ID, Role: chatmodels.RoleAssistant, Analysis: completedAnalysis(),
-	})
+	replay, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+		assistantMessage(chat.ID, id, "grounded answer", " post-1 ", "post-1", "post-2"))
 	if err != nil {
 		t.Fatalf("replay: %v", err)
 	}
@@ -53,24 +34,15 @@ func TestAnalysisReplayNormalisesTheBsonShapes(t *testing.T) {
 	}
 }
 
-func TestAnalysisReplayRejectsEachChangedField(t *testing.T) {
-	for name, change := range map[string]func(*chatmodels.Analysis){
-		"state": func(a *chatmodels.Analysis) { a.State = chatmodels.StateFailed },
-		"model": func(a *chatmodels.Analysis) { a.Model = chatmodels.ModelFlare },
-		"source message": func(a *chatmodels.Analysis) {
-			a.SourceMessageID = "another-source"
+func TestAssistantReplayRejectsEachChangedField(t *testing.T) {
+	for name, change := range map[string]func(*chatmodels.Message){
+		"content":   func(m *chatmodels.Message) { m.Content = "another answer" },
+		"role":      func(m *chatmodels.Message) { m.Role = chatmodels.RoleUser },
+		"citations": func(m *chatmodels.Message) { m.CitedPostIDs = []string{"post-9"} },
+		"reordered citations": func(m *chatmodels.Message) {
+			m.CitedPostIDs = []string{"post-2", "post-1"}
 		},
-		"error": func(a *chatmodels.Analysis) { a.Error = "inference timeout" },
-		"label": func(a *chatmodels.Analysis) { a.Result.Label = chatmodels.LabelHuman },
-		"confidence": func(a *chatmodels.Analysis) {
-			a.Result.Confidence = 0.1
-		},
-		"scores": func(a *chatmodels.Analysis) { a.Result.Scores = chatmodels.Scores{AI: 0.1, Human: 0.9} },
-		"highlights": func(a *chatmodels.Analysis) {
-			a.Result.Highlights = []chatmodels.Highlight{{CharStart: 9, CharEnd: 12, Label: chatmodels.LabelHuman}}
-		},
-		"raw":            func(a *chatmodels.Analysis) { a.Result.Raw["doc"] = map[string]any{"verdict": "human"} },
-		"missing result": func(a *chatmodels.Analysis) { a.Result = nil },
+		"dropped citations": func(m *chatmodels.Message) { m.CitedPostIDs = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := newRepository(t)
@@ -78,17 +50,14 @@ func TestAnalysisReplayRejectsEachChangedField(t *testing.T) {
 			chat := createChat(t, repo, ownerID, "thread")
 			id := uuid.NewString()
 
-			if _, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-				ID: id, ChatID: chat.ID, Role: chatmodels.RoleAssistant, Analysis: completedAnalysis(),
-			}); err != nil {
-				t.Fatalf("SaveAnalysisMessage: %v", err)
+			if _, err := repo.SaveAssistantMessage(testContext(t), ownerID,
+				assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")); err != nil {
+				t.Fatalf("SaveAssistantMessage: %v", err)
 			}
 
-			incoming := completedAnalysis()
-			change(incoming)
-			_, err := repo.SaveAnalysisMessage(testContext(t), ownerID, chatmodels.Message{
-				ID: id, ChatID: chat.ID, Role: chatmodels.RoleAssistant, Analysis: incoming,
-			})
+			incoming := assistantMessage(chat.ID, id, "grounded answer", "post-1", "post-2")
+			change(&incoming)
+			_, err := repo.SaveAssistantMessage(testContext(t), ownerID, incoming)
 			assertErrorIs(t, err, models.ErrConflict)
 		})
 	}
