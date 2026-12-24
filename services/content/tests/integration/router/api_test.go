@@ -1,19 +1,19 @@
 package router_test
 
 import (
+	"bytes"
 	"context"
-	"errors"
-	"go.uber.org/zap"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-	"connectrpc.com/grpchealth"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
+	"github.com/kunalPisolkar24/topos/services/content/graph"
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
@@ -28,8 +28,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
-	chatv1 "github.com/kunalPisolkar24/topos/services/content/proto/chats"
-	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
@@ -45,432 +43,507 @@ func TestMain(m *testing.M) {
 }
 
 type stack struct {
-	client  chatv1connect.ChatServiceClient
 	http    *http.Client
 	baseURL string
+}
+
+type gqlEnvelope struct {
+	Data   json.RawMessage `json:"data"`
+	Errors []struct {
+		Message    string         `json:"message"`
+		Extensions map[string]any `json:"extensions"`
+	} `json:"errors"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e gqlEnvelope) errCode() string {
+	if len(e.Errors) > 0 {
+		code, _ := e.Errors[0].Extensions["code"].(string)
+		return code
+	}
+	return e.Code
+}
+
+func (s *stack) post(t *testing.T, apiKey, ownerID, query string, variables map[string]any) (int, gqlEnvelope) {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"query": query, "variables": variables})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, s.baseURL+"/graphql", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if apiKey != "" {
+		req.Header.Set("x-api-key", apiKey)
+	}
+	if ownerID != "" {
+		req.Header.Set("x-user-id", ownerID)
+	}
+	resp, err := s.http.Do(req)
+	if err != nil {
+		t.Fatalf("post graphql: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var env gqlEnvelope
+	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
+		t.Fatalf("decode (status %d): %v", resp.StatusCode, err)
+	}
+	return resp.StatusCode, env
+}
+
+func (s *stack) authed(t *testing.T, ownerID, query string, variables map[string]any) gqlEnvelope {
+	t.Helper()
+	_, env := s.post(t, testAPIKey, ownerID, query, variables)
+	return env
+}
+
+// mustData asserts the call carried no GraphQL errors; callers decode
+// env.Data into their own shape afterwards.
+func mustData(t *testing.T, env gqlEnvelope) {
+	t.Helper()
+	if len(env.Errors) > 0 {
+		t.Fatalf("graphql errors = %+v", env.Errors)
+	}
+}
+
+const (
+	createChatMutation = `mutation($initialMessage: String!) { createChat(initialMessage: $initialMessage) { id title createdAt updatedAt } }`
+	chatQuery          = `query($id: ID!) { chat(id: $id) { id title messages { id chatId role content citedPostIds createdAt } nextCursor } }`
+	chatsQuery         = `query { chats { chats { id title updatedAt } nextCursor } }`
+	renameMutation     = `mutation($id: ID!, $title: String!) { renameChat(id: $id, title: $title) { id title updatedAt } }`
+	deleteMutation     = `mutation($id: ID!) { deleteChat(id: $id) }`
+	historyQuery       = `query($chatId: ID!, $cursor: String, $limit: Int) { chatHistory(chatId: $chatId, cursor: $cursor, limit: $limit) { messages { id content } nextCursor } }`
+)
+
+func (s *stack) createChat(t *testing.T, ownerID, initialMessage string) string {
+	t.Helper()
+	env := s.authed(t, ownerID, createChatMutation, map[string]any{"initialMessage": initialMessage})
+	var out struct {
+		CreateChat struct {
+			ID string `json:"id"`
+		} `json:"createChat"`
+	}
+	if len(env.Errors) > 0 {
+		t.Fatalf("createChat errors = %+v", env.Errors)
+	}
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	return out.CreateChat.ID
 }
 
 func TestAMissingAPIKeyIsRejected(t *testing.T) {
 	stack := newStack(t)
 
-	req := connect.NewRequest(&chatv1.ListChatsRequest{})
-	req.Header().Set("x-user-id", owner())
-
-	_, err := stack.client.ListChats(context.Background(), req)
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("ListChats code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
+	status, env := stack.post(t, "", owner(), chatsQuery, nil)
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", status, http.StatusUnauthorized)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 
 func TestAWrongAPIKeyIsRejected(t *testing.T) {
 	stack := newStack(t)
 
-	req := connect.NewRequest(&chatv1.ListChatsRequest{})
-	req.Header().Set("x-api-key", "wrong-key-0123456789abcd")
-	req.Header().Set("x-user-id", owner())
-
-	_, err := stack.client.ListChats(context.Background(), req)
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("ListChats code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
+	status, env := stack.post(t, "wrong-key-0123456789abcd", owner(), chatsQuery, nil)
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", status, http.StatusUnauthorized)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 
 func TestAMissingUserIDIsRejected(t *testing.T) {
 	stack := newStack(t)
 
-	req := connect.NewRequest(&chatv1.ListChatsRequest{})
-	req.Header().Set("x-api-key", testAPIKey)
-
-	_, err := stack.client.ListChats(context.Background(), req)
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("ListChats code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
+	status, env := stack.post(t, testAPIKey, "", chatsQuery, nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d", status, http.StatusOK)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 
 func TestTheChatLifecycleOverTheWire(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
 
-	created, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "who wrote the retry logic"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
+	type chatShape struct {
+		ID       string `json:"id"`
+		Title    string `json:"title"`
+		Messages []struct {
+			Content string `json:"content"`
+		} `json:"messages"`
 	}
-	if created.Msg.Id == "" {
+	env := stack.authed(t, ownerID, createChatMutation, map[string]any{"initialMessage": "who wrote the retry logic"})
+	var created struct {
+		CreateChat chatShape `json:"createChat"`
+	}
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &created); err != nil {
+		t.Fatalf("decode createChat: %v", err)
+	}
+	if created.CreateChat.ID == "" {
 		t.Fatal("chat id is empty, want a server-generated id")
 	}
-	if created.Msg.Title != "who wrote the retry logic" {
-		t.Errorf("title = %q, want the derived first message", created.Msg.Title)
+	if created.CreateChat.Title != "who wrote the retry logic" {
+		t.Errorf("title = %q, want the derived first message", created.CreateChat.Title)
+	}
+	chatID := created.CreateChat.ID
+
+	env = stack.authed(t, ownerID, chatQuery, map[string]any{"id": chatID})
+	var fetched struct {
+		Chat chatShape `json:"chat"`
+	}
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &fetched); err != nil {
+		t.Fatalf("decode chat: %v", err)
+	}
+	if fetched.Chat.Title != created.CreateChat.Title {
+		t.Errorf("title = %q, want %q", fetched.Chat.Title, created.CreateChat.Title)
+	}
+	if len(fetched.Chat.Messages) != 1 {
+		t.Fatalf("messages = %d, want the first message", len(fetched.Chat.Messages))
+	}
+	if fetched.Chat.Messages[0].Content != "who wrote the retry logic" {
+		t.Errorf("content = %q, want the initial message", fetched.Chat.Messages[0].Content)
 	}
 
-	fetched, err := stack.client.GetChat(ctx, request(ownerID, &chatv1.GetChatRequest{ChatId: created.Msg.Id}))
-	if err != nil {
-		t.Fatalf("GetChat: %v", err)
+	env = stack.authed(t, ownerID, chatsQuery, nil)
+	var listed struct {
+		Chats struct {
+			Chats []chatShape `json:"chats"`
+		} `json:"chats"`
 	}
-	if fetched.Msg.Title != created.Msg.Title {
-		t.Errorf("title = %q, want %q", fetched.Msg.Title, created.Msg.Title)
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &listed); err != nil {
+		t.Fatalf("decode chats: %v", err)
 	}
-	if len(fetched.Msg.Messages) != 1 {
-		t.Fatalf("messages = %d, want the first message", len(fetched.Msg.Messages))
-	}
-	if fetched.Msg.Messages[0].Content != "who wrote the retry logic" {
-		t.Errorf("content = %q, want the initial message", fetched.Msg.Messages[0].Content)
-	}
-
-	listed, err := stack.client.ListChats(ctx, request(ownerID, &chatv1.ListChatsRequest{}))
-	if err != nil {
-		t.Fatalf("ListChats: %v", err)
-	}
-	if len(listed.Msg.Chats) != 1 || listed.Msg.Chats[0].Id != created.Msg.Id {
-		t.Fatalf("chats = %+v, want the created chat", listed.Msg.Chats)
+	if len(listed.Chats.Chats) != 1 || listed.Chats.Chats[0].ID != chatID {
+		t.Fatalf("chats = %+v, want the created chat", listed.Chats.Chats)
 	}
 
-	renamed, err := stack.client.RenameChat(ctx, request(ownerID, &chatv1.RenameChatRequest{ChatId: created.Msg.Id, Title: "a clearer title"}))
-	if err != nil {
-		t.Fatalf("RenameChat: %v", err)
+	env = stack.authed(t, ownerID, renameMutation, map[string]any{"id": chatID, "title": "a clearer title"})
+	var renamed struct {
+		RenameChat chatShape `json:"renameChat"`
 	}
-	if renamed.Msg.Title != "a clearer title" {
-		t.Errorf("title = %q, want %q", renamed.Msg.Title, "a clearer title")
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &renamed); err != nil {
+		t.Fatalf("decode renameChat: %v", err)
+	}
+	if renamed.RenameChat.Title != "a clearer title" {
+		t.Errorf("title = %q, want %q", renamed.RenameChat.Title, "a clearer title")
 	}
 
-	if _, err := stack.client.DeleteChat(ctx, request(ownerID, &chatv1.DeleteChatRequest{ChatId: created.Msg.Id})); err != nil {
-		t.Fatalf("DeleteChat: %v", err)
+	for attempt := 1; attempt <= 2; attempt++ {
+		env := stack.authed(t, ownerID, deleteMutation, map[string]any{"id": chatID})
+		var out struct {
+			DeleteChat bool `json:"deleteChat"`
+		}
+		mustData(t, env)
+		if err := json.Unmarshal(env.Data, &out); err != nil {
+			t.Fatalf("decode deleteChat attempt %d: %v", attempt, err)
+		}
+		if !out.DeleteChat {
+			t.Fatalf("deleteChat attempt %d = false, want true", attempt)
+		}
 	}
-	if _, err := stack.client.DeleteChat(ctx, request(ownerID, &chatv1.DeleteChatRequest{ChatId: created.Msg.Id})); err != nil {
-		t.Fatalf("the second DeleteChat: %v", err)
+
+	env = stack.authed(t, ownerID, chatQuery, map[string]any{"id": chatID})
+	if env.errCode() != "NOT_FOUND" {
+		t.Fatalf("chat after the delete code = %q, want NOT_FOUND", env.errCode())
 	}
-	_, err = stack.client.GetChat(ctx, request(ownerID, &chatv1.GetChatRequest{ChatId: created.Msg.Id}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("GetChat after the delete code = %v, want %v", connect.CodeOf(err), connect.CodeNotFound)
-	}
+}
+
+const saveUserMutation = `mutation($input: SaveUserMessageInput!) { saveUserMessage(input: $input) { id chatId role content citedPostIds createdAt } }`
+const saveAssistantMutation = `mutation($input: SaveAssistantMessageInput!) { saveAssistantMessage(input: $input) { id chatId role content citedPostIds createdAt } }`
+
+type messageShape struct {
+	ID           string   `json:"id"`
+	ChatID       string   `json:"chatId"`
+	Role         string   `json:"role"`
+	Content      string   `json:"content"`
+	CitedPostIds []string `json:"citedPostIds"`
 }
 
 func TestSaveUserMessageIsInsertOnly(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
-
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
+	chatID := stack.createChat(t, ownerID, "a question")
 	messageID := uuid.NewString()
 
-	saved, err := stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: messageID,
-		Content:   "the original",
-	}))
-	if err != nil {
-		t.Fatalf("SaveUserMessage: %v", err)
+	env := stack.authed(t, ownerID, saveUserMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": messageID, "content": "the original"},
+	})
+	var saved struct {
+		SaveUserMessage messageShape `json:"saveUserMessage"`
 	}
-	if saved.Msg.Content != "the original" {
-		t.Errorf("content = %q, want %q", saved.Msg.Content, "the original")
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &saved); err != nil {
+		t.Fatalf("decode saveUserMessage: %v", err)
+	}
+	if saved.SaveUserMessage.Content != "the original" {
+		t.Errorf("content = %q, want %q", saved.SaveUserMessage.Content, "the original")
 	}
 
-	replay, err := stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: messageID,
-		Content:   "a different take",
-	}))
-	if err != nil {
-		t.Fatalf("the replayed SaveUserMessage: %v", err)
+	env = stack.authed(t, ownerID, saveUserMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": messageID, "content": "a different take"},
+	})
+	var replay struct {
+		SaveUserMessage messageShape `json:"saveUserMessage"`
 	}
-	if replay.Msg.Content != "the original" {
-		t.Errorf("content = %q, want the stored %q", replay.Msg.Content, "the original")
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &replay); err != nil {
+		t.Fatalf("decode replay: %v", err)
+	}
+	if replay.SaveUserMessage.Content != "the original" {
+		t.Errorf("content = %q, want the stored %q", replay.SaveUserMessage.Content, "the original")
 	}
 }
 
 func TestSaveAssistantMessageRoundTripsCitations(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
-
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
+	chatID := stack.createChat(t, ownerID, "a question")
 	messageID := uuid.NewString()
-
-	saved, err := stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
-		ChatId:       chat.Msg.Id,
-		MessageId:    messageID,
-		Content:      "grounded answer",
-		CitedPostIds: []string{"post-1", "post-2"},
-	}))
-	if err != nil {
-		t.Fatalf("SaveAssistantMessage: %v", err)
-	}
-	if saved.Msg.Role != chatv1.Role_ROLE_ASSISTANT || saved.Msg.Content != "grounded answer" {
-		t.Fatalf("message = %+v, want the assistant answer", saved.Msg)
-	}
-	if len(saved.Msg.CitedPostIds) != 2 || saved.Msg.CitedPostIds[1] != "post-2" {
-		t.Errorf("citations = %v, want the stored citations", saved.Msg.CitedPostIds)
+	input := map[string]any{
+		"chatId": chatID, "messageId": messageID, "content": "grounded answer",
+		"citedPostIds": []string{"post-1", "post-2"},
 	}
 
-	// An identical replay under the same id returns the stored message.
-	replayed, err := stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
-		ChatId:       chat.Msg.Id,
-		MessageId:    messageID,
-		Content:      "grounded answer",
-		CitedPostIds: []string{"post-1", "post-2"},
-	}))
-	if err != nil {
-		t.Fatalf("SaveAssistantMessage replay: %v", err)
+	env := stack.authed(t, ownerID, saveAssistantMutation, map[string]any{"input": input})
+	var saved struct {
+		SaveAssistantMessage messageShape `json:"saveAssistantMessage"`
 	}
-	if replayed.Msg.Id != messageID {
-		t.Errorf("replayed id = %q, want %q", replayed.Msg.Id, messageID)
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &saved); err != nil {
+		t.Fatalf("decode saveAssistantMessage: %v", err)
+	}
+	if saved.SaveAssistantMessage.Role != "ASSISTANT" || saved.SaveAssistantMessage.Content != "grounded answer" {
+		t.Fatalf("message = %+v, want the assistant answer", saved.SaveAssistantMessage)
+	}
+	if len(saved.SaveAssistantMessage.CitedPostIds) != 2 || saved.SaveAssistantMessage.CitedPostIds[1] != "post-2" {
+		t.Errorf("citations = %v, want the stored citations", saved.SaveAssistantMessage.CitedPostIds)
+	}
+
+	env = stack.authed(t, ownerID, saveAssistantMutation, map[string]any{"input": input})
+	var replayed struct {
+		SaveAssistantMessage messageShape `json:"saveAssistantMessage"`
+	}
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &replayed); err != nil {
+		t.Fatalf("decode replay: %v", err)
+	}
+	if replayed.SaveAssistantMessage.ID != messageID {
+		t.Errorf("replayed id = %q, want %q", replayed.SaveAssistantMessage.ID, messageID)
 	}
 }
 
 func TestSaveAssistantMessageRejectsAConflictingReplay(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
-
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
+	chatID := stack.createChat(t, ownerID, "a question")
 	messageID := uuid.NewString()
 
-	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
-		ChatId:       chat.Msg.Id,
-		MessageId:    messageID,
-		Content:      "first answer",
-		CitedPostIds: []string{"post-1"},
-	}))
-	if err != nil {
-		t.Fatalf("SaveAssistantMessage: %v", err)
-	}
+	env := stack.authed(t, ownerID, saveAssistantMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": messageID, "content": "first answer", "citedPostIds": []string{"post-1"}},
+	})
+	mustData(t, env)
 
-	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
-		ChatId:       chat.Msg.Id,
-		MessageId:    messageID,
-		Content:      "different answer",
-		CitedPostIds: []string{"post-1"},
-	}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("SaveAssistantMessage code = %v, want %v", connect.CodeOf(err), connect.CodeFailedPrecondition)
+	env = stack.authed(t, ownerID, saveAssistantMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": messageID, "content": "different answer", "citedPostIds": []string{"post-1"}},
+	})
+	if env.errCode() != "FAILED_PRECONDITION" {
+		t.Fatalf("code = %q, want FAILED_PRECONDITION", env.errCode())
 	}
 }
 
 func TestSaveAssistantMessageRejectsAnEmptyAnswer(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
+	chatID := stack.createChat(t, ownerID, "a question")
 
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
-
-	_, err = stack.client.SaveAssistantMessage(ctx, request(ownerID, &chatv1.SaveAssistantMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: uuid.NewString(),
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("SaveAssistantMessage code = %v, want %v", connect.CodeOf(err), connect.CodeInvalidArgument)
+	env := stack.authed(t, ownerID, saveAssistantMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": uuid.NewString(), "content": ""},
+	})
+	if env.errCode() != "INVALID_ARGUMENT" {
+		t.Fatalf("code = %q, want INVALID_ARGUMENT", env.errCode())
 	}
 }
 
 func TestGetChatHistoryPagesByCursor(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
+	chatID := stack.createChat(t, ownerID, "the first message")
 
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "the first message"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
 	for range 4 {
-		if _, err := stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-			ChatId:    chat.Msg.Id,
-			MessageId: uuid.NewString(),
-			Content:   "another message",
-		})); err != nil {
-			t.Fatalf("SaveUserMessage: %v", err)
-		}
+		env := stack.authed(t, ownerID, saveUserMutation, map[string]any{
+			"input": map[string]any{"chatId": chatID, "messageId": uuid.NewString(), "content": "another message"},
+		})
+		mustData(t, env)
 	}
 
-	first, err := stack.client.GetChatHistory(ctx, request(ownerID, &chatv1.GetChatHistoryRequest{ChatId: chat.Msg.Id, Limit: 2}))
-	if err != nil {
-		t.Fatalf("GetChatHistory: %v", err)
+	page := func(cursor string) (count int, next *string) {
+		vars := map[string]any{"chatId": chatID, "limit": 2}
+		if cursor != "" {
+			vars["cursor"] = cursor
+		}
+		env := stack.authed(t, ownerID, historyQuery, vars)
+		var out struct {
+			ChatHistory struct {
+				Messages   []messageShape `json:"messages"`
+				NextCursor *string        `json:"nextCursor"`
+			} `json:"chatHistory"`
+		}
+		mustData(t, env)
+		if err := json.Unmarshal(env.Data, &out); err != nil {
+			t.Fatalf("decode chatHistory: %v", err)
+		}
+		return len(out.ChatHistory.Messages), out.ChatHistory.NextCursor
 	}
-	if len(first.Msg.Messages) != 2 {
-		t.Fatalf("first page = %d messages, want 2", len(first.Msg.Messages))
+
+	count, next := page("")
+	if count != 2 {
+		t.Fatalf("first page = %d messages, want 2", count)
 	}
-	if first.Msg.NextCursor == "" {
+	if next == nil || *next == "" {
 		t.Fatal("next cursor is empty, want the next page boundary")
 	}
 
-	second, err := stack.client.GetChatHistory(ctx, request(ownerID, &chatv1.GetChatHistoryRequest{
-		ChatId: chat.Msg.Id,
-		Cursor: first.Msg.NextCursor,
-		Limit:  2,
-	}))
-	if err != nil {
-		t.Fatalf("GetChatHistory: %v", err)
+	count, next = page(*next)
+	if count != 2 {
+		t.Fatalf("second page = %d messages, want 2", count)
 	}
-	if len(second.Msg.Messages) != 2 {
-		t.Fatalf("second page = %d messages, want 2", len(second.Msg.Messages))
+	if next == nil || *next == "" {
+		t.Fatal("next cursor is empty, want the next page boundary")
 	}
 
-	last, err := stack.client.GetChatHistory(ctx, request(ownerID, &chatv1.GetChatHistoryRequest{
-		ChatId: chat.Msg.Id,
-		Cursor: second.Msg.NextCursor,
-		Limit:  2,
-	}))
-	if err != nil {
-		t.Fatalf("GetChatHistory: %v", err)
+	count, next = page(*next)
+	if count != 1 {
+		t.Fatalf("last page = %d messages, want 1", count)
 	}
-	if len(last.Msg.Messages) != 1 {
-		t.Fatalf("last page = %d messages, want 1", len(last.Msg.Messages))
-	}
-	if last.Msg.NextCursor != "" {
-		t.Errorf("next cursor = %q, want it empty at the end of history", last.Msg.NextCursor)
+	if next != nil {
+		t.Errorf("next cursor = %q, want null at the end of history", *next)
 	}
 }
 
 func TestAHistoryCursorFromAnotherChatIsRejected(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
+	first := stack.createChat(t, ownerID, "the first message")
+	second := stack.createChat(t, ownerID, "the second message")
 
-	first, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "the first message"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
-	second, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "the second message"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
-	if _, err := stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-		ChatId:    first.Msg.Id,
-		MessageId: uuid.NewString(),
-		Content:   "another message",
-	})); err != nil {
-		t.Fatalf("SaveUserMessage: %v", err)
-	}
+	env := stack.authed(t, ownerID, saveUserMutation, map[string]any{
+		"input": map[string]any{"chatId": first, "messageId": uuid.NewString(), "content": "another message"},
+	})
+	mustData(t, env)
 
-	page, err := stack.client.GetChatHistory(ctx, request(ownerID, &chatv1.GetChatHistoryRequest{ChatId: first.Msg.Id, Limit: 1}))
-	if err != nil {
-		t.Fatalf("GetChatHistory: %v", err)
+	env = stack.authed(t, ownerID, historyQuery, map[string]any{"chatId": first, "limit": 1})
+	var page struct {
+		ChatHistory struct {
+			NextCursor *string `json:"nextCursor"`
+		} `json:"chatHistory"`
 	}
-	if page.Msg.NextCursor == "" {
+	mustData(t, env)
+	if err := json.Unmarshal(env.Data, &page); err != nil {
+		t.Fatalf("decode chatHistory: %v", err)
+	}
+	if page.ChatHistory.NextCursor == nil || *page.ChatHistory.NextCursor == "" {
 		t.Fatal("next cursor is empty, want the next page boundary")
 	}
 
-	_, err = stack.client.GetChatHistory(ctx, request(ownerID, &chatv1.GetChatHistoryRequest{
-		ChatId: second.Msg.Id,
-		Cursor: page.Msg.NextCursor,
-		Limit:  10,
-	}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("GetChatHistory code = %v, want %v", connect.CodeOf(err), connect.CodeInvalidArgument)
+	env = stack.authed(t, ownerID, historyQuery, map[string]any{
+		"chatId": second, "cursor": *page.ChatHistory.NextCursor, "limit": 10,
+	})
+	if env.errCode() != "INVALID_ARGUMENT" {
+		t.Fatalf("code = %q, want INVALID_ARGUMENT", env.errCode())
 	}
 }
 
 func TestAnotherOwnersChatIsNotFound(t *testing.T) {
 	stack := newStack(t)
 	ownerID := owner()
-	ctx := context.Background()
-
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "private"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
+	chatID := stack.createChat(t, ownerID, "private")
 	other := owner()
 
-	_, err = stack.client.GetChat(ctx, request(other, &chatv1.GetChatRequest{ChatId: chat.Msg.Id}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("GetChat code = %v, want %v", connect.CodeOf(err), connect.CodeNotFound)
+	calls := map[string]struct {
+		query string
+		vars  map[string]any
+	}{
+		"chat":            {chatQuery, map[string]any{"id": chatID}},
+		"renameChat":      {renameMutation, map[string]any{"id": chatID, "title": "hijacked"}},
+		"deleteChat":      {deleteMutation, map[string]any{"id": chatID}},
+		"saveUserMessage": {saveUserMutation, map[string]any{"input": map[string]any{"chatId": chatID, "messageId": uuid.NewString(), "content": "hello"}}},
+	}
+	for name, c := range calls {
+		env := stack.authed(t, other, c.query, c.vars)
+		if env.errCode() != "NOT_FOUND" {
+			t.Errorf("%s code = %q, want NOT_FOUND", name, env.errCode())
+		}
 	}
 
-	_, err = stack.client.RenameChat(ctx, request(other, &chatv1.RenameChatRequest{ChatId: chat.Msg.Id, Title: "hijacked"}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("RenameChat code = %v, want %v", connect.CodeOf(err), connect.CodeNotFound)
-	}
-
-	_, err = stack.client.DeleteChat(ctx, request(other, &chatv1.DeleteChatRequest{ChatId: chat.Msg.Id}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("DeleteChat code = %v, want %v", connect.CodeOf(err), connect.CodeNotFound)
-	}
-
-	_, err = stack.client.SaveUserMessage(ctx, request(other, &chatv1.SaveUserMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: uuid.NewString(),
-		Content:   "hello",
-	}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("SaveUserMessage code = %v, want %v", connect.CodeOf(err), connect.CodeNotFound)
-	}
-
-	_, err = stack.client.GetChat(ctx, request(ownerID, &chatv1.GetChatRequest{ChatId: chat.Msg.Id}))
-	if err != nil {
-		t.Fatalf("GetChat after the rejected writes: %v", err)
-	}
+	env := stack.authed(t, ownerID, chatQuery, map[string]any{"id": chatID})
+	mustData(t, env)
 }
 
 func TestTheCreateBudgetIsEnforced(t *testing.T) {
 	stack := newStackWith(t, 2, defaultWrite)
 	ownerID := owner()
-	ctx := context.Background()
 
 	for attempt := 1; attempt <= 2; attempt++ {
-		if _, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"})); err != nil {
-			t.Fatalf("CreateChat %d: %v", attempt, err)
-		}
+		env := stack.authed(t, ownerID, createChatMutation, map[string]any{"initialMessage": "a question"})
+		mustData(t, env)
 	}
 
-	_, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "one too many"}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("CreateChat code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+	env := stack.authed(t, ownerID, createChatMutation, map[string]any{"initialMessage": "one too many"})
+	if env.errCode() != "RATE_LIMITED" {
+		t.Fatalf("code = %q, want RATE_LIMITED", env.errCode())
 	}
-
-	var connectErr *connect.Error
-	if !errors.As(err, &connectErr) {
-		t.Fatalf("err = %v, want a connect error", err)
+	if len(env.Errors) == 0 {
+		t.Fatal("no graphql errors, want the refusal")
 	}
-	meta := connectErr.Meta()
-	if meta.Get("x-ratelimit-limit") != "2" {
-		t.Errorf("x-ratelimit-limit = %q, want %q", meta.Get("x-ratelimit-limit"), "2")
+	ext := env.Errors[0].Extensions
+	if got := ext["limit"]; got != float64(2) {
+		t.Errorf("limit = %v, want 2", got)
 	}
-	if meta.Get("x-ratelimit-remaining") != "0" {
-		t.Errorf("x-ratelimit-remaining = %q, want %q", meta.Get("x-ratelimit-remaining"), "0")
+	if got := ext["remaining"]; got != float64(0) {
+		t.Errorf("remaining = %v, want 0", got)
 	}
-	if meta.Get("retry-after-ms") == "" {
-		t.Error("retry-after-ms is empty, want the window hint")
+	if _, ok := ext["retryAfterMs"]; !ok {
+		t.Error("retryAfterMs is missing, want the window hint")
+	}
+	if got := ext["scope"]; got != "create" {
+		t.Errorf("scope = %v, want create", got)
 	}
 }
 
 func TestEachScopeDrawsFromItsOwnBudget(t *testing.T) {
 	stack := newStackWith(t, 1, 1)
 	ownerID := owner()
-	ctx := context.Background()
+	chatID := stack.createChat(t, ownerID, "a question")
 
-	chat, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
-	if _, err := stack.client.CreateChat(ctx, request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "one too many"})); connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("the second CreateChat code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+	env := stack.authed(t, ownerID, createChatMutation, map[string]any{"initialMessage": "one too many"})
+	if env.errCode() != "RATE_LIMITED" {
+		t.Fatalf("the second createChat code = %q, want RATE_LIMITED", env.errCode())
 	}
 
-	if _, err := stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: uuid.NewString(),
-		Content:   "hello",
-	})); err != nil {
-		t.Fatalf("SaveUserMessage: %v", err)
-	}
-	_, err = stack.client.SaveUserMessage(ctx, request(ownerID, &chatv1.SaveUserMessageRequest{
-		ChatId:    chat.Msg.Id,
-		MessageId: uuid.NewString(),
-		Content:   "one too many",
-	}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("the second SaveUserMessage code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+	env = stack.authed(t, ownerID, saveUserMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": uuid.NewString(), "content": "hello"},
+	})
+	mustData(t, env)
+
+	env = stack.authed(t, ownerID, saveUserMutation, map[string]any{
+		"input": map[string]any{"chatId": chatID, "messageId": uuid.NewString(), "content": "one too many"},
+	})
+	if env.errCode() != "RATE_LIMITED" {
+		t.Fatalf("the second saveUserMessage code = %q, want RATE_LIMITED", env.errCode())
 	}
 }
 
@@ -482,23 +555,10 @@ func TestTheProbesServe(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("GET %s status = %d, want %d", path, resp.StatusCode, http.StatusOK)
 		}
-	}
-}
-
-func TestTheHealthCheckAdvertisesTheService(t *testing.T) {
-	stack := newStack(t)
-
-	client := grpchealth.NewClient(stack.http, stack.baseURL)
-	resp, err := client.Check(context.Background(), &grpchealth.CheckRequest{Service: "chats.v1.ChatService"})
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if resp.Status != grpchealth.StatusServing {
-		t.Fatalf("health status = %v, want %v", resp.Status, grpchealth.StatusServing)
 	}
 }
 
@@ -518,24 +578,13 @@ func TestAMongoOutageAnswersUnavailable(t *testing.T) {
 
 	stack := newStackWithMongo(t, fixture.URI)
 	ownerID := owner()
-
-	chat, err := stack.client.CreateChat(context.Background(), request(ownerID, &chatv1.CreateChatRequest{InitialMessage: "a question"}))
-	if err != nil {
-		t.Fatalf("CreateChat: %v", err)
-	}
+	chatID := stack.createChat(t, ownerID, "a question")
 	fixture.Stop(t)
 
-	_, err = stack.client.GetChat(context.Background(), request(ownerID, &chatv1.GetChatRequest{ChatId: chat.Msg.Id}))
-	if connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("GetChat code = %v, want %v", connect.CodeOf(err), connect.CodeUnavailable)
+	env := stack.authed(t, ownerID, chatQuery, map[string]any{"id": chatID})
+	if env.errCode() != "UNAVAILABLE" {
+		t.Fatalf("chat code = %q, want UNAVAILABLE", env.errCode())
 	}
-}
-
-func request[T any](ownerID string, msg *T) *connect.Request[T] {
-	req := connect.NewRequest(msg)
-	req.Header().Set("x-api-key", testAPIKey)
-	req.Header().Set("x-user-id", ownerID)
-	return req
 }
 
 func newStack(t *testing.T) *stack {
@@ -607,11 +656,12 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: repo, Config: decorator.Config{Store: store.NewRedis(cacheClient.Raw()), Locker: lock.NewRedis(cacheClient.Raw()), Flights: coalescer.NewFlightGroup(), Policy: lock.NewPolicy(10 * time.Second), QueryTimeout: 3 * time.Second, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}})
 	service := chatservice.NewChatService(chatservice.ChatDependencies{Chats: cached})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
-	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, Chats: service, APIKey: cfg.APIKey, RateLimiter: limiter.NewRedis(cacheClient.Raw()), Limits: limits, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
+	rateLimiter := ratelimit.NewRateLimiter(limiter.NewRedis(cacheClient.Raw()), limits, zap.NewNop(), observability.NullTelemetry{})
+	gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: observability.NullTelemetry{}})
+	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, GraphQL: gql, APIKey: cfg.APIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 
 	return &stack{
-		client:  chatv1connect.NewChatServiceClient(srv.Client(), srv.URL),
 		http:    srv.Client(),
 		baseURL: srv.URL,
 	}

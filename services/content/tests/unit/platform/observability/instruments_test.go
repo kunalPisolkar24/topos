@@ -131,8 +131,8 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
 
-	tel.RecordRPC("/chats.v1.ChatService/GetChat", observability.RPCStatusOK, 12*time.Millisecond)
-	tel.RecordRPC("/chats.v1.ChatService/DeleteChat", observability.RPCStatus("not_found"), 4*time.Millisecond)
+	tel.RecordRPC("Query.chat", observability.RPCStatusOK, 12*time.Millisecond)
+	tel.RecordRPC("Mutation.deleteChat", observability.RPCStatus("not_found"), 4*time.Millisecond)
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheHit, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreNotFound, 3*time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
@@ -166,11 +166,11 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 
 	points := metricPoints(t, receiver.payloads("/v1/metrics"))
 	assertPoint(t, points, otelobs.InstrumentRPCRequests,
-		map[string]string{"procedure": "GetChat", "code": "ok"}, 1)
+		map[string]string{"procedure": "Query.chat", "code": "ok"}, 1)
 	assertPoint(t, points, otelobs.InstrumentRPCRequests,
-		map[string]string{"procedure": "DeleteChat", "code": "not_found"}, 1)
+		map[string]string{"procedure": "Mutation.deleteChat", "code": "not_found"}, 1)
 	assertPoint(t, points, otelobs.InstrumentRPCErrors,
-		map[string]string{"procedure": "DeleteChat", "code": "not_found"}, 1)
+		map[string]string{"procedure": "Mutation.deleteChat", "code": "not_found"}, 1)
 	assertPoint(t, points, otelobs.InstrumentCacheOperations,
 		map[string]string{"operation": "chat", "result": "hit"}, 1)
 	assertPoint(t, points, otelobs.InstrumentDatastoreOperations,
@@ -191,9 +191,9 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
 
-	_, end := tel.TrackRPC(context.Background(), "/chats.v1.ChatService/GetChat")
+	_, end := tel.TrackRPC(context.Background(), "Query.chat")
 	end(observability.RPCStatusOK)
-	_, failed := tel.TrackRPC(context.Background(), "/chats.v1.ChatService/DeleteChat")
+	_, failed := tel.TrackRPC(context.Background(), "Mutation.deleteChat")
 	failed(observability.RPCStatus("not_found"))
 
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -206,9 +206,9 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	var served, failedSpan *spanRecord
 	for index := range spans {
 		switch spans[index].name {
-		case "chats.v1.ChatService/GetChat":
+		case "Query.chat":
 			served = &spans[index]
-		case "chats.v1.ChatService/DeleteChat":
+		case "Mutation.deleteChat":
 			failedSpan = &spans[index]
 		}
 	}
@@ -217,8 +217,8 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"rpc.system":  "graphql",
-		"rpc.service": "chats.v1.ChatService",
-		"rpc.method":  "GetChat",
+		"rpc.service": "Query",
+		"rpc.method":  "Query.chat",
 	} {
 		if served.attributes[key] != want {
 			t.Errorf("span %s = %q, want %q", key, served.attributes[key], want)

@@ -96,7 +96,6 @@ func newRepository(ctx context.Context, dbClient *db.Client, obs observability.T
 func newHTTPServer(cfg config.Config, handler http.Handler) *http.Server {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
 		Addr:      ":" + strconv.Itoa(cfg.Port),
 		Handler:   handler,

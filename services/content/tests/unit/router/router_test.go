@@ -1,32 +1,74 @@
 package router_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"testing"
-	"time"
 
-	"connectrpc.com/connect"
-	"connectrpc.com/grpchealth"
-	"connectrpc.com/grpcreflect"
 	"go.uber.org/zap"
-	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/descriptorpb"
 
+	"github.com/kunalPisolkar24/topos/services/content/graph"
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
-	"github.com/kunalPisolkar24/topos/services/content/proto/chats"
-	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
 const testAPIKey = "key-0123456789abcdef79"
+
+type gqlEnvelope struct {
+	Data   json.RawMessage `json:"data"`
+	Errors []struct {
+		Message    string         `json:"message"`
+		Extensions map[string]any `json:"extensions"`
+	} `json:"errors"`
+	// REST refusal body (the gin API-key gate answers off-envelope).
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e gqlEnvelope) errCode() string {
+	if len(e.Errors) > 0 {
+		code, _ := e.Errors[0].Extensions["code"].(string)
+		return code
+	}
+	return e.Code
+}
+
+func postGraphQL(t *testing.T, baseURL, query string, variables map[string]any, apiKey, ownerID string) (int, gqlEnvelope) {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"query": query, "variables": variables})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, baseURL+"/graphql", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if apiKey != "" {
+		req.Header.Set("x-api-key", apiKey)
+	}
+	if ownerID != "" {
+		req.Header.Set("x-user-id", ownerID)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("post graphql: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var env gqlEnvelope
+	if err := json.NewDecoder(resp.Body).Decode(&env); err != nil {
+		t.Fatalf("decode (status %d): %v", resp.StatusCode, err)
+	}
+	return resp.StatusCode, env
+}
 
 func newServer(t *testing.T, database db.Database, service testsupport.StubService) *httptest.Server {
 	t.Helper()
@@ -40,147 +82,110 @@ func newServerWithLimiter(t *testing.T, database db.Database, service testsuppor
 
 func newServerWithLogger(t *testing.T, database db.Database, service testsupport.StubService, rateLimiter limiter.Limiter, logger *zap.Logger) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(router.New(router.Dependencies{Database: database, Chats: service, APIKey: testAPIKey, RateLimiter: rateLimiter, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: logger, Telemetry: observability.NullTelemetry{}}))
+	limited := ratelimit.NewRateLimiter(rateLimiter, ratelimit.Limits{Read: 600, Create: 10, Write: 60}, logger, observability.NullTelemetry{})
+	gql := graph.NewServer(graph.NewResolver(service), graph.MiddlewareDeps{RateLimiter: limited, Telemetry: observability.NullTelemetry{}})
+	srv := httptest.NewServer(router.New(router.Dependencies{Database: database, GraphQL: gql, APIKey: testAPIKey, Logger: logger, Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 	return srv
 }
 
-// newH2CServer serves the router the way cmd/api does: HTTP/1.1 and
-// unencrypted HTTP/2 on one listener. Reflection is a bidirectional stream, so
-// it answers only over HTTP/2.
-func newH2CServer(t *testing.T, database db.Database, service testsupport.StubService) *httptest.Server {
-	t.Helper()
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
+const chatQuery = `query($id: ID!) { chat(id: $id) { id title createdAt updatedAt messages { id chatId role content citedPostIds createdAt } nextCursor } }`
 
-	srv := httptest.NewUnstartedServer(router.New(router.Dependencies{Database: database, Chats: service, APIKey: testAPIKey, RateLimiter: testsupport.AllowAllLimiter{}, Limits: ratelimit.Limits{Read: 600, Create: 10, Write: 60}, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
-	srv.Config.Protocols = protocols
-	srv.Start()
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-func h2cClient() *http.Client {
-	protocols := new(http.Protocols)
-	protocols.SetUnencryptedHTTP2(true)
-	return &http.Client{Transport: &http.Transport{Protocols: protocols}}
-}
-
-func TestChatServiceRejectsAnUnauthenticatedCall(t *testing.T) {
+func TestGraphQLRejectsACallWithoutAnAPIKey(t *testing.T) {
 	srv := newServer(t, testsupport.FakeDatabase{}, testsupport.StubService{})
 
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
-
-	_, err := client.GetChat(context.Background(), connect.NewRequest(&chatv1.GetChatRequest{ChatId: "chat-1"}))
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("GetChat code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
+	status, env := postGraphQL(t, srv.URL, chatQuery, map[string]any{"id": "chat-1"}, "", "owner-1")
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", status, http.StatusUnauthorized)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 
-func TestChatServiceRejectsAWrongAPIKey(t *testing.T) {
+func TestGraphQLRejectsAWrongAPIKey(t *testing.T) {
 	srv := newServer(t, testsupport.FakeDatabase{}, testsupport.StubService{})
 
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
-
-	req := connect.NewRequest(&chatv1.GetChatRequest{ChatId: "chat-1"})
-	req.Header().Set("x-api-key", "wrong-key-0123456789abcd")
-	req.Header().Set("x-user-id", "owner-1")
-
-	_, err := client.GetChat(context.Background(), req)
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("GetChat code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
+	status, env := postGraphQL(t, srv.URL, chatQuery, map[string]any{"id": "chat-1"}, "wrong-key-0123456789abcd", "owner-1")
+	if status != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d", status, http.StatusUnauthorized)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 
-func TestChatServiceResolvesTheOwnerFromTheHeader(t *testing.T) {
+func TestGraphQLRejectsACallWithoutAnOwner(t *testing.T) {
+	srv := newServer(t, testsupport.FakeDatabase{}, testsupport.StubService{})
+
+	status, env := postGraphQL(t, srv.URL, chatQuery, map[string]any{"id": "chat-1"}, testAPIKey, "")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d", status, http.StatusOK)
+	}
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("code = %q, want UNAUTHENTICATED (errors=%+v)", env.errCode(), env.Errors)
+	}
+}
+
+func TestGraphQLResolvesTheOwnerFromTheHeader(t *testing.T) {
 	var ownerID string
 	service := testsupport.StubService{
 		GetChatFunc: func(_ context.Context, owner string, chatID string) (chatmodels.Chat, []chatmodels.Message, string, error) {
 			ownerID = owner
-			return chatmodels.Chat{ID: chatID, UserID: owner, Title: "a title"}, nil, "", nil
+			return chatmodels.Chat{ID: chatID, UserID: owner, Title: "a title"}, []chatmodels.Message{{ID: "m1", ChatID: chatID, Role: chatmodels.RoleUser, Content: "hello"}}, "cursor-1", nil
 		},
 	}
 	srv := newServer(t, testsupport.FakeDatabase{}, service)
 
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
-
-	req := connect.NewRequest(&chatv1.GetChatRequest{ChatId: "chat-1"})
-	req.Header().Set("x-api-key", testAPIKey)
-	req.Header().Set("x-user-id", "owner-1")
-
-	resp, err := client.GetChat(context.Background(), req)
-	if err != nil {
-		t.Fatalf("GetChat: %v", err)
+	status, env := postGraphQL(t, srv.URL, chatQuery, map[string]any{"id": "chat-1"}, testAPIKey, "owner-1")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	if len(env.Errors) > 0 {
+		t.Fatalf("errors = %+v", env.Errors)
 	}
 	if ownerID != "owner-1" {
 		t.Errorf("owner = %q, want %q", ownerID, "owner-1")
 	}
-	if resp.Msg.Title != "a title" {
-		t.Errorf("title = %q, want %q", resp.Msg.Title, "a title")
+
+	var out struct {
+		Chat struct {
+			Title    string `json:"title"`
+			Messages []struct {
+				Content string `json:"content"`
+				Role    string `json:"role"`
+			} `json:"messages"`
+			NextCursor string `json:"nextCursor"`
+		} `json:"chat"`
+	}
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	if out.Chat.Title != "a title" {
+		t.Errorf("title = %q, want %q", out.Chat.Title, "a title")
+	}
+	if len(out.Chat.Messages) != 1 || out.Chat.Messages[0].Content != "hello" {
+		t.Errorf("messages = %+v, want the head page", out.Chat.Messages)
+	}
+	if len(out.Chat.Messages) == 1 && out.Chat.Messages[0].Role != "USER" {
+		t.Errorf("role = %q, want USER", out.Chat.Messages[0].Role)
+	}
+	if out.Chat.NextCursor != "cursor-1" {
+		t.Errorf("nextCursor = %q, want %q", out.Chat.NextCursor, "cursor-1")
 	}
 }
 
-func TestHealthAdvertisesChatService(t *testing.T) {
+func TestTheProbesServe(t *testing.T) {
 	srv := newServer(t, testsupport.FakeDatabase{}, testsupport.StubService{})
 
-	client := grpchealth.NewClient(srv.Client(), srv.URL)
-
-	resp, err := client.Check(context.Background(), &grpchealth.CheckRequest{Service: "chats.v1.ChatService"})
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-	if resp.Status != grpchealth.StatusServing {
-		t.Fatalf("health status = %v, want %v", resp.Status, grpchealth.StatusServing)
-	}
-}
-
-func TestReflectionAdvertisesTheChatService(t *testing.T) {
-	srv := newH2CServer(t, testsupport.FakeDatabase{}, testsupport.StubService{})
-
-	client := grpcreflect.NewClient(h2cClient(), srv.URL)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	stream := client.NewStream(ctx)
-	t.Cleanup(func() { _, _ = stream.Close() })
-
-	serviceName := protoreflect.FullName(chatv1connect.ChatServiceName)
-	names, err := stream.ListServices()
-	if err != nil {
-		t.Fatalf("ListServices: %v", err)
-	}
-	if !slices.Contains(names, serviceName) {
-		t.Fatalf("reflected services = %v, want %q", names, serviceName)
-	}
-
-	files, err := stream.FileContainingSymbol(serviceName)
-	if err != nil {
-		t.Fatalf("FileContainingSymbol: %v", err)
-	}
-	if !carriesChatService(files) {
-		t.Fatalf("reflected files = %v, want chats/chat_service.proto carrying ChatService", fileNames(files))
-	}
-}
-
-func carriesChatService(files []*descriptorpb.FileDescriptorProto) bool {
-	for _, file := range files {
-		if file.GetName() != "chats/chat_service.proto" {
-			continue
+	for _, path := range []string{"/api/v1/health", "/api/v1/ready"} {
+		resp, err := srv.Client().Get(srv.URL + path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", path, err)
 		}
-		for _, service := range file.GetService() {
-			if service.GetName() == "ChatService" {
-				return true
-			}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s status = %d, want %d", path, resp.StatusCode, http.StatusOK)
 		}
 	}
-	return false
-}
-
-func fileNames(files []*descriptorpb.FileDescriptorProto) []string {
-	names := make([]string, 0, len(files))
-	for _, file := range files {
-		names = append(names, file.GetName())
-	}
-	return names
 }

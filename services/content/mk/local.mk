@@ -1,4 +1,4 @@
-.PHONY: tidy vet env run help-local
+.PHONY: tidy vet env run generate help-local
 
 help-local:
 	@echo "Local commands (mk/local.mk):"
@@ -6,6 +6,7 @@ help-local:
 	@echo "  vet       go vet ./..."
 	@echo "  env       create infra/environments/.env from infra/environments/.env.example if missing"
 	@echo "  run       run the API locally on the dev plane (infra/environments/.env seeds the shell; the datastore and AWS endpoints are repainted to localhost for the host)"
+	@echo "  generate  regenerate the gqlgen server from graph/schema.graphqls"
 	@echo ""
 
 tidy:
@@ -25,3 +26,6 @@ run:
 	AWS_ENDPOINT_URL_SECRETS_MANAGER=`echo "$$AWS_ENDPOINT_URL_SECRETS_MANAGER" | sed 's/host\.docker\.internal/localhost/'`; \
 	AWS_ENDPOINT_URL_SSM=`echo "$$AWS_ENDPOINT_URL_SSM" | sed 's/host\.docker\.internal/localhost/'`; \
 	go run ./cmd/api
+
+generate:
+	go run github.com/99designs/gqlgen generate

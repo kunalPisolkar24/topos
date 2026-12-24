@@ -1,0 +1,70 @@
+extend schema
+  @link(url: "https://specs.apollo.dev/federation/v2.0", import: ["@key", "@external"])
+
+type Chat @key(fields: "id") {
+  id: ID!
+  title: String!
+  createdAt: String!
+  updatedAt: String!
+  messages: [Message!]!
+  nextCursor: String
+}
+
+type ChatSummary {
+  id: ID!
+  title: String!
+  updatedAt: String!
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+type Message {
+  id: ID!
+  chatId: ID!
+  role: MessageRole!
+  content: String!
+  citedPostIds: [ID!]!
+  createdAt: String!
+}
+
+type ChatListPage {
+  chats: [ChatSummary!]!
+  nextCursor: String
+}
+
+type ChatHistoryPage {
+  messages: [Message!]!
+  nextCursor: String
+}
+
+input SaveUserMessageInput {
+  chatId: ID!
+  content: String!
+  messageId: ID
+  createdAt: String
+}
+
+input SaveAssistantMessageInput {
+  chatId: ID!
+  content: String!
+  messageId: ID
+  createdAt: String
+  citedPostIds: [ID!]
+}
+
+type Query {
+  chat(id: ID!): Chat!
+  chats(cursor: String, limit: Int): ChatListPage!
+  chatHistory(chatId: ID!, cursor: String, limit: Int): ChatHistoryPage!
+}
+
+type Mutation {
+  createChat(initialMessage: String!): Chat!
+  renameChat(id: ID!, title: String!): ChatSummary!
+  deleteChat(id: ID!): Boolean!
+  saveUserMessage(input: SaveUserMessageInput!): Message!
+  saveAssistantMessage(input: SaveAssistantMessageInput!): Message!
+}

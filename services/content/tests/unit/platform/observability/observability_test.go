@@ -121,11 +121,11 @@ func TestWiredBootPushesAllThreeSignals(t *testing.T) {
 		t.Errorf("route through the wired engine = %d, want 200 with otelgin pass-through", res.Code)
 	}
 
-	ctx, end := tel.TrackRPC(context.Background(), "/chats.v1.ChatService/GetChat")
+	ctx, end := tel.TrackRPC(context.Background(), "Query.chat")
 	if ctx == nil || end == nil {
 		t.Fatal("TrackRPC returned nils; the app span must bracket the handler")
 	}
-	tel.RecordRPC("/chats.v1.ChatService/GetChat", observability.RPCStatusOK, 12*time.Millisecond)
+	tel.RecordRPC("Query.chat", observability.RPCStatusOK, 12*time.Millisecond)
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheHit, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreNotFound, 3*time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
@@ -169,7 +169,7 @@ func TestWiredBootFallsBackToTheServiceDefaults(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
 
-	ctx, end := tel.TrackRPC(context.Background(), "/chats.v1.ChatService/GetChat")
+	ctx, end := tel.TrackRPC(context.Background(), "Query.chat")
 	if ctx == nil {
 		t.Fatal("TrackRPC returned nil context")
 	}

@@ -11,7 +11,7 @@ import {
   listChats,
   renameChat,
   saveUserMessage,
-} from "../lib/connect.js";
+} from "../lib/graphql.js";
 import { chatTitle, messageContent, ownerId, pickWeighted } from "../lib/data.js";
 
 const metrics = createRpcMetrics("chats_load");

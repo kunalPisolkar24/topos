@@ -14,12 +14,12 @@ import (
 func TestNullTelemetryAcceptsEveryRecordingCall(t *testing.T) {
 	tel := observability.NullTelemetry{}
 
-	ctx, end := tel.TrackRPC(t.Context(), "/chats.v1.ChatService/GetChat")
+	ctx, end := tel.TrackRPC(t.Context(), "Query.chat")
 	if ctx == nil || end == nil {
 		t.Fatal("TrackRPC returned nils")
 	}
 	end(observability.RPCStatusOK)
-	tel.RecordRPC("/chats.v1.ChatService/GetChat", observability.RPCStatusInternal, time.Millisecond)
+	tel.RecordRPC("Query.chat", observability.RPCStatusInternal, time.Millisecond)
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheMiss, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreUnavailable, time.Millisecond)
 	tel.RecordRateLimitRefusal("create")

@@ -4,19 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/limiter"
-	"github.com/kunalPisolkar24/topos/services/content/proto/chats"
-	chatv1connect "github.com/kunalPisolkar24/topos/services/content/proto/chats/chatv1connect"
 	"github.com/kunalPisolkar24/topos/services/content/tests/support"
 )
 
@@ -29,8 +25,8 @@ type stubLimiter struct {
 	limits    []int
 }
 
-func (l *stubLimiter) Consume(_ context.Context, ownerID, scope string, limit int) (limiter.Decision, error) {
-	l.owners = append(l.owners, ownerID)
+func (l *stubLimiter) Consume(_ context.Context, identity, scope string, limit int) (limiter.Decision, error) {
+	l.owners = append(l.owners, identity)
 	l.scopes = append(l.scopes, scope)
 	l.limits = append(l.limits, limit)
 	if l.err != nil {
@@ -44,66 +40,34 @@ func (l *stubLimiter) Consume(_ context.Context, ownerID, scope string, limit in
 	return l.decision, nil
 }
 
-func authenticated[T any](msg *T) *connect.Request[T] {
-	req := connect.NewRequest(msg)
-	req.Header().Set("x-api-key", testAPIKey)
-	req.Header().Set("x-user-id", "owner-1")
-	return req
-}
-
-func TestEveryProcedureDrawsFromItsScope(t *testing.T) {
+func TestEveryFieldDrawsFromItsScope(t *testing.T) {
 	stub := &stubLimiter{decision: limiter.Decision{Allowed: true}}
 	srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, stub)
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
-	ctx := context.Background()
 
 	calls := []struct {
-		name string
-		call func() error
+		name  string
+		query string
 	}{
-		{"CreateChat", func() error {
-			_, err := client.CreateChat(ctx, authenticated(&chatv1.CreateChatRequest{InitialMessage: "hello"}))
-			return err
-		}},
-		{"GetChat", func() error {
-			_, err := client.GetChat(ctx, authenticated(&chatv1.GetChatRequest{ChatId: "chat-1"}))
-			return err
-		}},
-		{"ListChats", func() error {
-			_, err := client.ListChats(ctx, authenticated(&chatv1.ListChatsRequest{}))
-			return err
-		}},
-		{"GetChatHistory", func() error {
-			_, err := client.GetChatHistory(ctx, authenticated(&chatv1.GetChatHistoryRequest{ChatId: "chat-1"}))
-			return err
-		}},
-		{"RenameChat", func() error {
-			_, err := client.RenameChat(ctx, authenticated(&chatv1.RenameChatRequest{ChatId: "chat-1", Title: "new"}))
-			return err
-		}},
-		{"DeleteChat", func() error {
-			_, err := client.DeleteChat(ctx, authenticated(&chatv1.DeleteChatRequest{ChatId: "chat-1"}))
-			return err
-		}},
-		{"SaveUserMessage", func() error {
-			_, err := client.SaveUserMessage(ctx, authenticated(&chatv1.SaveUserMessageRequest{ChatId: "chat-1", Content: "hi"}))
-			return err
-		}},
-		{"SaveAssistantMessage", func() error {
-			_, err := client.SaveAssistantMessage(ctx, authenticated(&chatv1.SaveAssistantMessageRequest{ChatId: "chat-1", MessageId: "message-1"}))
-			return err
-		}},
+		{"CreateChat", `mutation { createChat(initialMessage: "hello") { id } }`},
+		{"GetChat", `query { chat(id: "chat-1") { id title } }`},
+		{"ListChats", `query { chats { chats { id } nextCursor } }`},
+		{"GetChatHistory", `query { chatHistory(chatId: "chat-1") { messages { id } nextCursor } }`},
+		{"RenameChat", `mutation { renameChat(id: "chat-1", title: "new") { id title } }`},
+		{"DeleteChat", `mutation { deleteChat(id: "chat-1") }`},
+		{"SaveUserMessage", `mutation { saveUserMessage(input: {chatId: "chat-1", content: "hi"}) { id } }`},
+		{"SaveAssistantMessage", `mutation { saveAssistantMessage(input: {chatId: "chat-1", content: "hi"}) { id } }`},
 	}
 	for _, c := range calls {
-		if err := c.call(); err != nil {
-			t.Fatalf("%s: %v", c.name, err)
+		_, env := postGraphQL(t, srv.URL, c.query, nil, testAPIKey, "owner-1")
+		if len(env.Errors) > 0 {
+			t.Fatalf("%s: errors = %+v", c.name, env.Errors)
 		}
 	}
 
 	wantScopes := []string{"create", "read", "read", "read", "write", "write", "write", "write"}
 	wantLimits := []int{10, 600, 600, 600, 60, 60, 60, 60}
 	if len(stub.scopes) != len(wantScopes) {
-		t.Fatalf("scopes = %v, want one entry per procedure", stub.scopes)
+		t.Fatalf("scopes = %v, want one entry per field", stub.scopes)
 	}
 	for i, scope := range wantScopes {
 		if stub.scopes[i] != scope {
@@ -113,9 +77,12 @@ func TestEveryProcedureDrawsFromItsScope(t *testing.T) {
 			t.Errorf("limit %d = %d, want %d", i, stub.limits[i], wantLimits[i])
 		}
 	}
-	for i, owner := range stub.owners {
-		if owner != "owner-1" {
-			t.Errorf("owner %d = %q, want %q", i, owner, "owner-1")
+	for i, identity := range stub.owners {
+		if identity != stub.owners[0] {
+			t.Errorf("identity %d = %q, want the shared owner identity %q", i, identity, stub.owners[0])
+		}
+		if identity == "owner-1" || !strings.HasPrefix(identity, "u:") {
+			t.Errorf("identity %d = %q, want a hashed owner identity", i, identity)
 		}
 	}
 }
@@ -123,59 +90,53 @@ func TestEveryProcedureDrawsFromItsScope(t *testing.T) {
 func TestAnOverLimitReadIsRefused(t *testing.T) {
 	stub := &stubLimiter{decision: limiter.Decision{Allowed: false, Remaining: 0, Limit: 600, RetryAfter: 42 * time.Second}}
 	srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, stub)
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
 
-	_, err := client.GetChat(context.Background(), authenticated(&chatv1.GetChatRequest{ChatId: "chat-1"}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("GetChat code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+	_, env := postGraphQL(t, srv.URL, `query { chat(id: "chat-1") { id } }`, nil, testAPIKey, "owner-1")
+	if env.errCode() != "RATE_LIMITED" {
+		t.Fatalf("code = %q, want RATE_LIMITED (errors=%+v)", env.errCode(), env.Errors)
 	}
 	if stub.scopes[0] != "read" || stub.limits[0] != 600 {
 		t.Errorf("read call used scope %q and limit %d, want read/600", stub.scopes[0], stub.limits[0])
 	}
-
-	var connectErr *connect.Error
-	if !errors.As(err, &connectErr) {
-		t.Fatalf("err = %v, want a connect error", err)
-	}
-	if got := connectErr.Meta().Get("x-ratelimit-limit"); got != "600" {
-		t.Errorf("x-ratelimit-limit = %q, want %q", got, "600")
+	if len(env.Errors) == 0 || env.Errors[0].Extensions["limit"] != float64(600) {
+		t.Errorf("extensions = %+v, want limit 600", env.Errors)
 	}
 }
 
 func TestAnOverLimitCallIsRefused(t *testing.T) {
-	limiter := &stubLimiter{decision: limiter.Decision{Allowed: false, Remaining: 0, Limit: 10, RetryAfter: 42 * time.Second}}
-	srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limiter)
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
+	limited := &stubLimiter{decision: limiter.Decision{Allowed: false, Remaining: 0, Limit: 10, RetryAfter: 42 * time.Second}}
+	srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limited)
 
-	_, err := client.CreateChat(context.Background(), authenticated(&chatv1.CreateChatRequest{InitialMessage: "hello"}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("CreateChat code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+	_, env := postGraphQL(t, srv.URL, `mutation { createChat(initialMessage: "hello") { id } }`, nil, testAPIKey, "owner-1")
+	if env.errCode() != "RATE_LIMITED" {
+		t.Fatalf("code = %q, want RATE_LIMITED", env.errCode())
 	}
-
-	var connectErr *connect.Error
-	if !errors.As(err, &connectErr) {
-		t.Fatalf("err = %v, want a connect error", err)
+	if len(env.Errors) == 0 {
+		t.Fatal("no graphql errors, want the refusal")
 	}
-	meta := connectErr.Meta()
-	if got := meta.Get("retry-after-ms"); got != strconv.FormatInt((42*time.Second).Milliseconds(), 10) {
-		t.Errorf("retry-after-ms = %q, want %q", got, "42000")
+	ext := env.Errors[0].Extensions
+	if got := ext["retryAfterMs"]; got != float64(42000) {
+		t.Errorf("retryAfterMs = %v, want 42000", got)
 	}
-	if got := meta.Get("x-ratelimit-limit"); got != "10" {
-		t.Errorf("x-ratelimit-limit = %q, want %q", got, "10")
+	if got := ext["limit"]; got != float64(10) {
+		t.Errorf("limit = %v, want 10", got)
 	}
-	if got := meta.Get("x-ratelimit-remaining"); got != "0" {
-		t.Errorf("x-ratelimit-remaining = %q, want %q", got, "0")
+	if got := ext["remaining"]; got != float64(0) {
+		t.Errorf("remaining = %v, want 0", got)
+	}
+	if got := ext["scope"]; got != "create" {
+		t.Errorf("scope = %v, want create", got)
 	}
 }
 
 func TestACacheFaultFailsOpen(t *testing.T) {
-	limiter := &stubLimiter{err: errors.New("redis: rate limit increment: connection refused")}
+	limited := &stubLimiter{err: errors.New("redis: rate limit increment: connection refused")}
 	core, logs := observer.New(zapcore.InfoLevel)
-	srv := newServerWithLogger(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limiter, zap.New(core))
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
+	srv := newServerWithLogger(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limited, zap.New(core))
 
-	if _, err := client.CreateChat(context.Background(), authenticated(&chatv1.CreateChatRequest{InitialMessage: "hello"})); err != nil {
-		t.Fatalf("CreateChat: %v", err)
+	_, env := postGraphQL(t, srv.URL, `mutation { createChat(initialMessage: "hello") { id } }`, nil, testAPIKey, "owner-1")
+	if len(env.Errors) > 0 {
+		t.Fatalf("CreateChat errors = %+v, want the fail-open call to pass", env.Errors)
 	}
 	entries := logs.FilterMessage("rate limit check failed open").All()
 	if len(entries) != 1 {
@@ -193,20 +154,19 @@ func TestACacheFaultFailsOpen(t *testing.T) {
 }
 
 func TestARefusalIsLoggedOncePerExhaustion(t *testing.T) {
-	limiter := &stubLimiter{decisions: []limiter.Decision{
+	limited := &stubLimiter{decisions: []limiter.Decision{
 		{Allowed: false, Limit: 10, RetryAfter: 42 * time.Second, ResetAfter: 20 * time.Millisecond},
 		{Allowed: false, Limit: 10, RetryAfter: 41 * time.Second, ResetAfter: 19 * time.Millisecond},
 		{Allowed: false, Limit: 10, RetryAfter: 42 * time.Second, ResetAfter: 20 * time.Millisecond},
 	}}
 	core, logs := observer.New(zapcore.InfoLevel)
-	srv := newServerWithLogger(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limiter, zap.New(core))
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
+	srv := newServerWithLogger(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limited, zap.New(core))
 
 	refuse := func() {
 		t.Helper()
-		_, err := client.CreateChat(context.Background(), authenticated(&chatv1.CreateChatRequest{InitialMessage: "hello"}))
-		if connect.CodeOf(err) != connect.CodeResourceExhausted {
-			t.Fatalf("CreateChat code = %v, want %v", connect.CodeOf(err), connect.CodeResourceExhausted)
+		_, env := postGraphQL(t, srv.URL, `mutation { createChat(initialMessage: "hello") { id } }`, nil, testAPIKey, "owner-1")
+		if env.errCode() != "RATE_LIMITED" {
+			t.Fatalf("code = %q, want RATE_LIMITED", env.errCode())
 		}
 	}
 
@@ -216,8 +176,10 @@ func TestARefusalIsLoggedOncePerExhaustion(t *testing.T) {
 		t.Errorf("refusal log lines = %d, want exactly one", got)
 	}
 	for _, entry := range logs.FilterMessage("rate limit refused").All() {
-		if owner, _ := entry.ContextMap()["owner"].(string); strings.Contains(owner, "owner-1") {
-			t.Errorf("the log carries the raw owner id: %s", owner)
+		for key, value := range entry.ContextMap() {
+			if strings.Contains(key, "owner-1") || strings.Contains(fmt.Sprint(value), "owner-1") {
+				t.Errorf("the log carries the raw owner id in field %q: %v", key, value)
+			}
 		}
 	}
 
@@ -229,18 +191,18 @@ func TestARefusalIsLoggedOncePerExhaustion(t *testing.T) {
 }
 
 func TestAnUnauthenticatedCallIsNeverCounted(t *testing.T) {
-	limiter := &stubLimiter{decision: limiter.Decision{Allowed: true}}
-	srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limiter)
-	client := chatv1connect.NewChatServiceClient(srv.Client(), srv.URL)
+	for name, headers := range map[string][2]string{
+		"missing api key":  {"", "owner-1"},
+		"missing owner id": {testAPIKey, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			limited := &stubLimiter{decision: limiter.Decision{Allowed: true}}
+			srv := newServerWithLimiter(t, testsupport.FakeDatabase{}, testsupport.StubService{}, limited)
 
-	req := connect.NewRequest(&chatv1.CreateChatRequest{InitialMessage: "hello"})
-	req.Header().Set("x-user-id", "owner-1")
-
-	_, err := client.CreateChat(context.Background(), req)
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("CreateChat code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
-	}
-	if len(limiter.scopes) != 0 {
-		t.Errorf("counted %v, want no counted procedure", limiter.scopes)
+			_, _ = postGraphQL(t, srv.URL, `mutation { createChat(initialMessage: "hello") { id } }`, nil, headers[0], headers[1])
+			if len(limited.scopes) != 0 {
+				t.Errorf("counted %v, want no counted field", limited.scopes)
+			}
+		})
 	}
 }

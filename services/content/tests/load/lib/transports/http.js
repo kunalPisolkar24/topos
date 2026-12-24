@@ -1,16 +1,7 @@
 import http from "k6/http";
 
-const SERVICE = "chats.v1.ChatService";
-
-export function procedureUrl(baseUrl, method) {
-  return `${baseUrl}/${SERVICE}/${method}`;
-}
-
-export function connectHeaders({ apiKey, ownerId }) {
-  const headers = {
-    "Content-Type": "application/json",
-    "Connect-Protocol-Version": "1",
-  };
+export function apiHeaders({ apiKey, ownerId }) {
+  const headers = { "Content-Type": "application/json" };
   if (apiKey !== undefined && apiKey !== null) {
     headers["x-api-key"] = apiKey;
   }
@@ -20,14 +11,22 @@ export function connectHeaders({ apiKey, ownerId }) {
   return headers;
 }
 
-export function request({ baseUrl, method, body, apiKey, ownerId, timeout, tags }) {
-  return http.post(procedureUrl(baseUrl, method), JSON.stringify(body), {
-    headers: connectHeaders({ apiKey, ownerId }),
-    timeout,
-    tags,
-  });
+export function graphqlUrl(baseUrl) {
+  return `${baseUrl}/graphql`;
+}
+
+export function graphql({ baseUrl, query, variables, apiKey, ownerId, timeout, tags }) {
+  return http.post(
+    graphqlUrl(baseUrl),
+    JSON.stringify({ query, variables: variables || {} }),
+    { headers: apiHeaders({ apiKey, ownerId }), timeout, tags },
+  );
 }
 
 export function healthCheck({ baseUrl, timeout, tags }) {
   return http.get(`${baseUrl}/api/v1/health`, { timeout, tags });
+}
+
+export function readinessCheck({ baseUrl, timeout, tags }) {
+  return http.get(`${baseUrl}/api/v1/ready`, { timeout, tags });
 }

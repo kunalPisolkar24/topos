@@ -31,39 +31,25 @@ without a token, so the rig never reaches for the secrets plane.
 
 ## The wire
 
-`PROTOCOL` selects the transport; the helpers, checks, and thresholds are the
-same in both modes. Edit it in `infra/environments/.env.load` — compose injects that file
-into k6, so shell overrides have no effect.
+One transport: GraphQL over HTTP. A call is
+`POST {base_url}/graphql` with `{"query": ..., "variables": ...}`,
+`Content-Type: application/json`, `x-api-key`, and `x-user-id`.
 
-- `http` (default): the Connect protocol over HTTP. A unary call is
-  `POST {base_url}/chats.v1.ChatService/{Procedure}` with
-  `Content-Type: application/json`, `Connect-Protocol-Version: 1`,
-  `x-api-key`, and `x-user-id`.
-- `grpc`: native gRPC over h2c (HTTP/2, no TLS). k6 connects to `API_URL`
-  (`host:port`, scheme optional; `https://` selects TLS for e2e targets) with
-  server reflection enabled, so no `.proto` files are needed and the service
-  stays a Connect handler — its handler accepts gRPC based on `Content-Type`.
-  gRPC status codes are mapped to the HTTP statuses and Connect code names the
-  checks assert. Auth rides as `x-api-key` / `x-user-id` metadata.
-
-The owner of every chat is the `x-user-id` header (or metadata), not a request
-field. A refused call answers with the Connect code's HTTP status and a
-`{"code": "...", "message": "..."}` body in `http` mode, or the equivalent
-gRPC status in `grpc` mode:
+The owner of every chat is the `x-user-id` header, not a request
+field. A refused field answers HTTP 200 with
+`errors[0].extensions.code`; only the API-key gate answers off-envelope,
+with a real HTTP status and a `{"code": "...", "message": "..."}` body:
 
 | Guard | Status | Code |
 |---|---|---|
-| missing or wrong `x-api-key`, missing `x-user-id` | 401 | `unauthenticated` |
-| empty or over-long content, malformed cursor, analysis without a state | 400 | `invalid_argument` |
-| unknown chat, another owner's chat | 404 | `not_found` |
-| burst budget spent | 429 | `resource_exhausted` |
+| missing or wrong `x-api-key` | 401 | `unauthenticated` |
+| missing `x-user-id` | 200 (GraphQL error) | `unauthenticated` |
+| empty or over-long content, malformed cursor, assistant answer without content | 200 (GraphQL error) | `invalid_argument` |
+| unknown chat, another owner's chat | 200 (GraphQL error) | `not_found` |
+| burst budget spent | 200 (GraphQL error) | `rate_limited` |
 
-Both health probes (`/api/v1/health` and `/api/v1/ready`) stay on HTTP in both
-modes — they are service probes, not RPC traffic, and the gRPC reflector only
-advertises `ChatService`. Both modes emit the same custom metrics with a `protocol` tag;
-`grpc` mode additionally emits k6's built-in `grpc_req_duration`. Both commands
-propagate the selected mode, so a rig run is h2c end-to-end while `load-e2e`
-negotiates TLS only when `API_URL` uses `https://`.
+Both health probes (`/api/v1/health` and `/api/v1/ready`) are plain HTTP
+service probes, not GraphQL traffic.
 
 ## Scenarios
 
@@ -76,10 +62,12 @@ The smoke's lifecycle is the contract in one pass: create a chat, write a
 message, read it back through the chat and through the history, list the
 owner's chats, rename, read the new title, delete, and then prove the chat is
 gone from all three reads. The rejection matrix maps the route's guards one to
-one — a missing key, a wrong key, and a missing user id (401), an empty and
-an over-long content (400), an unknown chat and another owner's chat (404), a
-malformed cursor, and an analysis message without a state (400). Every row
-runs on its own owner so one guard's traffic never spends another's budget.
+one — a missing key and a wrong key (401 at the gate), a missing user id
+(`unauthenticated`), an empty and an over-long content
+(`invalid_argument`), an unknown chat and another owner's chat
+(`not_found`), a malformed cursor, and an assistant answer without content
+(`invalid_argument`). Every row runs on its own owner so one guard's traffic
+never spends another's budget.
 
 The load run's shape is data, not a script: edit `STAGES` to go from a short
 ramp to a spike to an overnight soak, and loosen the budget trio for heavier
@@ -105,7 +93,7 @@ holds as long as the pool covers the arrival rate:
 owners >= 60 x (arrivals per second) / RATE_LIMIT_CREATE_MAX
 ```
 
-A run that outgrows its pool is refused with a 429 and says so: the refusal is
+A run that outgrows its pool is refused with `rate_limited` and says so: the refusal is
 counted separately (`chats_load_rate_limited`) and fails the run, because a
 load test that measures the limiter measures nothing. Raise the pool, or raise
 the target's own limits, when that happens.
@@ -113,7 +101,7 @@ the target's own limits, when that happens.
 ## Knobs
 
 Each knob is one env key read by its consumer with a built-in default
-(`lib/config.js`): `PROTOCOL` picks `http` or `grpc`, `STAGES` and `MAX_VUS`
+(`lib/config.js`): `STAGES` and `MAX_VUS`
 shape the run, `CHATS_LOAD_OWNERS`
 sizes the owner spread, the `CHATS_LOAD_MIX_*` trio and
 `CHATS_LOAD_DELETE_RATE` shape the workload, `CHATS_LOAD_CONTENT_BYTES` sizes

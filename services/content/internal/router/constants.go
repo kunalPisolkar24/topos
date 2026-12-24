@@ -1,12 +1,8 @@
 package router
 
-import "time"
-
 const (
-	healthPath = "/api/v1/health"
-	readyPath  = "/api/v1/ready"
+	apiPrefix   = "/api/v1"
+	healthPath  = apiPrefix + "/health"
+	readyPath   = apiPrefix + "/ready"
+	graphqlPath = "/graphql"
 )
-
-// The RPC budget sits above the driver's five-second server-selection timeout
-// so an unreachable source answers UNAVAILABLE before the deadline fires.
-const rpcTimeout = 8 * time.Second

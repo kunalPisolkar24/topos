@@ -3,6 +3,7 @@ package boot
 import (
 	"net/http"
 
+	"github.com/kunalPisolkar24/topos/services/content/graph"
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
@@ -19,14 +20,17 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 		Create: cfg.RateLimitCreateMax,
 		Write:  cfg.RateLimitWriteMax,
 	}
+	rateLimiter := ratelimit.NewRateLimiter(deps.plane.Limiter, limits, deps.logger, deps.telemetry)
+	gql := graph.NewServer(
+		graph.NewResolver(service),
+		graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: deps.telemetry, Timeout: rpcTimeout},
+	)
 	return router.New(router.Dependencies{
-		Database:    deps.dbClient,
-		Chats:       service,
-		APIKey:      cfg.APIKey,
-		RateLimiter: deps.plane.Limiter,
-		Limits:      limits,
-		Logger:      deps.logger,
-		Telemetry:   deps.telemetry,
+		Database:  deps.dbClient,
+		GraphQL:   gql,
+		APIKey:    cfg.APIKey,
+		Telemetry: deps.telemetry,
+		Logger:    deps.logger,
 	})
 }
 

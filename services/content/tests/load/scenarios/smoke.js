@@ -7,15 +7,17 @@ import {
   checkHealth,
   createChat,
   createUnderBudget,
+  dataField,
   deleteChat,
-  expectRejection,
+  expectGateRejection,
+  expectGraphQLRejection,
   getChat,
   getChatHistory,
   listChats,
   messageIds,
   renameChat,
   saveUserMessage,
-} from "../lib/connect.js";
+} from "../lib/graphql.js";
 import { chatTitle, messageContent, oversizedContent, ownerId, runSuffix } from "../lib/data.js";
 
 const metrics = createRpcMetrics("chats_smoke");
@@ -147,12 +149,8 @@ function lifecycle(config, owner) {
   if (!refetched.passed) {
     fail(`Smoke get after rename failed: status=${refetched.status} code=${refetched.code}`);
   }
-  try {
-    if (refetched.res.json("title") !== title) {
-      fail("Smoke rename did not change the chat title");
-    }
-  } catch (_e) {
-    fail("Smoke get after rename carried no title");
+  if (dataField(refetched.res, "chat").title !== title) {
+    fail("Smoke rename did not change the chat title");
   }
 
   const deleted = deleteChat({
@@ -169,13 +167,12 @@ function lifecycle(config, owner) {
     fail(`Smoke delete failed: status=${deleted.status} code=${deleted.code}`);
   }
 
-  const gone = expectRejection({
+  const gone = expectGraphQLRejection({
     baseUrl: config.baseUrl,
-    method: "GetChat",
-    body: { chat_id: chatId },
+    query: `query($id: ID!) { chat(id: $id) { id } }`,
+    variables: { id: chatId },
     apiKey: config.apiKey,
     ownerId: owner,
-    expectedStatus: 404,
     expectedCode: "not_found",
     timeout: config.requestTimeout,
     metrics: expectations,
@@ -186,13 +183,12 @@ function lifecycle(config, owner) {
     fail(`Smoke delete left the chat readable: status=${gone.status} code=${gone.code}`);
   }
 
-  const goneHistory = expectRejection({
+  const goneHistory = expectGraphQLRejection({
     baseUrl: config.baseUrl,
-    method: "GetChatHistory",
-    body: { chat_id: chatId },
+    query: `query($chatId: ID!) { chatHistory(chatId: $chatId) { messages { id } } }`,
+    variables: { chatId },
     apiKey: config.apiKey,
     ownerId: owner,
-    expectedStatus: 404,
     expectedCode: "not_found",
     timeout: config.requestTimeout,
     metrics: expectations,
@@ -238,11 +234,20 @@ function contractMatrix(config, owner, foreignOwner) {
   }
   const chatId = matrixChat.chatId;
 
+  const CREATE = `mutation($initialMessage: String!) { createChat(initialMessage: $initialMessage) { id } }`;
+  const SAVE_USER = `mutation($input: SaveUserMessageInput!) { saveUserMessage(input: $input) { id } }`;
+  const SAVE_ASSISTANT = `mutation($input: SaveAssistantMessageInput!) { saveAssistantMessage(input: $input) { id } }`;
+  const GET_CHAT = `query($id: ID!) { chat(id: $id) { id } }`;
+  const HISTORY = `query($chatId: ID!, $cursor: String) { chatHistory(chatId: $chatId, cursor: $cursor) { messages { id } } }`;
+
+  // Gate rows are refused by the API-key middleware before GraphQL (real
+  // HTTP status); field rows answer HTTP 200 with the wire code.
   const rows = [
     {
       case: "missing-api-key",
-      method: "CreateChat",
-      body: { initial_message: "guarded" },
+      gate: true,
+      query: CREATE,
+      variables: { initialMessage: "guarded" },
       apiKey: undefined,
       ownerId: owner,
       expectedStatus: 401,
@@ -251,8 +256,9 @@ function contractMatrix(config, owner, foreignOwner) {
     },
     {
       case: "wrong-api-key",
-      method: "CreateChat",
-      body: { initial_message: "guarded" },
+      gate: true,
+      query: CREATE,
+      variables: { initialMessage: "guarded" },
       apiKey: "wrong-key-0123456789abcd",
       ownerId: owner,
       expectedStatus: 401,
@@ -261,90 +267,85 @@ function contractMatrix(config, owner, foreignOwner) {
     },
     {
       case: "missing-user-id",
-      method: "CreateChat",
-      body: { initial_message: "guarded" },
+      query: CREATE,
+      variables: { initialMessage: "guarded" },
       apiKey: config.apiKey,
       ownerId: undefined,
-      expectedStatus: 401,
       expectedCode: "unauthenticated",
       op: "create",
     },
     {
       case: "empty-content",
-      method: "CreateChat",
-      body: { initial_message: "" },
+      query: CREATE,
+      variables: { initialMessage: "" },
       apiKey: config.apiKey,
       ownerId: owner,
-      expectedStatus: 400,
       expectedCode: "invalid_argument",
       op: "create",
     },
     {
       case: "oversized-content",
-      method: "SaveUserMessage",
-      body: { chat_id: chatId, content: oversizedContent() },
+      query: SAVE_USER,
+      variables: { input: { chatId, content: oversizedContent() } },
       apiKey: config.apiKey,
       ownerId: owner,
-      expectedStatus: 400,
       expectedCode: "invalid_argument",
       op: "save",
     },
     {
       case: "unknown-chat",
-      method: "GetChat",
-      body: { chat_id: "chat_that_does_not_exist" },
+      query: GET_CHAT,
+      variables: { id: "chat_that_does_not_exist" },
       apiKey: config.apiKey,
       ownerId: owner,
-      expectedStatus: 404,
       expectedCode: "not_found",
       op: "get",
     },
     {
       case: "foreign-owner",
-      method: "GetChat",
-      body: { chat_id: chatId },
+      query: GET_CHAT,
+      variables: { id: chatId },
       apiKey: config.apiKey,
       ownerId: foreignOwner,
-      expectedStatus: 404,
       expectedCode: "not_found",
       op: "get",
     },
     {
       case: "invalid-cursor",
-      method: "GetChatHistory",
-      body: { chat_id: chatId, cursor: "not-a-cursor" },
+      query: HISTORY,
+      variables: { chatId, cursor: "not-a-cursor" },
       apiKey: config.apiKey,
       ownerId: owner,
-      expectedStatus: 400,
       expectedCode: "invalid_argument",
       op: "history",
     },
     {
-      case: "analysis-without-state",
-      method: "SaveAnalysisMessage",
-      body: { chat_id: chatId },
+      case: "assistant-without-content",
+      query: SAVE_ASSISTANT,
+      variables: { input: { chatId, content: "" } },
       apiKey: config.apiKey,
       ownerId: owner,
-      expectedStatus: 400,
       expectedCode: "invalid_argument",
       op: "save",
     },
   ];
 
   for (const row of rows) {
-    const result = expectRejection({
+    const base = {
       baseUrl: config.baseUrl,
-      method: row.method,
-      body: row.body,
+      query: row.query,
+      variables: row.variables,
       apiKey: row.apiKey,
       ownerId: row.ownerId,
-      expectedStatus: row.expectedStatus,
       expectedCode: row.expectedCode,
       timeout: config.requestTimeout,
       metrics: expectations,
       scenario: SCENARIO,
       op: row.op,
-    });
+    };
+    const result = row.gate
+      ? expectGateRejection({ ...base, expectedStatus: row.expectedStatus })
+      : expectGraphQLRejection(base);
     if (!result.passed) {
       fail(`Smoke case ${row.case} answered status=${result.status} code=${result.code}`);
     }
