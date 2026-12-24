@@ -11,6 +11,10 @@ var (
 	ErrInvalidCursor = errors.New("models: invalid cursor")
 	// ErrConflict answers a message replay that carries different content
 	// or citations than the message already stored under the same id.
-	ErrConflict    = errors.New("models: conflicting message")
+	ErrConflict = errors.New("models: conflicting message")
+	// ErrForbidden answers a write against a post the caller does not
+	// author. Posts are publicly readable, so existence is no secret and
+	// the refusal names itself instead of hiding behind ErrNotFound.
+	ErrForbidden   = errors.New("models: forbidden")
 	ErrUnavailable = errors.New("models: source unavailable")
 )

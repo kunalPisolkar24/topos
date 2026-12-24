@@ -11,6 +11,8 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/apierrors"
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	chatmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/chats"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
+	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 )
 
 func TestClassifyMapsDomainErrors(t *testing.T) {
@@ -24,12 +26,15 @@ func TestClassifyMapsDomainErrors(t *testing.T) {
 		"unimplemented":              {err: apierrors.ErrUnimplemented, code: "UNIMPLEMENTED", status: http.StatusNotImplemented, msg: "not implemented"},
 		"invalid argument":           {err: apierrors.ErrInvalidArgument, code: "INVALID_ARGUMENT", status: http.StatusBadRequest, msg: "invalid argument"},
 		"deadline":                   {err: context.DeadlineExceeded, code: "DEADLINE_EXCEEDED", status: http.StatusGatewayTimeout, msg: "request deadline exceeded"},
+		"forbidden":                  {err: models.ErrForbidden, code: "FORBIDDEN", status: http.StatusForbidden, msg: "forbidden"},
 		"not found":                  {err: models.ErrNotFound, code: "NOT_FOUND", status: http.StatusNotFound, msg: "not found"},
 		"invalid cursor":             {err: models.ErrInvalidCursor, code: "INVALID_ARGUMENT", status: http.StatusBadRequest, msg: "invalid cursor"},
 		"conflict":                   {err: models.ErrConflict, code: "FAILED_PRECONDITION", status: http.StatusPreconditionFailed, msg: "conflicting message"},
 		"unavailable":                {err: models.ErrUnavailable, code: "UNAVAILABLE", status: http.StatusServiceUnavailable, msg: "service unavailable"},
 		"unavailable wraps deadline": {err: errors.Join(models.ErrUnavailable, context.DeadlineExceeded), code: "UNAVAILABLE", status: http.StatusServiceUnavailable, msg: "service unavailable"},
 		"validation":                 {err: &chatmodels.ValidationError{Field: "title", Reason: "must not be empty"}, code: "INVALID_ARGUMENT", status: http.StatusBadRequest, msg: "title must not be empty"},
+		"post validation":            {err: &postmodels.ValidationError{Field: "body", Reason: "must not be empty"}, code: "INVALID_ARGUMENT", status: http.StatusBadRequest, msg: "body must not be empty"},
+		"tag validation":             {err: &tagmodels.ValidationError{Field: "name", Reason: "must not be empty"}, code: "INVALID_ARGUMENT", status: http.StatusBadRequest, msg: "name must not be empty"},
 		"wrapped not found":          {err: errors.Join(models.ErrNotFound), code: "NOT_FOUND", status: http.StatusNotFound, msg: "not found"},
 		"unknown":                    {err: errors.New("something broke"), code: "INTERNAL", status: http.StatusInternalServerError, msg: "internal error"},
 	} {
