@@ -65,6 +65,17 @@ func (r *entityResolver) FindPostByID(ctx context.Context, id string) (*model.Po
 	return postModel(post), nil
 }
 
+// FindUserByID is the resolver for the findUserByID field. It backs
+// the federation _entities lookup for the User extension: the users
+// subgraph owns the user, so content resolves only the key —
+// existence is not asserted here, and a blank id is a null entity.
+func (r *entityResolver) FindUserByID(ctx context.Context, id string) (*model.User, error) {
+	if id == "" {
+		return nil, nil
+	}
+	return &model.User{ID: id}, nil
+}
+
 // Entity returns EntityResolver implementation.
 func (r *Resolver) Entity() EntityResolver { return &entityResolver{r} }
 

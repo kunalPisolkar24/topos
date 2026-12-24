@@ -309,11 +309,29 @@ func (r *queryResolver) Tags(ctx context.Context, query *string, cursor *string,
 	return tagPageModel(page), nil
 }
 
+// Posts is the resolver for the posts field. Posts are publicly
+// readable, so no owner is required; the author is the extended
+// User entity's id.
+func (r *userResolver) Posts(ctx context.Context, obj *model.User, page *int, limit *int) (*model.PaginatedPosts, error) {
+	if r.PostService == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	out, err := r.PostService.ListPostsByAuthor(ctx, obj.ID, postsvc.ListPostsInput{Page: derefInt(page), Limit: derefInt(limit)})
+	if err != nil {
+		return nil, err
+	}
+	return postsPageModel(out), nil
+}
+
 // Mutation returns MutationResolver implementation.
 func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
 
 // Query returns QueryResolver implementation.
 func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 
+// User returns UserResolver implementation.
+func (r *Resolver) User() UserResolver { return &userResolver{r} }
+
 type mutationResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
+type userResolver struct{ *Resolver }

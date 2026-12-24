@@ -13,6 +13,10 @@ type PostService interface {
 	ListPosts(ctx context.Context, in ListPostsInput) (postmodels.PostPage, error)
 	ListPostsByAuthor(ctx context.Context, authorID string, in ListPostsInput) (postmodels.PostPage, error)
 	ListPostsByTag(ctx context.Context, tag string, in ListPostsInput) (postmodels.PostPage, error)
+	// GetPostsByIDs loads the found posts in no particular order;
+	// missing ids are absent from the result. It is the hydration
+	// read for callers holding an id list (search, related, feed).
+	GetPostsByIDs(ctx context.Context, ids []string) ([]postmodels.Post, error)
 	UpdatePost(ctx context.Context, authorID, id string, in UpdatePostInput) (postmodels.Post, error)
 	DeletePost(ctx context.Context, authorID, id string) error
 }

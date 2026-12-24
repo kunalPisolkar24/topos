@@ -85,6 +85,25 @@ func (s *postService) GetPostBySlug(ctx context.Context, slug string) (postmodel
 	return s.posts.PostBySlug(ctx, slug)
 }
 
+func (s *postService) GetPostsByIDs(ctx context.Context, ids []string) ([]postmodels.Post, error) {
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if strings.TrimSpace(id) == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+	if len(unique) == 0 {
+		return []postmodels.Post{}, nil
+	}
+	return s.posts.PostsByIDs(ctx, unique)
+}
+
 func (s *postService) ListPosts(ctx context.Context, in ListPostsInput) (postmodels.PostPage, error) {
 	return s.posts.Posts(ctx, postsrepo.ListInput{Page: in.Page, Limit: in.Limit})
 }

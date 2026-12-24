@@ -115,6 +115,13 @@ type UpdatePostInput struct {
 	ImageURL *string  `json:"imageUrl,omitempty"`
 }
 
+type User struct {
+	ID    string          `json:"id"`
+	Posts *PaginatedPosts `json:"posts"`
+}
+
+func (User) IsEntity() {}
+
 type MessageRole string
 
 const (

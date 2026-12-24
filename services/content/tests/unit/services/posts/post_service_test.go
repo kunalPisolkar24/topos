@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -324,6 +325,48 @@ func TestListValidation(t *testing.T) {
 	}
 	if _, err := service.ListPostsByTag(context.Background(), "", postservice.ListPostsInput{}); err == nil {
 		t.Error("ListPostsByTag with blank tag = nil error, want a validation failure")
+	}
+}
+
+func TestGetPostsByIDs(t *testing.T) {
+	var captured []string
+	posts := &fakePostRepository{
+		postsByIDs: func(_ context.Context, ids []string) ([]postmodels.Post, error) {
+			captured = ids
+			return []postmodels.Post{{ID: "post-1"}, {ID: "post-2"}}, nil
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	got, err := service.GetPostsByIDs(context.Background(), []string{"post-1", "", "post-2", "post-1", "  "})
+	if err != nil {
+		t.Fatalf("GetPostsByIDs: %v", err)
+	}
+	if !slices.Equal(captured, []string{"post-1", "post-2"}) {
+		t.Errorf("repository ids = %v, want deduped [post-1 post-2]", captured)
+	}
+	if len(got) != 2 {
+		t.Errorf("GetPostsByIDs = %v, want the 2 found posts", got)
+	}
+
+	// All-blank input short-circuits without a repository call.
+	posts.calls = nil
+	got, err = service.GetPostsByIDs(context.Background(), []string{"", "  "})
+	if err != nil {
+		t.Fatalf("GetPostsByIDs blank: %v", err)
+	}
+	if len(got) != 0 || len(posts.calls) != 0 {
+		t.Errorf("GetPostsByIDs blank = %v calls %v, want empty and no repository call", got, posts.calls)
+	}
+
+	// Repository failures propagate.
+	failing := newPostService(&fakePostRepository{
+		postsByIDs: func(_ context.Context, _ []string) ([]postmodels.Post, error) {
+			return nil, errors.New("mongo down")
+		},
+	}, &fakeTagRepository{})
+	if _, err := failing.GetPostsByIDs(context.Background(), []string{"post-1"}); err == nil {
+		t.Error("GetPostsByIDs with failing repository = nil error, want the failure")
 	}
 }
 

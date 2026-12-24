@@ -212,3 +212,68 @@ func TestPostsListReturnsTotals(t *testing.T) {
 		t.Errorf("posts totals = %+v, want consistent offset totals", out.Posts)
 	}
 }
+
+func TestUserPostsViaEntities(t *testing.T) {
+	stack := newStack(t)
+	authorID := owner()
+	otherID := owner()
+
+	for i := 0; i < 2; i++ {
+		env := stack.authed(t, authorID, createPostMutation, map[string]any{
+			"input": map[string]any{
+				"title": fmt.Sprintf("Author Post %s %d", uuid.NewString()[:8], i),
+				"body":  "body",
+			},
+		})
+		mustData(t, env)
+	}
+	env := stack.authed(t, otherID, createPostMutation, map[string]any{
+		"input": map[string]any{
+			"title": "Other Post " + uuid.NewString()[:8],
+			"body":  "body",
+		},
+	})
+	mustData(t, env)
+
+	// The gateway reaches User.posts through _entities; no owner header
+	// is asserted because profile posts are publicly readable.
+	entitiesQuery := `query($reps: [_Any!]!) { _entities(representations: $reps) { ... on User { id posts(page: 1, limit: 1) { posts { id authorId } totalPosts totalPages currentPage } } } }`
+	type userEntity struct {
+		ID    string `json:"id"`
+		Posts struct {
+			Posts       []postPayload `json:"posts"`
+			TotalPosts  int           `json:"totalPosts"`
+			TotalPages  int           `json:"totalPages"`
+			CurrentPage int           `json:"currentPage"`
+		} `json:"posts"`
+	}
+	decode := func(t *testing.T, env gqlEnvelope) []userEntity {
+		t.Helper()
+		mustData(t, env)
+		var out struct {
+			Entities []userEntity `json:"_entities"`
+		}
+		if err := json.Unmarshal(env.Data, &out); err != nil {
+			t.Fatalf("decode _entities: %v", err)
+		}
+		return out.Entities
+	}
+
+	entities := decode(t, stack.authed(t, "", entitiesQuery, map[string]any{
+		"reps": []map[string]any{{"__typename": "User", "id": authorID}},
+	}))
+	if len(entities) != 1 || entities[0].ID != authorID {
+		t.Fatalf("entities = %+v, want the requested user", entities)
+	}
+	if got := entities[0].Posts; len(got.Posts) != 1 || got.Posts[0].AuthorID != authorID || got.TotalPosts != 2 || got.TotalPages != 2 || got.CurrentPage != 1 {
+		t.Errorf("User.posts = %+v, want one of the author's two posts with page totals", got)
+	}
+
+	// An author with no posts resolves to an empty page, not an error.
+	entities = decode(t, stack.authed(t, "", entitiesQuery, map[string]any{
+		"reps": []map[string]any{{"__typename": "User", "id": "nobody-" + uuid.NewString()}},
+	}))
+	if len(entities) != 1 || len(entities[0].Posts.Posts) != 0 || entities[0].Posts.TotalPosts != 0 {
+		t.Errorf("User.posts for a post-less user = %+v, want an empty page", entities)
+	}
+}

@@ -25,8 +25,9 @@ type MiddlewareDeps struct {
 
 // protectedFields need an authenticated owner: every chat field, and
 // the post mutations. Post and tag queries are publicly readable and
-// stay out of the set. Federation fields (_service, _entities) pass
-// straight through unauthenticated.
+// stay out of the set, as does the nested User.posts extension field.
+// Federation fields (_service, _entities) pass straight through
+// unauthenticated.
 var protectedFields = map[string]bool{
 	"Query.chat":                    true,
 	"Query.chats":                   true,

@@ -123,8 +123,8 @@ func TestFederationServiceSDL(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &out); err != nil {
 		t.Fatalf("decode data: %v", err)
 	}
-	if !strings.Contains(out.Service.SDL, "@key(fields:") || !strings.Contains(out.Service.SDL, "type Chat") {
-		t.Fatalf("sdl missing Chat key:\n%s", out.Service.SDL)
+	if !strings.Contains(out.Service.SDL, "@key(fields:") || !strings.Contains(out.Service.SDL, "type Chat") || !strings.Contains(out.Service.SDL, "extend type User") {
+		t.Fatalf("sdl missing Chat/User key:\n%s", out.Service.SDL)
 	}
 }
 
@@ -172,6 +172,39 @@ func TestEntitiesResolveChat(t *testing.T) {
 				t.Fatalf("%s: _entities = %s, want [null]", name, raw.Entities)
 			}
 		})
+	}
+}
+
+func TestEntitiesResolveUser(t *testing.T) {
+	baseURL := newGraphStack(t, observability.NullTelemetry{}, denyLimiter{})
+	query := `query($reps: [_Any!]!) { _entities(representations: $reps) { ... on User { id } } }`
+
+	env := postGraphQL(t, baseURL, query, map[string]any{
+		"reps": []map[string]any{
+			{"__typename": "User", "id": "user-1"},
+			{"__typename": "User", "id": ""},
+		},
+	}, "")
+	var raw struct {
+		Entities []json.RawMessage `json:"_entities"`
+	}
+	if len(env.Errors) > 0 {
+		t.Fatalf("_entities errors = %+v", env.Errors)
+	}
+	if err := json.Unmarshal(env.Data, &raw); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	if len(raw.Entities) != 2 {
+		t.Fatalf("_entities = %s, want 2 entities", raw.Entities)
+	}
+	var user struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw.Entities[0], &user); err != nil || user.ID != "user-1" {
+		t.Fatalf("user entity = %s, %v; want the stub user", raw.Entities[0], err)
+	}
+	if string(raw.Entities[1]) != "null" {
+		t.Fatalf("blank-id entity = %s, want null", raw.Entities[1])
 	}
 }
 
@@ -407,8 +440,20 @@ func (f fakePostService) ListPosts(_ context.Context, _ postsvc.ListPostsInput) 
 	return postmodels.PostPage{Posts: []postmodels.Post{f.post}, TotalPosts: 1, TotalPages: 1, Page: 1}, nil
 }
 
-func (f fakePostService) ListPostsByAuthor(_ context.Context, _ string, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
+func (f fakePostService) ListPostsByAuthor(_ context.Context, authorID string, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
+	if authorID != f.post.AuthorID {
+		return postmodels.PostPage{Posts: []postmodels.Post{}}, nil
+	}
 	return f.ListPosts(context.Background(), postsvc.ListPostsInput{})
+}
+
+func (f fakePostService) GetPostsByIDs(_ context.Context, ids []string) ([]postmodels.Post, error) {
+	for _, id := range ids {
+		if id == f.post.ID {
+			return []postmodels.Post{f.post}, nil
+		}
+	}
+	return []postmodels.Post{}, nil
 }
 
 func (f fakePostService) ListPostsByTag(_ context.Context, _ string, _ postsvc.ListPostsInput) (postmodels.PostPage, error) {
@@ -461,6 +506,50 @@ func TestPostQueriesArePublicAndMissingIsNull(t *testing.T) {
 	page, err := resolver.Query().Tags(ctx, nil, nil, nil)
 	if err != nil || len(page.Tags) != 1 {
 		t.Fatalf("Tags without an owner = %+v, %v; want the tag page", page, err)
+	}
+}
+
+func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
+	stored := postmodels.Post{
+		ID: "post-1", Title: "T", Body: "B", Slug: "t-slug", AuthorID: "author-1",
+		Tags: []string{"golang"}, SummaryStatus: postmodels.SummaryStatusPending,
+		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
+	}
+	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{})
+	ctx := context.Background() // no owner asserted: profile posts are public
+
+	page, err := resolver.User().Posts(ctx, &model.User{ID: "author-1"}, nil, nil)
+	if err != nil {
+		t.Fatalf("User.posts without an owner: %v", err)
+	}
+	if page == nil || len(page.Posts) != 1 || page.Posts[0].ID != "post-1" || page.TotalPosts != 1 {
+		t.Fatalf("User.posts = %+v, want the author's one post", page)
+	}
+
+	page, err = resolver.User().Posts(ctx, &model.User{ID: "someone-else"}, nil, nil)
+	if err != nil {
+		t.Fatalf("User.posts for a post-less user: %v", err)
+	}
+	if page == nil || len(page.Posts) != 0 || page.TotalPosts != 0 {
+		t.Fatalf("User.posts = %+v, want an empty page", page)
+	}
+
+	entity, err := resolver.Entity().FindUserByID(ctx, "author-1")
+	if err != nil || entity == nil || entity.ID != "author-1" {
+		t.Fatalf("FindUserByID = %+v, %v; want the stub user", entity, err)
+	}
+	entity, err = resolver.Entity().FindUserByID(ctx, "")
+	if err != nil || entity != nil {
+		t.Fatalf("FindUserByID blank = %+v, %v; want a null entity", entity, err)
+	}
+
+	// The stub needs no post service; the posts field does.
+	bare := graph.NewResolver(nil, nil, nil)
+	if entity, err := bare.Entity().FindUserByID(ctx, "author-1"); err != nil || entity == nil {
+		t.Fatalf("FindUserByID without PostService = %+v, %v; want the stub user", entity, err)
+	}
+	if _, err := bare.User().Posts(ctx, &model.User{ID: "author-1"}, nil, nil); !errors.Is(err, apierrors.ErrUnimplemented) {
+		t.Fatalf("User.posts err = %v, want ErrUnimplemented", err)
 	}
 }
 

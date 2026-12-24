@@ -93,6 +93,11 @@ type TagPage {
   nextCursor: String
 }
 
+extend type User @key(fields: "id") {
+  id: ID! @external
+  posts(page: Int, limit: Int): PaginatedPosts!
+}
+
 input CreatePostInput {
   title: String!
   body: String!
