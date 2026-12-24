@@ -1,0 +1,474 @@
+package services_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
+	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
+	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
+	tagsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/tags"
+	postservice "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
+)
+
+type fakePostRepository struct {
+	create        func(ctx context.Context, post postmodels.Post) (postmodels.Post, error)
+	post          func(ctx context.Context, id string) (postmodels.Post, error)
+	postBySlug    func(ctx context.Context, slug string) (postmodels.Post, error)
+	update        func(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error)
+	delete        func(ctx context.Context, authorID, id string) error
+	posts         func(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error)
+	postsByAuthor func(ctx context.Context, in postsrepo.AuthorInput) (postmodels.PostPage, error)
+	postsByTag    func(ctx context.Context, in postsrepo.TagInput) (postmodels.PostPage, error)
+	postsByIDs    func(ctx context.Context, ids []string) ([]postmodels.Post, error)
+
+	calls []string
+}
+
+func (f *fakePostRepository) Create(ctx context.Context, post postmodels.Post) (postmodels.Post, error) {
+	f.calls = append(f.calls, "Create")
+	if f.create == nil {
+		return post, nil
+	}
+	return f.create(ctx, post)
+}
+
+func (f *fakePostRepository) Post(ctx context.Context, id string) (postmodels.Post, error) {
+	f.calls = append(f.calls, "Post")
+	if f.post == nil {
+		return postmodels.Post{}, models.ErrNotFound
+	}
+	return f.post(ctx, id)
+}
+
+func (f *fakePostRepository) PostBySlug(ctx context.Context, slug string) (postmodels.Post, error) {
+	f.calls = append(f.calls, "PostBySlug")
+	if f.postBySlug == nil {
+		return postmodels.Post{}, models.ErrNotFound
+	}
+	return f.postBySlug(ctx, slug)
+}
+
+func (f *fakePostRepository) Update(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+	f.calls = append(f.calls, "Update")
+	if f.update == nil {
+		return postmodels.Post{}, nil
+	}
+	return f.update(ctx, authorID, id, in)
+}
+
+func (f *fakePostRepository) Delete(ctx context.Context, authorID, id string) error {
+	f.calls = append(f.calls, "Delete")
+	if f.delete == nil {
+		return nil
+	}
+	return f.delete(ctx, authorID, id)
+}
+
+func (f *fakePostRepository) Posts(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
+	f.calls = append(f.calls, "Posts")
+	if f.posts == nil {
+		return postmodels.PostPage{}, nil
+	}
+	return f.posts(ctx, in)
+}
+
+func (f *fakePostRepository) PostsByAuthor(ctx context.Context, in postsrepo.AuthorInput) (postmodels.PostPage, error) {
+	f.calls = append(f.calls, "PostsByAuthor")
+	if f.postsByAuthor == nil {
+		return postmodels.PostPage{}, nil
+	}
+	return f.postsByAuthor(ctx, in)
+}
+
+func (f *fakePostRepository) PostsByTag(ctx context.Context, in postsrepo.TagInput) (postmodels.PostPage, error) {
+	f.calls = append(f.calls, "PostsByTag")
+	if f.postsByTag == nil {
+		return postmodels.PostPage{}, nil
+	}
+	return f.postsByTag(ctx, in)
+}
+
+func (f *fakePostRepository) PostsByIDs(ctx context.Context, ids []string) ([]postmodels.Post, error) {
+	f.calls = append(f.calls, "PostsByIDs")
+	if f.postsByIDs == nil {
+		return nil, nil
+	}
+	return f.postsByIDs(ctx, ids)
+}
+
+type fakeTagRepository struct {
+	createOrFind func(ctx context.Context, name string) (tagmodels.Tag, error)
+	tags         func(ctx context.Context, in tagsrepo.SearchInput) (tagmodels.TagPage, error)
+
+	ensured []string
+}
+
+func (f *fakeTagRepository) CreateOrFind(ctx context.Context, name string) (tagmodels.Tag, error) {
+	f.ensured = append(f.ensured, name)
+	if f.createOrFind == nil {
+		return tagmodels.Tag{ID: "tag-" + name, Name: name}, nil
+	}
+	return f.createOrFind(ctx, name)
+}
+
+func (f *fakeTagRepository) Tags(ctx context.Context, in tagsrepo.SearchInput) (tagmodels.TagPage, error) {
+	if f.tags == nil {
+		return tagmodels.TagPage{}, nil
+	}
+	return f.tags(ctx, in)
+}
+
+// tickClock advances one second per call so every slug attempt stamps differently.
+func tickClock() func() time.Time {
+	next := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	return func() time.Time {
+		now := next
+		next = next.Add(time.Second)
+		return now
+	}
+}
+
+func newPostService(posts *fakePostRepository, tags *fakeTagRepository) postservice.PostService {
+	return postservice.NewPostService(postservice.PostDependencies{Posts: posts, Tags: tags, Clock: tickClock()})
+}
+
+func strPtr(value string) *string { return &value }
+
+func storedPost() postmodels.Post {
+	return postmodels.Post{
+		ID:            "post-1",
+		Title:         "Original Title",
+		Body:          "original body",
+		Slug:          "original-title-20261224100000.000000000",
+		AuthorID:      "author-1",
+		Tags:          []string{"golang"},
+		Summary:       "a summary",
+		SummaryStatus: postmodels.SummaryStatusCompleted,
+	}
+}
+
+func TestCreatePostNormalizesAndStamps(t *testing.T) {
+	var saved postmodels.Post
+	posts := &fakePostRepository{
+		create: func(_ context.Context, post postmodels.Post) (postmodels.Post, error) {
+			saved = post
+			post.ID = "post-1"
+			return post, nil
+		},
+	}
+	tags := &fakeTagRepository{}
+	service := newPostService(posts, tags)
+
+	summary := "  a summary  "
+	created, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{
+		Title: "  Hello World  ", Body: "  body  ", Summary: &summary,
+		Tags: []string{" golang ", "golang", "mongo"},
+	})
+	if err != nil {
+		t.Fatalf("CreatePost: %v", err)
+	}
+	if created.ID != "post-1" {
+		t.Errorf("created id = %q, want post-1", created.ID)
+	}
+	if saved.Title != "Hello World" || saved.Body != "body" {
+		t.Errorf("saved title/body = %q/%q, want trimmed values", saved.Title, saved.Body)
+	}
+	if !strings.HasPrefix(saved.Slug, "hello-world-") {
+		t.Errorf("slug = %q, want the hello-world prefix", saved.Slug)
+	}
+	if len(saved.Tags) != 2 || saved.Tags[0] != "golang" || saved.Tags[1] != "mongo" {
+		t.Errorf("saved tags = %v, want deduped [golang mongo]", saved.Tags)
+	}
+	if saved.Summary != "a summary" || saved.SummaryStatus != postmodels.SummaryStatusCompleted {
+		t.Errorf("summary = %q/%q, want trimmed completed summary", saved.Summary, saved.SummaryStatus)
+	}
+	if len(tags.ensured) != 2 || tags.ensured[0] != "golang" || tags.ensured[1] != "mongo" {
+		t.Errorf("ensured tags = %v, want both post tags registered", tags.ensured)
+	}
+}
+
+func TestCreatePostWithoutSummaryIsPending(t *testing.T) {
+	posts := &fakePostRepository{}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	created, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B"})
+	if err != nil {
+		t.Fatalf("CreatePost: %v", err)
+	}
+	if created.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Errorf("status = %q, want PENDING", created.SummaryStatus)
+	}
+}
+
+func TestCreatePostRetriesSlugCollisions(t *testing.T) {
+	attempts := 0
+	slugs := []string{}
+	posts := &fakePostRepository{
+		create: func(_ context.Context, post postmodels.Post) (postmodels.Post, error) {
+			attempts++
+			slugs = append(slugs, post.Slug)
+			if attempts < 3 {
+				return postmodels.Post{}, models.ErrConflict
+			}
+			post.ID = "post-1"
+			return post, nil
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	if _, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B"}); err != nil {
+		t.Fatalf("CreatePost: %v", err)
+	}
+	if attempts != 3 {
+		t.Fatalf("attempts = %d, want 3", attempts)
+	}
+	if slugs[0] == slugs[1] || slugs[1] == slugs[2] {
+		t.Errorf("slugs = %v, want a fresh slug per attempt", slugs)
+	}
+}
+
+func TestCreatePostGivesUpAfterSlugAttempts(t *testing.T) {
+	attempts := 0
+	posts := &fakePostRepository{
+		create: func(_ context.Context, _ postmodels.Post) (postmodels.Post, error) {
+			attempts++
+			return postmodels.Post{}, models.ErrConflict
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	_, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B"})
+	if !errors.Is(err, models.ErrConflict) {
+		t.Fatalf("err = %v, want a wrapped ErrConflict", err)
+	}
+	if attempts != 5 {
+		t.Errorf("attempts = %d, want 5", attempts)
+	}
+}
+
+func TestCreatePostSurfacesNonConflictErrorsImmediately(t *testing.T) {
+	attempts := 0
+	posts := &fakePostRepository{
+		create: func(_ context.Context, _ postmodels.Post) (postmodels.Post, error) {
+			attempts++
+			return postmodels.Post{}, models.ErrUnavailable
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	_, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B"})
+	if !errors.Is(err, models.ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrUnavailable", err)
+	}
+	if attempts != 1 {
+		t.Errorf("attempts = %d, want exactly 1", attempts)
+	}
+}
+
+func TestCreatePostValidationAndEnsureTagsFailure(t *testing.T) {
+	posts := &fakePostRepository{}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	for name, in := range map[string]postservice.CreatePostInput{
+		"empty title":  {Title: " ", Body: "B"},
+		"empty body":   {Title: "T", Body: ""},
+		"overlong tag": {Title: "T", Body: "B", Tags: []string{strings.Repeat("a", 65)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := service.CreatePost(context.Background(), "author-1", in); err == nil {
+				t.Fatalf("CreatePost(%+v) = nil error, want a validation failure", in)
+			}
+		})
+	}
+	if len(posts.calls) != 0 {
+		t.Errorf("repository calls = %v, want none on validation failure", posts.calls)
+	}
+
+	failingTags := &fakeTagRepository{
+		createOrFind: func(_ context.Context, _ string) (tagmodels.Tag, error) {
+			return tagmodels.Tag{}, errors.New("tag store down")
+		},
+	}
+	service = newPostService(&fakePostRepository{}, failingTags)
+	if _, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{
+		Title: "T", Body: "B", Tags: []string{"golang"},
+	}); err != nil {
+		t.Fatalf("CreatePost with failing ensureTags = %v, want success", err)
+	}
+}
+
+func TestGetPostValidation(t *testing.T) {
+	service := newPostService(&fakePostRepository{}, &fakeTagRepository{})
+
+	if _, err := service.GetPost(context.Background(), "  "); err == nil {
+		t.Error("GetPost with blank id = nil error, want a validation failure")
+	}
+	if _, err := service.GetPostBySlug(context.Background(), ""); err == nil {
+		t.Error("GetPostBySlug with blank slug = nil error, want a validation failure")
+	}
+	if _, err := service.GetPost(context.Background(), "missing"); !errors.Is(err, models.ErrNotFound) {
+		t.Errorf("GetPost missing err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestListValidation(t *testing.T) {
+	service := newPostService(&fakePostRepository{}, &fakeTagRepository{})
+
+	if _, err := service.ListPostsByAuthor(context.Background(), "  ", postservice.ListPostsInput{}); err == nil {
+		t.Error("ListPostsByAuthor with blank author = nil error, want a validation failure")
+	}
+	if _, err := service.ListPostsByTag(context.Background(), "", postservice.ListPostsInput{}); err == nil {
+		t.Error("ListPostsByTag with blank tag = nil error, want a validation failure")
+	}
+}
+
+func TestUpdatePostTitleChangeRegeneratesSlugAndStalesSummary(t *testing.T) {
+	existing := storedPost()
+	var captured postsrepo.UpdateInput
+	posts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			captured = in
+			existing.Title = *in.Title
+			existing.Slug = *in.Slug
+			return existing, nil
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	if _, err := service.UpdatePost(context.Background(), "author-1", "post-1", postservice.UpdatePostInput{
+		Title: strPtr("  A New Title  "),
+	}); err != nil {
+		t.Fatalf("UpdatePost: %v", err)
+	}
+	if captured.Title == nil || *captured.Title != "A New Title" {
+		t.Errorf("title update = %v, want the trimmed title", captured.Title)
+	}
+	if captured.Slug == nil || !strings.HasPrefix(*captured.Slug, "a-new-title-") {
+		t.Errorf("slug update = %v, want a regenerated slug", captured.Slug)
+	}
+	if captured.Summary == nil || *captured.Summary != "" {
+		t.Errorf("summary update = %v, want cleared", captured.Summary)
+	}
+	if captured.SummaryStatus == nil || *captured.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Errorf("summary status update = %v, want PENDING", captured.SummaryStatus)
+	}
+	if captured.Body != nil || captured.Tags != nil {
+		t.Errorf("untouched fields = body %v tags %v, want nil", captured.Body, captured.Tags)
+	}
+}
+
+func TestUpdatePostBodyChangeStalesSummaryWithoutSlug(t *testing.T) {
+	existing := storedPost()
+	var captured postsrepo.UpdateInput
+	posts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			captured = in
+			return existing, nil
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	if _, err := service.UpdatePost(context.Background(), "author-1", "post-1", postservice.UpdatePostInput{
+		Title: strPtr("Original Title"),
+		Body:  strPtr("rewritten body"),
+	}); err != nil {
+		t.Fatalf("UpdatePost: %v", err)
+	}
+	if captured.Title != nil || captured.Slug != nil {
+		t.Errorf("title/slug updates = %v/%v, want nil for an unchanged title", captured.Title, captured.Slug)
+	}
+	if captured.SummaryStatus == nil || *captured.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Errorf("summary status update = %v, want PENDING after a body change", captured.SummaryStatus)
+	}
+}
+
+func TestUpdatePostImageOnlyKeepsSummary(t *testing.T) {
+	existing := storedPost()
+	var captured postsrepo.UpdateInput
+	posts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			captured = in
+			return existing, nil
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	if _, err := service.UpdatePost(context.Background(), "author-1", "post-1", postservice.UpdatePostInput{
+		ImageURL: strPtr("https://cdn.example.com/cover.png"),
+	}); err != nil {
+		t.Fatalf("UpdatePost: %v", err)
+	}
+	if captured.Summary != nil || captured.SummaryStatus != nil || captured.Slug != nil {
+		t.Errorf("summary/slug updates = %v/%v/%v, want all nil", captured.Summary, captured.SummaryStatus, captured.Slug)
+	}
+	if captured.ImageURL == nil || *captured.ImageURL != "https://cdn.example.com/cover.png" {
+		t.Errorf("image update = %v, want the new cover", captured.ImageURL)
+	}
+}
+
+func TestUpdatePostTagsNormalizeAndEnsure(t *testing.T) {
+	existing := storedPost()
+	var captured postsrepo.UpdateInput
+	posts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			captured = in
+			existing.Tags = in.Tags
+			return existing, nil
+		},
+	}
+	tags := &fakeTagRepository{}
+	service := newPostService(posts, tags)
+
+	if _, err := service.UpdatePost(context.Background(), "author-1", "post-1", postservice.UpdatePostInput{
+		Tags: []string{" mongo ", "mongo", "redis"},
+	}); err != nil {
+		t.Fatalf("UpdatePost: %v", err)
+	}
+	if len(captured.Tags) != 2 || captured.Tags[0] != "mongo" {
+		t.Errorf("tags update = %v, want normalized [mongo redis]", captured.Tags)
+	}
+	if len(tags.ensured) != 2 {
+		t.Errorf("ensured = %v, want the new tags registered", tags.ensured)
+	}
+}
+
+func TestUpdateAndDeleteRejectNonAuthorAndMissing(t *testing.T) {
+	posts := &fakePostRepository{
+		post: func(_ context.Context, id string) (postmodels.Post, error) {
+			if id == "post-1" {
+				return storedPost(), nil
+			}
+			return postmodels.Post{}, models.ErrNotFound
+		},
+	}
+	service := newPostService(posts, &fakeTagRepository{})
+
+	_, err := service.UpdatePost(context.Background(), "author-2", "post-1", postservice.UpdatePostInput{Title: strPtr("Hijack")})
+	if !errors.Is(err, models.ErrForbidden) {
+		t.Errorf("UpdatePost by another author err = %v, want ErrForbidden", err)
+	}
+	if err := service.DeletePost(context.Background(), "author-2", "post-1"); !errors.Is(err, models.ErrForbidden) {
+		t.Errorf("DeletePost by another author err = %v, want ErrForbidden", err)
+	}
+	_, err = service.UpdatePost(context.Background(), "author-1", "missing", postservice.UpdatePostInput{Title: strPtr("X")})
+	if !errors.Is(err, models.ErrNotFound) {
+		t.Errorf("UpdatePost missing err = %v, want ErrNotFound", err)
+	}
+	if err := service.DeletePost(context.Background(), "author-1", "post-1"); err != nil {
+		t.Errorf("DeletePost by author = %v, want nil", err)
+	}
+	for _, call := range posts.calls {
+		if call == "Update" {
+			t.Errorf("repository calls = %v, want no Update after a refusal", posts.calls)
+		}
+	}
+}
