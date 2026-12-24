@@ -53,4 +53,13 @@ const (
 	DatastoreOperationSaveUserMessage      = "save_user_message"
 	DatastoreOperationSaveAssistantMessage = "save_assistant_message"
 	DatastoreOperationChatHistory          = "chat_history"
+	DatastoreOperationCreateTag            = "create_tag"
+	DatastoreOperationTags                 = "tags"
+	DatastoreOperationCreatePost           = "create_post"
+	DatastoreOperationPost                 = "post"
+	DatastoreOperationPostBySlug           = "post_by_slug"
+	DatastoreOperationPosts                = "posts"
+	DatastoreOperationUpdatePost           = "update_post"
+	DatastoreOperationDeletePost           = "delete_post"
+	DatastoreOperationPostsByIDs           = "posts_by_ids"
 )
