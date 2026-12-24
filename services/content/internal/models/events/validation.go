@@ -29,6 +29,9 @@ func (e OutboxEvent) Validate() error {
 	if e.Attempts > MaxAttempts {
 		return newValidationError("attempts", fmt.Sprintf("must not exceed %d", MaxAttempts))
 	}
+	if e.ReplayCount < 0 {
+		return newValidationError("replay_count", "must not be negative")
+	}
 	if e.CreatedAt.IsZero() {
 		return newValidationError("created_at", "must not be zero")
 	}

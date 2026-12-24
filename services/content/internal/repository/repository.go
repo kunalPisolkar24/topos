@@ -8,6 +8,7 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository/chats"
+	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository/interactions"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository/tags"
@@ -18,12 +19,14 @@ type Mongo struct {
 	*tags.TagStore
 	*posts.PostStore
 	*interactions.InteractionStore
+	*eventsrepo.EventStore
 }
 
 var _ chats.ChatRepository = (*chats.ChatStore)(nil)
 var _ tags.TagRepository = (*tags.TagStore)(nil)
 var _ posts.PostRepository = (*posts.PostStore)(nil)
 var _ interactions.InteractionRepository = (*interactions.InteractionStore)(nil)
+var _ eventsrepo.EventRepository = (*eventsrepo.EventStore)(nil)
 
 func New(ctx context.Context, database *driver.Database, telemetry observability.Telemetry) (*Mongo, error) {
 	chatStore, err := chats.NewStore(ctx, database, telemetry)
@@ -42,5 +45,9 @@ func New(ctx context.Context, database *driver.Database, telemetry observability
 	if err != nil {
 		return nil, err
 	}
-	return &Mongo{ChatStore: chatStore, TagStore: tagStore, PostStore: postStore, InteractionStore: interactionStore}, nil
+	eventStore, err := eventsrepo.NewStore(ctx, database, telemetry)
+	if err != nil {
+		return nil, err
+	}
+	return &Mongo{ChatStore: chatStore, TagStore: tagStore, PostStore: postStore, InteractionStore: interactionStore, EventStore: eventStore}, nil
 }

@@ -140,6 +140,9 @@ func TestOutboxEventValidate(t *testing.T) {
 		"an attempt count over the cap fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			e.Attempts = eventmodels.MaxAttempts + 1
 		}, wantErr: "attempts must not exceed"},
+		"a negative replay count fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.ReplayCount = -1
+		}, wantErr: "replay_count must not be negative"},
 		"a zero created_at fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			e.CreatedAt = time.Time{}
 		}, wantErr: "created_at must not be zero"},

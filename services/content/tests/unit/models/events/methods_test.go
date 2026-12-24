@@ -148,6 +148,13 @@ func TestResetForReplay(t *testing.T) {
 	if event.Status != eventmodels.OutboxStatusPending || event.Attempts != 0 || event.LastError != "" {
 		t.Errorf("after reset: (%q, attempts %d, %q), want clean PENDING", event.Status, event.Attempts, event.LastError)
 	}
+	if event.ReplayCount != 1 {
+		t.Errorf("replay_count = %d, want 1 after one reset", event.ReplayCount)
+	}
+	event.ResetForReplay(testNow)
+	if event.ReplayCount != 2 {
+		t.Errorf("replay_count = %d, want 2 after a second reset", event.ReplayCount)
+	}
 	if event.ClaimedBy != "" || event.LeaseExpiresAt != nil || event.PublishedAt != nil {
 		t.Errorf("claim/publish fields after reset not cleared: (%q, %v, %v)", event.ClaimedBy, event.LeaseExpiresAt, event.PublishedAt)
 	}

@@ -72,4 +72,11 @@ const (
 	DatastoreOperationPostInteraction       = "post_interaction"
 	DatastoreOperationDeletePostInteraction = "delete_post_interaction"
 	DatastoreOperationPostInteractionStates = "post_interaction_states"
+	DatastoreOperationCreateOutboxEvent     = "create_outbox_event"
+	DatastoreOperationOutboxEvent           = "outbox_event"
+	DatastoreOperationClaimOutboxEvents     = "claim_outbox_events"
+	DatastoreOperationMarkOutboxPublished   = "mark_outbox_published"
+	DatastoreOperationMarkOutboxFailed      = "mark_outbox_failed"
+	DatastoreOperationResetOutboxEvent      = "reset_outbox_event"
+	DatastoreOperationNextOutboxSeq         = "next_outbox_seq"
 )

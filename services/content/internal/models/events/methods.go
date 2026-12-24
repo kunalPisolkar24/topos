@@ -55,10 +55,12 @@ func (e *OutboxEvent) MarkFailed(err error, now time.Time) {
 }
 
 // ResetForReplay returns a DEAD event to PENDING with a clean retry
-// slate, for manual replay after the underlying fault is fixed.
+// slate, for manual replay after the underlying fault is fixed. The
+// replay count survives the reset so repeated replays stay visible.
 func (e *OutboxEvent) ResetForReplay(now time.Time) {
 	e.Status = OutboxStatusPending
 	e.Attempts = 0
+	e.ReplayCount++
 	e.LastError = ""
 	e.ClaimedBy = ""
 	e.LeaseExpiresAt = nil

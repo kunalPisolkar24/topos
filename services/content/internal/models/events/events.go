@@ -89,6 +89,7 @@ type OutboxEvent struct {
 	PayloadJSON    string       `bson:"payload,omitempty"`
 	Status         OutboxStatus `bson:"status"`
 	Attempts       int          `bson:"attempts"`
+	ReplayCount    int          `bson:"replay_count"`
 	NextAttemptAt  time.Time    `bson:"next_attempt_at"`
 	ClaimedBy      string       `bson:"claimed_by,omitempty"`
 	LeaseExpiresAt *time.Time   `bson:"lease_expires_at,omitempty"`
