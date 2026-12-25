@@ -240,6 +240,79 @@ func TestCachedPostUpdateRefreshesMetaAndLists(t *testing.T) {
 	}
 }
 
+func TestCachedPostSetSummaryInvalidatesOnlyWhenApplied(t *testing.T) {
+	stored := storedPost()
+	appliedOnce := false
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		setSummary: func(_ context.Context, _ string, in postsrepo.SetSummaryInput) (bool, error) {
+			if appliedOnce {
+				return false, nil
+			}
+			appliedOnce = true
+			stored.Summary = in.Summary
+			return true, nil
+		},
+		posts: func(_ context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
+			return postmodels.PostPage{Posts: []postmodels.Post{stored}, TotalPosts: 1, TotalPages: 1, Page: in.Page}, nil
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+	ctx := context.Background()
+
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("seed Post: %v", err)
+	}
+	if _, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10}); err != nil {
+		t.Fatalf("seed Posts: %v", err)
+	}
+
+	applied, err := cached.SetSummary(ctx, stored.ID, postsrepo.SetSummaryInput{Summary: "Generated summary."})
+	if err != nil {
+		t.Fatalf("SetSummary: %v", err)
+	}
+	if !applied {
+		t.Fatalf("SetSummary applied = false, want true")
+	}
+
+	postCalls := countCall(repo.calls, "Post")
+	post, err := cached.Post(ctx, stored.ID)
+	if err != nil {
+		t.Fatalf("Post after SetSummary: %v", err)
+	}
+	if post.Summary != "Generated summary." {
+		t.Errorf("post summary = %q, want the freshly applied summary (stale meta must be invalidated)", post.Summary)
+	}
+	if countCall(repo.calls, "Post") != postCalls+1 {
+		t.Errorf("repository Post calls = %d, want a refetch after the applied write", countCall(repo.calls, "Post"))
+	}
+
+	listCalls := countCall(repo.calls, "Posts")
+	if _, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10}); err != nil {
+		t.Fatalf("Posts after SetSummary: %v", err)
+	}
+	if countCall(repo.calls, "Posts") != listCalls+1 {
+		t.Errorf("repository Posts calls = %d, want a refetch after list invalidation", countCall(repo.calls, "Posts"))
+	}
+
+	// A redelivered no-op applies nothing and invalidates nothing: the
+	// refreshed meta entry keeps serving without a repository read.
+	applied, err = cached.SetSummary(ctx, stored.ID, postsrepo.SetSummaryInput{Summary: "Generated summary."})
+	if err != nil {
+		t.Fatalf("SetSummary(redelivery): %v", err)
+	}
+	if applied {
+		t.Fatalf("SetSummary(redelivery) applied = true, want false")
+	}
+	postCalls = countCall(repo.calls, "Post")
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("Post after redelivery: %v", err)
+	}
+	if countCall(repo.calls, "Post") != postCalls {
+		t.Errorf("repository Post calls = %d, want unchanged %d after a no-op SetSummary", countCall(repo.calls, "Post"), postCalls)
+	}
+}
+
 func TestCachedPostDeleteMarksMissing(t *testing.T) {
 	stored := storedPost()
 	repo := &fakePostRepository{

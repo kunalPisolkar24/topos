@@ -2,7 +2,9 @@ package posts
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -110,6 +112,52 @@ func (r *PostStore) update(ctx context.Context, authorID, id string, in UpdateIn
 		return postmodels.Post{}, utils.WrapNotFound("update post", err)
 	}
 	return post, nil
+}
+
+func (r *PostStore) SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationSetPostSummary, func() (bool, error) {
+		return r.setSummary(ctx, id, in)
+	})
+}
+
+// setSummary applies a generated summary with one conditional update:
+// the post must still be PENDING at the version the summary was
+// generated from. updated_at is deliberately not bumped — it stays the
+// author-edit timestamp the base version compares against. When the
+// conditional write matches nothing, a follow-up read classifies the
+// outcome (already settled, stale base, or gone); that read is
+// advisory only, the atomic filter above is the correctness guard.
+func (r *PostStore) setSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error) {
+	summary := strings.TrimSpace(in.Summary)
+	if summary == "" {
+		return false, &postmodels.ValidationError{Field: "summary", Reason: "must not be empty"}
+	}
+	if in.BaseUpdatedAt.IsZero() {
+		return false, &postmodels.ValidationError{Field: "base_updated_at", Reason: "must not be zero"}
+	}
+	var updated postmodels.Post
+	err := r.posts.FindOneAndUpdate(ctx, bson.M{
+		"_id":            id,
+		"summary_status": string(postmodels.SummaryStatusPending),
+		"updated_at":     utils.Stamp(in.BaseUpdatedAt),
+	}, bson.M{"$set": bson.M{
+		"summary":        summary,
+		"summary_status": string(postmodels.SummaryStatusCompleted),
+	}}, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&updated)
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, driver.ErrNoDocuments) {
+		return false, utils.Wrap("set post summary", err)
+	}
+	stored, readErr := r.findOne(ctx, bson.M{"_id": id})
+	if readErr != nil {
+		return false, readErr
+	}
+	if stored.SummaryStatus == postmodels.SummaryStatusCompleted || stored.SummaryStatus == postmodels.SummaryStatusFailed {
+		return false, nil
+	}
+	return false, fmt.Errorf("%w: stale summary base for post %s", models.ErrConflict, id)
 }
 
 func (r *PostStore) Delete(ctx context.Context, authorID, id string) error {

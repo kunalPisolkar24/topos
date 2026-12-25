@@ -68,6 +68,7 @@ const (
 	DatastoreOperationUpdatePost            = "update_post"
 	DatastoreOperationDeletePost            = "delete_post"
 	DatastoreOperationPostsByIDs            = "posts_by_ids"
+	DatastoreOperationSetPostSummary        = "set_post_summary"
 	DatastoreOperationRecordInteraction     = "record_post_interaction"
 	DatastoreOperationPostInteraction       = "post_interaction"
 	DatastoreOperationDeletePostInteraction = "delete_post_interaction"

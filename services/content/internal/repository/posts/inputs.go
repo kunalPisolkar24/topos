@@ -1,6 +1,8 @@
 package posts
 
 import (
+	"time"
+
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 )
 
@@ -31,4 +33,14 @@ type UpdateInput struct {
 	Tags          []string
 	Summary       *string
 	SummaryStatus *postmodels.SummaryStatus
+}
+
+// SetSummaryInput carries a generated summary and the post version it
+// was generated from. BaseUpdatedAt is the post's updated_at at
+// generation time; the write applies only while the post still sits at
+// that version with a PENDING summary, which is what makes worker
+// redeliveries and stale generations harmless.
+type SetSummaryInput struct {
+	Summary       string
+	BaseUpdatedAt time.Time
 }

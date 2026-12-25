@@ -22,6 +22,7 @@ type fakePostRepository struct {
 	postBySlug    func(ctx context.Context, slug string) (postmodels.Post, error)
 	update        func(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error)
 	delete        func(ctx context.Context, authorID, id string) error
+	setSummary    func(ctx context.Context, id string, in postsrepo.SetSummaryInput) (bool, error)
 	posts         func(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error)
 	postsByAuthor func(ctx context.Context, in postsrepo.AuthorInput) (postmodels.PostPage, error)
 	postsByTag    func(ctx context.Context, in postsrepo.TagInput) (postmodels.PostPage, error)
@@ -68,6 +69,14 @@ func (f *fakePostRepository) Delete(ctx context.Context, authorID, id string) er
 		return nil
 	}
 	return f.delete(ctx, authorID, id)
+}
+
+func (f *fakePostRepository) SetSummary(ctx context.Context, id string, in postsrepo.SetSummaryInput) (bool, error) {
+	f.calls = append(f.calls, "SetSummary")
+	if f.setSummary == nil {
+		return false, nil
+	}
+	return f.setSummary(ctx, id, in)
 }
 
 func (f *fakePostRepository) Posts(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {

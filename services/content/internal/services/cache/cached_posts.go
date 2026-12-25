@@ -69,6 +69,32 @@ func (s *CachedPosts) Update(ctx context.Context, authorID, id string, in postsr
 	return updated, err
 }
 
+// SetSummary delegates the conditional write to the repository and,
+// when it applied, drops the post and list entries the new summary
+// makes stale. A no-op redelivery changes nothing, so it invalidates
+// nothing.
+func (s *CachedPosts) SetSummary(ctx context.Context, id string, in postsrepo.SetSummaryInput) (bool, error) {
+	var applied bool
+	err := s.meta.Write(ctx, keys.PostResource(id), func(ctx context.Context) error {
+		existing, _ := s.repo.Post(ctx, id)
+		done, err := s.repo.SetSummary(ctx, id, in)
+		if err != nil {
+			return err
+		}
+		applied = done
+		if !done {
+			return nil
+		}
+		s.meta.InvalidateKeys(ctx, keys.DataKey(keys.PostResource(id)))
+		if existing.ID != "" {
+			s.meta.InvalidateKeys(ctx, keys.DataKey(keys.PostSlugResource(existing.Slug)))
+			s.invalidateLists(ctx, &existing, nil)
+		}
+		return nil
+	})
+	return applied, err
+}
+
 func (s *CachedPosts) Delete(ctx context.Context, authorID, id string) error {
 	return s.meta.Write(ctx, keys.PostResource(id), func(ctx context.Context) error {
 		existing, _ := s.repo.Post(ctx, id)
