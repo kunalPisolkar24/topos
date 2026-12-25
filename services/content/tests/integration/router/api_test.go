@@ -660,9 +660,9 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	cached := svccache.NewCachedChats(svccache.CachedChatsDependencies{Repo: repo, Config: cacheCfg})
 	service := chatservice.NewChatService(chatservice.ChatDependencies{Chats: cached})
 	cachedPosts := svccache.NewCachedPosts(svccache.CachedPostsDependencies{Repo: repo, Config: cacheCfg})
-	postService := postservice.NewPostService(postservice.PostDependencies{Posts: cachedPosts, Tags: repo, Logger: zap.NewNop()})
+	postService := postservice.NewPostService(postservice.PostDependencies{Posts: cachedPosts, Tags: repo, Events: repo, Tx: dbClient, Logger: zap.NewNop()})
 	tagService := tagservice.NewTagService(tagservice.TagDependencies{Tags: repo})
-	interactionService := interactionservice.NewInteractionService(interactionservice.InteractionDependencies{Interactions: repo})
+	interactionService := interactionservice.NewInteractionService(interactionservice.InteractionDependencies{Interactions: repo, Events: repo, Tx: dbClient})
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
 	rateLimiter := ratelimit.NewRateLimiter(limiter.NewRedis(cacheClient.Raw()), limits, zap.NewNop(), observability.NullTelemetry{})
 	gql := graph.NewServer(graph.NewResolver(service, postService, tagService, interactionService), graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: observability.NullTelemetry{}})

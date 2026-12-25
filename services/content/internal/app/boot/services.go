@@ -62,6 +62,8 @@ func newPostService(cfg config.Config, deps *dependencies) postsvc.PostService {
 	return postsvc.NewPostService(postsvc.PostDependencies{
 		Posts:  cached,
 		Tags:   deps.repo,
+		Events: deps.repo,
+		Tx:     deps.dbClient,
 		Logger: deps.logger,
 	})
 }
@@ -71,5 +73,5 @@ func newTagService(deps *dependencies) tagsvc.TagService {
 }
 
 func newInteractionService(deps *dependencies) interactionsvc.InteractionService {
-	return interactionsvc.NewInteractionService(interactionsvc.InteractionDependencies{Interactions: deps.repo})
+	return interactionsvc.NewInteractionService(interactionsvc.InteractionDependencies{Interactions: deps.repo, Events: deps.repo, Tx: deps.dbClient})
 }

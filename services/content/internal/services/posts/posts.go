@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
@@ -45,9 +47,19 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 	var lastErr error
 	for attempt := 0; attempt < maxSlugAttempts; attempt++ {
 		// A fresh timestamp per attempt regenerates the slug, so a
-		// collision never fails identically twice.
+		// collision never fails identically twice. The post and its
+		// post.created event commit together; a slug conflict aborts
+		// the attempt (event included) and the loop retries.
 		post.Slug = postmodels.GenerateSlug(title, s.clock())
-		created, err := s.posts.Create(ctx, post)
+		var created postmodels.Post
+		err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+			stored, err := s.posts.Create(txCtx, post)
+			if err != nil {
+				return err
+			}
+			created = stored
+			return s.appendPostEvent(txCtx, eventmodels.EventTypePostCreated, stored)
+		})
 		if err == nil {
 			s.ensureTags(ctx, created.Tags)
 			return created, nil
@@ -58,6 +70,22 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 		lastErr = err
 	}
 	return postmodels.Post{}, fmt.Errorf("create post: slug did not settle after %d attempts: %w", maxSlugAttempts, lastErr)
+}
+
+// appendPostEvent sequences and appends one post.created/post.updated
+// event for the snapshot. It must run on the transaction context, so
+// the event and the write it describes settle together.
+func (s *postService) appendPostEvent(ctx context.Context, eventType eventmodels.EventType, post postmodels.Post) error {
+	seq, err := s.events.NextSeq(ctx, post.ID)
+	if err != nil {
+		return err
+	}
+	event, err := eventmodels.NewPostEvent(eventType, post, uuid.NewString(), seq, s.clock())
+	if err != nil {
+		return err
+	}
+	_, err = s.events.Append(ctx, event)
+	return err
 }
 
 // ensureTags registers the post's tags in the tag collection. A failure
@@ -173,7 +201,15 @@ func (s *postService) UpdatePost(ctx context.Context, authorID, id string, in Up
 		repoIn.Tags = tags
 	}
 
-	updated, err := s.posts.Update(ctx, authorID, id, repoIn)
+	var updated postmodels.Post
+	err = s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		stored, err := s.posts.Update(txCtx, authorID, id, repoIn)
+		if err != nil {
+			return err
+		}
+		updated = stored
+		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, stored)
+	})
 	if err != nil {
 		return postmodels.Post{}, err
 	}
@@ -194,7 +230,58 @@ func (s *postService) DeletePost(ctx context.Context, authorID, id string) error
 	if existing.AuthorID != authorID {
 		return models.ErrForbidden
 	}
-	return s.posts.Delete(ctx, authorID, id)
+	return s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		if err := s.posts.Delete(txCtx, authorID, id); err != nil {
+			return err
+		}
+		seq, err := s.events.NextSeq(txCtx, id)
+		if err != nil {
+			return err
+		}
+		event, err := eventmodels.NewPostDeletedEvent(id, uuid.NewString(), seq, s.clock())
+		if err != nil {
+			return err
+		}
+		_, err = s.events.Append(txCtx, event)
+		return err
+	})
+}
+
+// SetSummary applies a generated summary at the recorded base version
+// and, when the conditional write applies, appends post.updated
+// carrying the settled snapshot in the same transaction. The
+// snapshot is the pre-read post with the summary fields replaced:
+// SetSummary never bumps updated_at, and the base check guarantees
+// no author edit intervened, so the snapshot matches the stored post
+// at commit. A no-op redelivery appends nothing.
+func (s *postService) SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error) {
+	if err := validateID(id); err != nil {
+		return false, err
+	}
+	existing, err := s.posts.Post(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	snapshot := existing
+	snapshot.Summary = strings.TrimSpace(in.Summary)
+	snapshot.SummaryStatus = postmodels.SummaryStatusCompleted
+
+	applied := false
+	err = s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		done, err := s.posts.SetSummary(txCtx, id, postsrepo.SetSummaryInput{
+			Summary:       in.Summary,
+			BaseUpdatedAt: in.BaseUpdatedAt,
+		})
+		if err != nil {
+			return err
+		}
+		applied = done
+		if !done {
+			return nil
+		}
+		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, snapshot)
+	})
+	return applied, err
 }
 
 func validateID(id string) error {

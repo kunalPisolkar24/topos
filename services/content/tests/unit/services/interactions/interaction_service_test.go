@@ -2,12 +2,15 @@ package services_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
+	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
 	interactionservice "github.com/kunalPisolkar24/topos/services/content/internal/services/interactions"
 )
 
@@ -52,8 +55,54 @@ func (f *fakeInteractionRepository) ListStates(ctx context.Context, userID strin
 	return f.listStates(ctx, userID, postIDs)
 }
 
+// fakeEventRepository records appended outbox events and sequences
+// per aggregate from 1, mirroring the real counter.
+type fakeEventRepository struct {
+	appended []eventmodels.OutboxEvent
+	seqs     map[string]int64
+}
+
+func (f *fakeEventRepository) Append(_ context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
+	f.appended = append(f.appended, event)
+	return event, nil
+}
+
+func (f *fakeEventRepository) NextSeq(_ context.Context, aggregateID string) (int64, error) {
+	if f.seqs == nil {
+		f.seqs = map[string]int64{}
+	}
+	f.seqs[aggregateID]++
+	return f.seqs[aggregateID], nil
+}
+
+func (f *fakeEventRepository) Event(context.Context, string) (eventmodels.OutboxEvent, error) {
+	return eventmodels.OutboxEvent{}, models.ErrNotFound
+}
+
+func (f *fakeEventRepository) Claim(context.Context, eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error) {
+	return nil, nil
+}
+
+func (f *fakeEventRepository) MarkPublished(context.Context, string, string) error { return nil }
+func (f *fakeEventRepository) MarkFailed(context.Context, string, string, error) error {
+	return nil
+}
+func (f *fakeEventRepository) ResetForReplay(context.Context, string) error { return nil }
+
+// fakeTransactor runs the callback exactly once on the caller's
+// context; transaction abort semantics are covered by integration.
+type fakeTransactor struct{}
+
+func (fakeTransactor) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
+
 func newInteractionService(repo *fakeInteractionRepository) interactionservice.InteractionService {
-	return interactionservice.NewInteractionService(interactionservice.InteractionDependencies{Interactions: repo})
+	return newInteractionServiceWithEvents(repo, &fakeEventRepository{})
+}
+
+func newInteractionServiceWithEvents(repo *fakeInteractionRepository, events *fakeEventRepository) interactionservice.InteractionService {
+	return interactionservice.NewInteractionService(interactionservice.InteractionDependencies{Interactions: repo, Events: events, Tx: fakeTransactor{}})
 }
 
 func existingInteraction(kind interactionmodels.Kind) func(context.Context, string, string, interactionmodels.Kind) (interactionmodels.PostInteraction, error) {
@@ -306,5 +355,90 @@ func TestStatesValidationAndShortCircuit(t *testing.T) {
 	})
 	if _, err := failing.States(context.Background(), "user-1", []string{"post-1"}); err == nil {
 		t.Error("States with failing repository = nil error, want the failure")
+	}
+}
+
+func decodeInteractedPayload(t *testing.T, event eventmodels.OutboxEvent) eventmodels.UserInteractedPayload {
+	t.Helper()
+	var payload eventmodels.UserInteractedPayload
+	if err := json.Unmarshal([]byte(event.PayloadJSON), &payload); err != nil {
+		t.Fatalf("decode payload %q: %v", event.PayloadJSON, err)
+	}
+	return payload
+}
+
+func TestRecordViewAppendsOnlyForNewInteraction(t *testing.T) {
+	ctx := context.Background()
+
+	events := &fakeEventRepository{}
+	service := newInteractionServiceWithEvents(&fakeInteractionRepository{}, events)
+	if err := service.RecordView(ctx, "user-1", "post-1"); err != nil {
+		t.Fatalf("RecordView: %v", err)
+	}
+	if len(events.appended) != 1 {
+		t.Fatalf("appended events = %d, want 1 for a first view", len(events.appended))
+	}
+	event := events.appended[0]
+	payload := decodeInteractedPayload(t, event)
+	if event.Type != eventmodels.EventTypeUserInteracted || event.Topic != eventmodels.TopicUserInteracted ||
+		event.AggregateID != "user-1" || event.Key != "user-1" || event.Seq != 1 ||
+		payload.UserID != "user-1" || payload.PostID != "post-1" || payload.Kind != interactionmodels.KindView {
+		t.Errorf("event = %+v payload = %+v, want user.interacted view seq 1 for user-1", event, payload)
+	}
+
+	// A repeat view returns the pre-existing document (different id
+	// than the one minted for this call), so nothing is appended.
+	repeatEvents := &fakeEventRepository{}
+	repeat := newInteractionServiceWithEvents(&fakeInteractionRepository{
+		record: func(_ context.Context, in interactionmodels.PostInteraction) (interactionmodels.PostInteraction, error) {
+			in.ID = "interaction-1"
+			return in, nil
+		},
+	}, repeatEvents)
+	if err := repeat.RecordView(ctx, "user-1", "post-1"); err != nil {
+		t.Fatalf("RecordView repeat: %v", err)
+	}
+	if len(repeatEvents.appended) != 0 {
+		t.Errorf("appended events = %+v, want none for a repeat view", repeatEvents.appended)
+	}
+}
+
+func TestToggleOffAppendsNothing(t *testing.T) {
+	events := &fakeEventRepository{}
+	service := newInteractionServiceWithEvents(&fakeInteractionRepository{
+		findByUserPostKind: existingInteraction(interactionmodels.KindLike),
+	}, events)
+
+	on, err := service.ToggleLike(context.Background(), "user-1", "post-1")
+	if err != nil || on {
+		t.Fatalf("ToggleLike off = (%v, %v), want (false, nil)", on, err)
+	}
+	if len(events.appended) != 0 {
+		t.Errorf("appended events = %+v, want none when toggling off", events.appended)
+	}
+}
+
+func TestViewAndLikeBothAppend(t *testing.T) {
+	ctx := context.Background()
+	events := &fakeEventRepository{}
+	service := newInteractionServiceWithEvents(&fakeInteractionRepository{}, events)
+
+	if err := service.RecordView(ctx, "user-1", "post-1"); err != nil {
+		t.Fatalf("RecordView: %v", err)
+	}
+	on, err := service.ToggleLike(ctx, "user-1", "post-1")
+	if err != nil || !on {
+		t.Fatalf("ToggleLike = (%v, %v), want (true, nil)", on, err)
+	}
+	if len(events.appended) != 2 {
+		t.Fatalf("appended events = %d, want view and like both held", len(events.appended))
+	}
+	viewPayload := decodeInteractedPayload(t, events.appended[0])
+	likePayload := decodeInteractedPayload(t, events.appended[1])
+	if viewPayload.Kind != interactionmodels.KindView || events.appended[0].Seq != 1 {
+		t.Errorf("first event = %+v, want view seq 1", events.appended[0])
+	}
+	if likePayload.Kind != interactionmodels.KindLike || events.appended[1].Seq != 2 {
+		t.Errorf("second event = %+v, want like seq 2", events.appended[1])
 	}
 }

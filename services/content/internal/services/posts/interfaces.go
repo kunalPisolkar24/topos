@@ -2,6 +2,7 @@ package posts
 
 import (
 	"context"
+	"time"
 
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 )
@@ -19,6 +20,13 @@ type PostService interface {
 	GetPostsByIDs(ctx context.Context, ids []string) ([]postmodels.Post, error)
 	UpdatePost(ctx context.Context, authorID, id string, in UpdatePostInput) (postmodels.Post, error)
 	DeletePost(ctx context.Context, authorID, id string) error
+	// SetSummary is the system write behind the summary worker: it
+	// applies a generated summary through the conditional repository
+	// write and, when that write applies, appends the matching
+	// post.updated outbox event in the same transaction. The bool
+	// reports whether this call applied the summary — false with a
+	// nil error when the summary was already settled.
+	SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error)
 }
 
 type CreatePostInput struct {
@@ -36,6 +44,14 @@ type UpdatePostInput struct {
 	Body     *string
 	Tags     []string
 	ImageURL *string
+}
+
+// SetSummaryInput carries a generated summary and the post version it
+// was generated from; BaseUpdatedAt is the post's updated_at at
+// generation time, mirroring the repository input.
+type SetSummaryInput struct {
+	Summary       string
+	BaseUpdatedAt time.Time
 }
 
 type ListPostsInput struct {

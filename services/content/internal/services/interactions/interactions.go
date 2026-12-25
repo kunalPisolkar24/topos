@@ -5,7 +5,10 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
 )
 
@@ -58,13 +61,46 @@ func (s *interactionService) toggle(ctx context.Context, userID, postID string, 
 }
 
 // record stores one interaction through the repository's idempotent
-// upsert. It is the single seam interaction persistence flows through.
+// upsert. It is the single seam interaction persistence flows
+// through. The interaction carries a service-generated id, so the
+// stored document answers whether this call created it: a match
+// means new (append user.interacted in the same transaction); a
+// mismatch means the triple already existed — the idempotent
+// upsert returned the original, and no event fires.
 func (s *interactionService) record(ctx context.Context, userID, postID string, kind interactionmodels.Kind) (interactionmodels.PostInteraction, error) {
-	return s.interactions.Record(ctx, interactionmodels.PostInteraction{
-		UserID: userID,
-		PostID: postID,
-		Kind:   kind,
+	in := interactionmodels.PostInteraction{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		PostID:    postID,
+		Kind:      kind,
+		CreatedAt: s.clock(),
+	}
+
+	var stored interactionmodels.PostInteraction
+	err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		saved, err := s.interactions.Record(txCtx, in)
+		if err != nil {
+			return err
+		}
+		stored = saved
+		if saved.ID != in.ID {
+			return nil
+		}
+		seq, err := s.events.NextSeq(txCtx, saved.UserID)
+		if err != nil {
+			return err
+		}
+		event, err := eventmodels.NewUserInteractedEvent(saved, uuid.NewString(), seq, s.clock())
+		if err != nil {
+			return err
+		}
+		_, err = s.events.Append(txCtx, event)
+		return err
 	})
+	if err != nil {
+		return interactionmodels.PostInteraction{}, err
+	}
+	return stored, nil
 }
 
 func (s *interactionService) States(ctx context.Context, userID string, postIDs []string) (map[string]interactionmodels.State, error) {

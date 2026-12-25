@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -9,8 +10,10 @@ import (
 	"time"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
+	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
 	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
 	tagsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/tags"
 	postservice "github.com/kunalPisolkar24/topos/services/content/internal/services/posts"
@@ -31,12 +34,36 @@ type fakePostRepository struct {
 	calls []string
 }
 
+// stampPost fills zero timestamps the way the real repository
+// stamps them on write, so event snapshots built from fake returns
+// pass payload validation.
+func stampPost(post postmodels.Post) postmodels.Post {
+	stamp := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	if post.CreatedAt.IsZero() {
+		post.CreatedAt = stamp
+	}
+	if post.UpdatedAt.IsZero() {
+		post.UpdatedAt = stamp
+	}
+	return post
+}
+
 func (f *fakePostRepository) Create(ctx context.Context, post postmodels.Post) (postmodels.Post, error) {
 	f.calls = append(f.calls, "Create")
 	if f.create == nil {
-		return post, nil
+		if post.ID == "" {
+			post.ID = "post-1"
+		}
+		return stampPost(post), nil
 	}
-	return f.create(ctx, post)
+	stored, err := f.create(ctx, post)
+	if err != nil {
+		return stored, err
+	}
+	if stored.ID == "" {
+		stored.ID = "post-1"
+	}
+	return stampPost(stored), nil
 }
 
 func (f *fakePostRepository) Post(ctx context.Context, id string) (postmodels.Post, error) {
@@ -44,7 +71,11 @@ func (f *fakePostRepository) Post(ctx context.Context, id string) (postmodels.Po
 	if f.post == nil {
 		return postmodels.Post{}, models.ErrNotFound
 	}
-	return f.post(ctx, id)
+	stored, err := f.post(ctx, id)
+	if err != nil {
+		return stored, err
+	}
+	return stampPost(stored), nil
 }
 
 func (f *fakePostRepository) PostBySlug(ctx context.Context, slug string) (postmodels.Post, error) {
@@ -52,7 +83,11 @@ func (f *fakePostRepository) PostBySlug(ctx context.Context, slug string) (postm
 	if f.postBySlug == nil {
 		return postmodels.Post{}, models.ErrNotFound
 	}
-	return f.postBySlug(ctx, slug)
+	stored, err := f.postBySlug(ctx, slug)
+	if err != nil {
+		return stored, err
+	}
+	return stampPost(stored), nil
 }
 
 func (f *fakePostRepository) Update(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error) {
@@ -60,7 +95,11 @@ func (f *fakePostRepository) Update(ctx context.Context, authorID, id string, in
 	if f.update == nil {
 		return postmodels.Post{}, nil
 	}
-	return f.update(ctx, authorID, id, in)
+	stored, err := f.update(ctx, authorID, id, in)
+	if err != nil {
+		return stored, err
+	}
+	return stampPost(stored), nil
 }
 
 func (f *fakePostRepository) Delete(ctx context.Context, authorID, id string) error {
@@ -143,8 +182,58 @@ func tickClock() func() time.Time {
 	}
 }
 
+// fakeEventRepository records appended outbox events and sequences
+// per aggregate from 1, mirroring the real counter.
+type fakeEventRepository struct {
+	appendFn func(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error)
+	appended []eventmodels.OutboxEvent
+	seqs     map[string]int64
+}
+
+func (f *fakeEventRepository) Append(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
+	if f.appendFn != nil {
+		return f.appendFn(ctx, event)
+	}
+	f.appended = append(f.appended, event)
+	return event, nil
+}
+
+func (f *fakeEventRepository) NextSeq(_ context.Context, aggregateID string) (int64, error) {
+	if f.seqs == nil {
+		f.seqs = map[string]int64{}
+	}
+	f.seqs[aggregateID]++
+	return f.seqs[aggregateID], nil
+}
+
+func (f *fakeEventRepository) Event(context.Context, string) (eventmodels.OutboxEvent, error) {
+	return eventmodels.OutboxEvent{}, models.ErrNotFound
+}
+
+func (f *fakeEventRepository) Claim(context.Context, eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error) {
+	return nil, nil
+}
+
+func (f *fakeEventRepository) MarkPublished(context.Context, string, string) error { return nil }
+func (f *fakeEventRepository) MarkFailed(context.Context, string, string, error) error {
+	return nil
+}
+func (f *fakeEventRepository) ResetForReplay(context.Context, string) error { return nil }
+
+// fakeTransactor runs the callback exactly once on the caller's
+// context; transaction abort semantics are covered by integration.
+type fakeTransactor struct{}
+
+func (fakeTransactor) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
+
 func newPostService(posts *fakePostRepository, tags *fakeTagRepository) postservice.PostService {
-	return postservice.NewPostService(postservice.PostDependencies{Posts: posts, Tags: tags, Clock: tickClock()})
+	return newPostServiceWithEvents(posts, tags, &fakeEventRepository{})
+}
+
+func newPostServiceWithEvents(posts *fakePostRepository, tags *fakeTagRepository, events *fakeEventRepository) postservice.PostService {
+	return postservice.NewPostService(postservice.PostDependencies{Posts: posts, Tags: tags, Events: events, Tx: fakeTransactor{}, Clock: tickClock()})
 }
 
 func strPtr(value string) *string { return &value }
@@ -522,5 +611,133 @@ func TestUpdateAndDeleteRejectNonAuthorAndMissing(t *testing.T) {
 		if call == "Update" {
 			t.Errorf("repository calls = %v, want no Update after a refusal", posts.calls)
 		}
+	}
+}
+
+func decodePostPayload(t *testing.T, event eventmodels.OutboxEvent) eventmodels.PostEventPayload {
+	t.Helper()
+	var payload eventmodels.PostEventPayload
+	if err := json.Unmarshal([]byte(event.PayloadJSON), &payload); err != nil {
+		t.Fatalf("decode payload %q: %v", event.PayloadJSON, err)
+	}
+	return payload
+}
+
+func TestCreatePostAppendsCreatedEvent(t *testing.T) {
+	events := &fakeEventRepository{}
+	posts := &fakePostRepository{
+		create: func(_ context.Context, post postmodels.Post) (postmodels.Post, error) {
+			post.ID = "post-1"
+			return post, nil
+		},
+	}
+	service := newPostServiceWithEvents(posts, &fakeTagRepository{}, events)
+
+	created, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B"})
+	if err != nil {
+		t.Fatalf("CreatePost: %v", err)
+	}
+	if len(events.appended) != 1 {
+		t.Fatalf("appended events = %d, want 1", len(events.appended))
+	}
+	event := events.appended[0]
+	if event.Type != eventmodels.EventTypePostCreated || event.Topic != eventmodels.TopicPosts ||
+		event.Key != created.ID || event.AggregateID != created.ID || event.Seq != 1 ||
+		event.Status != eventmodels.OutboxStatusPending {
+		t.Errorf("event = %+v, want pending post.created seq 1 for %s", event, created.ID)
+	}
+	payload := decodePostPayload(t, event)
+	if payload.PostID != created.ID || payload.Title != "T" || payload.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Errorf("payload = %+v, want the created post snapshot", payload)
+	}
+}
+
+func TestCreatePostAppendFailureSkipsEnsureTags(t *testing.T) {
+	boom := errors.New("outbox down")
+	events := &fakeEventRepository{
+		appendFn: func(context.Context, eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
+			return eventmodels.OutboxEvent{}, boom
+		},
+	}
+	tags := &fakeTagRepository{}
+	service := newPostServiceWithEvents(&fakePostRepository{}, tags, events)
+
+	_, err := service.CreatePost(context.Background(), "author-1", postservice.CreatePostInput{Title: "T", Body: "B", Tags: []string{"golang"}})
+	if !errors.Is(err, boom) {
+		t.Fatalf("CreatePost err = %v, want the append failure", err)
+	}
+	if len(tags.ensured) != 0 {
+		t.Errorf("ensured tags = %v, want none after a failed append", tags.ensured)
+	}
+}
+
+func TestUpdateAndDeleteAppendEvents(t *testing.T) {
+	events := &fakeEventRepository{}
+	existing := storedPost()
+	posts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil },
+		update: func(_ context.Context, _, _ string, in postsrepo.UpdateInput) (postmodels.Post, error) {
+			existing.Title = *in.Title
+			return existing, nil
+		},
+	}
+	service := newPostServiceWithEvents(posts, &fakeTagRepository{}, events)
+	ctx := context.Background()
+
+	if _, err := service.UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Title: strPtr("A New Title")}); err != nil {
+		t.Fatalf("UpdatePost: %v", err)
+	}
+	if err := service.DeletePost(ctx, "author-1", "post-1"); err != nil {
+		t.Fatalf("DeletePost: %v", err)
+	}
+	if len(events.appended) != 2 {
+		t.Fatalf("appended events = %+v, want update + tombstone", events.appended)
+	}
+	updated := events.appended[0]
+	if updated.Type != eventmodels.EventTypePostUpdated || updated.Seq != 1 ||
+		decodePostPayload(t, updated).Title != "A New Title" {
+		t.Errorf("update event = %+v, want post.updated seq 1 with the new title", updated)
+	}
+	tombstone := events.appended[1]
+	if tombstone.Type != eventmodels.EventTypePostDeleted || tombstone.Seq != 2 || tombstone.PayloadJSON != "" {
+		t.Errorf("delete event = %+v, want empty post.deleted tombstone seq 2", tombstone)
+	}
+}
+
+func TestSetSummaryAppendsOnlyWhenApplied(t *testing.T) {
+	ctx := context.Background()
+
+	events := &fakeEventRepository{}
+	appliedPosts := &fakePostRepository{
+		post:       func(_ context.Context, _ string) (postmodels.Post, error) { return storedPost(), nil },
+		setSummary: func(_ context.Context, _ string, _ postsrepo.SetSummaryInput) (bool, error) { return true, nil },
+	}
+	service := newPostServiceWithEvents(appliedPosts, &fakeTagRepository{}, events)
+	applied, err := service.SetSummary(ctx, "post-1", postservice.SetSummaryInput{Summary: "  Generated summary. ", BaseUpdatedAt: time.Now()})
+	if err != nil || !applied {
+		t.Fatalf("SetSummary = (%v, %v), want (true, nil)", applied, err)
+	}
+	if len(events.appended) != 1 {
+		t.Fatalf("appended events = %d, want 1", len(events.appended))
+	}
+	event := events.appended[0]
+	payload := decodePostPayload(t, event)
+	if event.Type != eventmodels.EventTypePostUpdated || payload.Summary != "Generated summary." ||
+		payload.SummaryStatus != postmodels.SummaryStatusCompleted {
+		t.Errorf("event = %+v payload = %+v, want post.updated carrying the settled summary", event, payload)
+	}
+
+	noopEvents := &fakeEventRepository{}
+	noopPosts := &fakePostRepository{
+		post:       func(_ context.Context, _ string) (postmodels.Post, error) { return storedPost(), nil },
+		setSummary: func(_ context.Context, _ string, _ postsrepo.SetSummaryInput) (bool, error) { return false, nil },
+	}
+	noopService := newPostServiceWithEvents(noopPosts, &fakeTagRepository{}, noopEvents)
+	applied, err = noopService.SetSummary(ctx, "post-1", postservice.SetSummaryInput{Summary: "Generated summary.", BaseUpdatedAt: time.Now()})
+	if err != nil || applied {
+		t.Fatalf("SetSummary redelivery = (%v, %v), want (false, nil)", applied, err)
+	}
+	if len(noopEvents.appended) != 0 {
+		t.Errorf("appended events = %+v, want none on a no-op redelivery", noopEvents.appended)
 	}
 }

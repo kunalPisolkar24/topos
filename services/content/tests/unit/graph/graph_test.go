@@ -478,6 +478,10 @@ func (f fakePostService) UpdatePost(_ context.Context, _, _ string, _ postsvc.Up
 
 func (f fakePostService) DeletePost(_ context.Context, _, _ string) error { return nil }
 
+func (f fakePostService) SetSummary(_ context.Context, _ string, _ postsvc.SetSummaryInput) (bool, error) {
+	return false, nil
+}
+
 type fakeTagService struct{}
 
 func (fakeTagService) GetTags(_ context.Context, _ tagsvc.GetTagsInput) (tagmodels.TagPage, error) {
