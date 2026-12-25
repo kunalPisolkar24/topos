@@ -9,6 +9,8 @@ services:
       - ./mongod.conf:/etc/mongod.conf:ro
       - mongo_data:/data/db
     shm_size: "${MONGO_SHM_SIZE:-256m}"
+    networks:
+      - topos-infra
     deploy:
       resources:
         limits:
@@ -21,6 +23,36 @@ services:
       retries: 10
       start_period: 10s
 
+  # One-shot: initiate the single-node replica set (idempotent) and
+  # wait until this member is PRIMARY, so transaction clients never
+  # race an uninitiated server.
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - topos-infra
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mongosh mongo:27017 --quiet --eval 'try { rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}) } catch (e) { print("initiate:", e.message) }'
+        for i in $$(seq 1 30); do
+          state=$$(mongosh mongo:27017 --quiet --eval 'try { rs.status().members[0].stateStr } catch (e) { print("none") }')
+          echo "mongo-init: state=$$state"
+          [ "$$state" = "PRIMARY" ] && exit 0
+          sleep 2
+        done
+        echo "mongo-init: replica set did not become PRIMARY" >&2
+        exit 1
+
 volumes:
   mongo_data:
     name: topos-mongo
+
+# Shared with sibling compose projects (e.g. content) so clients
+# reach mongo by its replica-set member name, mongo:27017.
+networks:
+  topos-infra:
+    name: topos-infra

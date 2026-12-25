@@ -21,7 +21,7 @@ env:
 
 run:
 	@set -a; if [ -f infra/environments/.env ]; then . infra/environments/.env; fi; set +a; \
-	MONGO_URI=`echo "$$MONGO_URI" | sed 's/host\.docker\.internal/localhost/'`; \
+	MONGO_URI=`echo "$$MONGO_URI" | sed -e 's/host\.docker\.internal/localhost/' -e 's|mongodb://mongo:|mongodb://localhost:|'`; \
 	REDIS_ENDPOINT=`echo "$$REDIS_ENDPOINT" | sed 's/host\.docker\.internal/localhost/'`; \
 	AWS_ENDPOINT_URL_SECRETS_MANAGER=`echo "$$AWS_ENDPOINT_URL_SECRETS_MANAGER" | sed 's/host\.docker\.internal/localhost/'`; \
 	AWS_ENDPOINT_URL_SSM=`echo "$$AWS_ENDPOINT_URL_SSM" | sed 's/host\.docker\.internal/localhost/'`; \

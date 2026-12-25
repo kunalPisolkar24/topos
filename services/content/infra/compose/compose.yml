@@ -16,7 +16,7 @@ services:
     environment:
       PORT: "8091"
       GOMEMLIMIT: "96MiB"
-      MONGO_URI: "${MONGO_URI:-mongodb://host.docker.internal:27017}"
+      MONGO_URI: "${MONGO_URI:-mongodb://mongo:27017?directConnection=true}"
       MONGO_DATABASE: "${MONGO_DATABASE:-content_db}"
       REDIS_ENDPOINT: "${REDIS_ENDPOINT:-redis://host.docker.internal:6379}"
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
@@ -30,8 +30,17 @@ services:
       retries: 3
     ports:
       - "${PORT:-8091}:8091"
+    networks:
+      - topos-infra
     deploy:
       resources:
         limits:
           cpus: "0.25"
           memory: 128M
+
+# Created by iac/infra/docker/mongo (make db-up) so the content
+# container reaches mongo at its replica-set member name.
+networks:
+  topos-infra:
+    external: true
+    name: topos-infra

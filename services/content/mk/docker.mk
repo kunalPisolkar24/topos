@@ -46,9 +46,9 @@ ps:
 
 db-up:
 	@if $(MONGO_COMPOSE) ps --services 2>/dev/null | grep -qx mongo; then \
-		echo "mongo already running — left as-is"; \
+		echo "mongo already running — left as-is (run 'make db-down && make db-up' once to pick up the replica-set config)"; \
 	else \
-		$(MONGO_COMPOSE) up -d --wait && echo "mongo up"; \
+		$(MONGO_COMPOSE) up -d --wait mongo && $(MONGO_COMPOSE) run --rm mongo-init && echo "mongo up (replica set PRIMARY)"; \
 	fi
 	@echo ""
 	@echo "  uri     mongodb://localhost:$(or $(MONGO_PORT),$(MONGO_PORT_FILE),27017)"
