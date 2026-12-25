@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 const testLicenseKey = "lic-0123456789abcdef79"
@@ -127,6 +128,20 @@ func TestResolveContracts(t *testing.T) {
 		}
 		if cfg.MongoURI != testMongoURI {
 			t.Errorf("MongoURI = %q, want the trimmed URI", cfg.MongoURI)
+		}
+	})
+
+	t.Run("a DocumentDB shaped MONGO_URI serves verbatim and parses in the driver", func(t *testing.T) {
+		docdbURI := "mongodb://content_user:docdb-password-16-chars@topos-dev-content.cluster-abc123.ap-southeast-2.docdb.amazonaws.com:27017/content_db?tls=true&ssl=true&replicaSet=rs0&readPreference=primary&retryWrites=false&authSource=admin"
+		cfg, err := config.Resolve(with(map[string]string{"MONGO_URI": docdbURI}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MongoURI != docdbURI {
+			t.Errorf("MongoURI = %q, want the DocumentDB URI verbatim", cfg.MongoURI)
+		}
+		if err := options.Client().ApplyURI(cfg.MongoURI).Validate(); err != nil {
+			t.Fatalf("driver rejected the DocumentDB URI: %v", err)
 		}
 	})
 
