@@ -1,0 +1,27 @@
+name: topos-scheduler
+
+services:
+  scheduler:
+    image: topos-scheduler:latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 15s
+    env_file: ../environments/.env
+    environment:
+      GOMEMLIMIT: "96MiB"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "${PORT:-8095}:${PORT:-8095}"
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
