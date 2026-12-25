@@ -99,8 +99,12 @@ Write clean, simple, readable, maintainable code. Rules for every change:
   service you touch (see the README in each service dir). Keep the diff
   small and focused on the task.
 - **Readable first.** Clear names, single responsibility per function/type,
-  obvious control flow. No comments that restate the code; comment only
-  non-obvious reasoning.
+  obvious control flow. Express intent through names, structure, and tests.
+- **No comments, at any cost.** Never add prose comments (`//`, `/* */`, `#`) —
+  no doc comments, no why/invariant/security notes, including in tests. When
+  editing a file, strip its existing prose comments. Exempt only functional
+  directives tooling requires: build tags, `go:embed`/`go:generate`, lint/type
+  suppressions (`nolint`, `eslint-disable`, `@ts-ignore`), license headers.
 - **No dead code.** Delete unused code, imports, and config when you see it.
 - **Tests for new behavior.** Add unit tests; add integration tests when the
   change touches DB, Kafka, Redis, or Qdrant (they need Docker).
