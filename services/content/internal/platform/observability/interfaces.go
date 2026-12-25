@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Telemetry is the app-facing seam; no OTel import reaches it.
 type Telemetry interface {
 	TrackRPC(ctx context.Context, procedure string) (context.Context, func(RPCStatus))
 

@@ -1,6 +1,3 @@
-// Package apierrors classifies domain errors onto the wire contract shared
-// by the GraphQL presenter and the REST-facing handlers: a stable code, a
-// client-safe message, and the HTTP status a REST answer would carry.
 package apierrors
 
 import (
@@ -20,23 +17,16 @@ var (
 	ErrInvalidArgument = errors.New("invalid argument")
 )
 
-// Info is the wire shape of a classified domain error.
 type Info struct {
 	Code       string
 	Message    string
 	HTTPStatus int
 }
 
-// fieldReasoner is the shape of every model package's ValidationError:
-// a field name and a client-safe reason. Matching the interface here
-// keeps each new model package's validation errors classifiable without
-// a per-package case.
 type fieldReasoner interface {
 	FieldReason() (string, string)
 }
 
-// Classify maps a domain error to its wire code and safe message. Unknown
-// errors collapse to INTERNAL and are logged with the original error.
 func Classify(err error) Info {
 	var validation fieldReasoner
 	switch {
@@ -57,8 +47,6 @@ func Classify(err error) Info {
 	case errors.Is(err, models.ErrUnavailable):
 		return Info{Code: "UNAVAILABLE", Message: "service unavailable", HTTPStatus: http.StatusServiceUnavailable}
 	case errors.Is(err, context.DeadlineExceeded):
-		// Checked after the domain sentinels: an unavailable source wraps
-		// the driver timeout that fired, and unavailable is the verdict.
 		return Info{Code: "DEADLINE_EXCEEDED", Message: "request deadline exceeded", HTTPStatus: http.StatusGatewayTimeout}
 	case errors.As(err, &validation):
 		field, reason := validation.FieldReason()
@@ -69,7 +57,6 @@ func Classify(err error) Info {
 	}
 }
 
-// WriteREST answers err with its classified HTTP status and a JSON body.
 func WriteREST(w http.ResponseWriter, err error) {
 	info := Classify(err)
 	w.Header().Set("Content-Type", "application/json")

@@ -33,8 +33,6 @@ type Post struct {
 	UpdatedAt     time.Time     `bson:"updated_at"`
 }
 
-// PostPage is one offset page of a post list, with the totals the
-// caller needs to render page navigation.
 type PostPage struct {
 	Posts      []Post `json:"posts"`
 	TotalPages int    `json:"total_pages"`

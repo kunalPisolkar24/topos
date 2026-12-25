@@ -16,9 +16,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability/adapters"
 )
 
-// Boot builds the telemetry pipeline and the service logger together: the
-// plain stdout JSON logger on the null boot, and the same logger tee'd
-// into the OTLP logs bridge on a wired boot.
 func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
 	name := serviceName(cfg)
 	version := serviceVersion(cfg)

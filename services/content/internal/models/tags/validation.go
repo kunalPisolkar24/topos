@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-// ValidateTagName checks one tag name after trimming: it must be
-// non-empty and at most MaxTagLen bytes.
 func ValidateTagName(name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -18,10 +16,6 @@ func ValidateTagName(name string) error {
 	return nil
 }
 
-// NormalizeTags trims each tag, drops blanks, and removes duplicates
-// while preserving first-seen order, so a stored post carries each tag
-// exactly once. It returns a non-nil slice so an untagged post stores
-// an empty array rather than null.
 func NormalizeTags(tags []string) ([]string, error) {
 	cleaned := make([]string, 0, len(tags))
 	seen := make(map[string]struct{}, len(tags))

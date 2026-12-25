@@ -56,7 +56,6 @@ func (r *InteractionStore) record(ctx context.Context, in interactionmodels.Post
 		if !driver.IsDuplicateKeyError(err) {
 			return interactionmodels.PostInteraction{}, utils.Wrap("record post interaction", err)
 		}
-		// A concurrent insert won the triple race; the stored document is the answer.
 		found, findErr := r.findByUserPostAndKind(ctx, in.UserID, in.PostID, in.Kind)
 		if findErr == nil {
 			return found, nil

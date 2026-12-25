@@ -11,7 +11,6 @@ func (e *ValidationError) Error() string {
 	return fmt.Sprintf("models: %s %s", e.Field, e.Reason)
 }
 
-// FieldReason exposes the structured parts for transport classification.
 func (e *ValidationError) FieldReason() (string, string) {
 	return e.Field, e.Reason
 }

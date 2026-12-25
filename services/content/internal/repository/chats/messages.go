@@ -59,8 +59,6 @@ func (r *ChatStore) saveAssistantMessage(ctx context.Context, ownerID string, ms
 	if err != nil {
 		return chatmodels.Message{}, err
 	}
-	// Citations are stored normalized, so the returned message matches the
-	// stored one and replays compare against what is actually in Mongo.
 	msg.CitedPostIDs = chatmodels.NormalizeCitedPostIDs(msg.CitedPostIDs)
 
 	for attempt := 0; attempt < writeAttempts; attempt++ {
@@ -93,9 +91,6 @@ func (r *ChatStore) saveAssistantMessage(ctx context.Context, ownerID string, ms
 	return chatmodels.Message{}, errConcurrentWrite
 }
 
-// prepareMessage applies the ownership check and the insert defaults both
-// save paths share: a server id when none was supplied, and a created_at
-// stamped at the precision bson stores.
 func (r *ChatStore) prepareMessage(ctx context.Context, ownerID string, msg chatmodels.Message) (chatmodels.Message, error) {
 	if err := r.ownChat(ctx, ownerID, msg.ChatID); err != nil {
 		return chatmodels.Message{}, err
@@ -137,7 +132,6 @@ func (r *ChatStore) chatHistory(ctx context.Context, in ChatHistoryInput) ([]cha
 		})
 }
 
-// A miss means the id belongs elsewhere.
 func (r *ChatStore) chatMessage(ctx context.Context, id, chatID string) (chatmodels.Message, bool, error) {
 	var msg chatmodels.Message
 	err := r.messages.FindOne(ctx, bson.M{"_id": id, "chat_id": chatID}).Decode(&msg)

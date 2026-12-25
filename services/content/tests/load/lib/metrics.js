@@ -1,7 +1,5 @@
 import { Counter, Rate, Trend } from "k6/metrics";
 
-// One metric set per scenario prefix: the aggregate trend carries the
-// threshold, the per-procedure trends say which call moved it.
 export function createRpcMetrics(prefix) {
   return {
     duration: new Trend(`${prefix}_duration`, true),
@@ -28,8 +26,6 @@ export function createReadinessMetrics(prefix) {
   };
 }
 
-// The expected-failure rows score on their own set: a refused call is the
-// row's success, not a failure of the run.
 export function createExpectationMetrics(prefix) {
   return {
     successRate: new Rate(`${prefix}_expectation_rate`),

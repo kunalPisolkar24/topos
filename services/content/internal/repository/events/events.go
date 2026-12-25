@@ -82,8 +82,6 @@ func (r *EventStore) Claim(ctx context.Context, in ClaimInput) ([]eventmodels.Ou
 	})
 }
 
-// claimableFilter matches events a relay may take right now: due
-// PENDING events, plus CLAIMED events whose lease has lapsed.
 func claimableFilter(now time.Time) bson.M {
 	return bson.M{"$or": bson.A{
 		bson.M{"status": string(eventmodels.OutboxStatusPending), "next_attempt_at": bson.M{"$lte": now}},
@@ -115,9 +113,6 @@ func (r *EventStore) claim(ctx context.Context, in ClaimInput) ([]eventmodels.Ou
 		return nil, utils.Wrap("claim outbox events", err)
 	}
 
-	// Each candidate is claimed with a conditional update that
-	// rechecks claimability, so two relays racing the same batch each
-	// win disjoint events; losers simply skip what they lost.
 	claimed := make([]eventmodels.OutboxEvent, 0, len(candidates))
 	for _, candidate := range candidates {
 		filter := bson.M{"_id": candidate.ID, "$or": claimable["$or"]}
@@ -205,9 +200,6 @@ func (r *EventStore) resetForReplay(ctx context.Context, id string) error {
 	}, event)
 }
 
-// ownedClaim loads an event the caller still owns under a live claim.
-// A missing event, another claimer, or a settled event all answer as a
-// stale claim: the lease was taken over or already settled elsewhere.
 func (r *EventStore) ownedClaim(ctx context.Context, id, claimedBy string) (eventmodels.OutboxEvent, error) {
 	var event eventmodels.OutboxEvent
 	err := r.events.FindOne(ctx, bson.M{
@@ -224,9 +216,6 @@ func (r *EventStore) ownedClaim(ctx context.Context, id, claimedBy string) (even
 	return event, nil
 }
 
-// persistTransition writes the model-transitioned fields back under a
-// condition on the pre-transition state, so a transition computed from
-// a stale read cannot overwrite a concurrent owner's write.
 func (r *EventStore) persistTransition(ctx context.Context, filter bson.M, event eventmodels.OutboxEvent) error {
 	set := bson.M{
 		"status":          string(event.Status),

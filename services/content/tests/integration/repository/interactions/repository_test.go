@@ -108,7 +108,6 @@ func TestRecordIsIdempotent(t *testing.T) {
 		t.Errorf("second created_at = %v, want the first write %v", second.CreatedAt, first.CreatedAt)
 	}
 
-	// A different kind is a different document.
 	save := record(t, repo, interactionmodels.PostInteraction{
 		UserID: user, PostID: post, Kind: interactionmodels.KindSave,
 	})
@@ -195,7 +194,6 @@ func TestListStatesFoldsKinds(t *testing.T) {
 		t.Errorf("untouched state = %+v, want absent", states[untouched])
 	}
 
-	// Another user's interactions never leak into the fold.
 	states, err = repo.ListStates(support.TestContext(t), other, []string{viewed, saved})
 	if err != nil {
 		t.Fatalf("ListStates other: %v", err)
@@ -207,7 +205,6 @@ func TestListStatesFoldsKinds(t *testing.T) {
 		t.Errorf("other saved state = %+v, want absent", states[saved])
 	}
 
-	// No posts asked about is an empty fold, not a query.
 	states, err = repo.ListStates(support.TestContext(t), user, nil)
 	if err != nil {
 		t.Fatalf("ListStates empty: %v", err)

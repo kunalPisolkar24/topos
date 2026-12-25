@@ -1,5 +1,3 @@
-// Load knobs: each reader names its env keys and default; empty values count as
-// unset, since compose interpolates ${VAR:-} into empty entries rather than dropping them.
 
 const DURATION_UNITS_MS = {
   ms: 1,
@@ -8,7 +6,6 @@ const DURATION_UNITS_MS = {
   h: 60 * 60 * 1000,
 };
 
-// The first non-empty setting across the given env names, as { name, raw }.
 function firstSetting(names) {
   for (const name of Array.isArray(names) ? names : [names]) {
     const raw = (__ENV[name] || "").trim();
@@ -89,8 +86,6 @@ export function parseDurationMs(value, name = "duration") {
   return Math.round(totalMs);
 }
 
-// The workload shares: read, write, and lifecycle. They are normalized at load
-// time, so the file may carry any relative weights.
 const DEFAULT_MIX = { read: 0.5, write: 0.3, lifecycle: 0.2 };
 
 function normalizeMix(mix) {
@@ -118,8 +113,6 @@ export function getRuntimeConfig() {
     cachedRuntimeConfig = {
       baseUrl: /^https?:\/\//i.test(apiUrl) ? apiUrl : `http://${apiUrl}`,
       apiKey,
-      // The burst budgets are counted per owner per minute, so the owner pool
-      // is what keeps the run off the limiter.
       owners: readPositiveInt("CHATS_LOAD_OWNERS", 4096),
       mix: normalizeMix({
         read: readRatio("CHATS_LOAD_MIX_READ", DEFAULT_MIX.read),
@@ -127,7 +120,6 @@ export function getRuntimeConfig() {
         lifecycle: readRatio("CHATS_LOAD_MIX_LIFECYCLE", DEFAULT_MIX.lifecycle),
       }),
       deleteRate: readRatio("CHATS_LOAD_DELETE_RATE", 1),
-      // The target's create budget: the smoke exhausts it on purpose.
       createLimit: readPositiveInt("CHATS_LOAD_CREATE_LIMIT", 10),
       contentBytes: readPositiveInt("CHATS_LOAD_CONTENT_BYTES", 1024),
       requestTimeout,

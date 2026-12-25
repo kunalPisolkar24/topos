@@ -1,5 +1,3 @@
-// Package utils holds the driver-error translation and conversion helpers
-// shared by the repository stores.
 package utils
 
 import (
@@ -11,8 +9,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 )
 
-// WrapNotFound is Wrap for single-document operations: the driver reports a
-// missing document plainly, and callers answer models.ErrNotFound for it.
 func WrapNotFound(op string, err error) error {
 	if errors.Is(err, driver.ErrNoDocuments) {
 		return models.ErrNotFound
@@ -20,8 +16,6 @@ func WrapNotFound(op string, err error) error {
 	return Wrap(op, err)
 }
 
-// Wrap classifies a driver fault: an unreachable source is the shared
-// sentinel, so the transport layer can map it without the driver.
 func Wrap(op string, err error) error {
 	if err == nil {
 		return nil

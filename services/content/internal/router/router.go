@@ -1,7 +1,3 @@
-// Package router wires the route surface onto the gin engine: the
-// GraphQL endpoint and probes. Construction of the GraphQL handler
-// lives with the graph package; this package only orchestrates
-// mounting and middleware.
 package router
 
 import (

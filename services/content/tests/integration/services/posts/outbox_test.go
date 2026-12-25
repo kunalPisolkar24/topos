@@ -21,9 +21,6 @@ func TestMain(m *testing.M) {
 	support.Main(m)
 }
 
-// newStack wires the real repositories and services over one fresh
-// database — the same composition boot builds, minus the cache
-// decorator, so outbox rows are asserted against Mongo directly.
 func newStack(t *testing.T) (*repository.Mongo, *db.Client, string) {
 	t.Helper()
 	database := "content_db_test_" + uuid.NewString()[:8]

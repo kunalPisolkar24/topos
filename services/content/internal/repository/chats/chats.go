@@ -59,7 +59,6 @@ func (r *ChatStore) Chats(ctx context.Context, in ListChatsInput) ([]chatmodels.
 }
 
 func (r *ChatStore) listChats(ctx context.Context, in ListChatsInput) ([]chatmodels.ChatSummary, string, error) {
-	// The service clamps user limits to MaxChatsLimit; the +1 ceiling admits its cache-fill fetch.
 	limit := in.Limit
 	if limit <= 0 {
 		limit = chatmodels.DefaultChatsLimit
@@ -102,7 +101,6 @@ func (r *ChatStore) renameChat(ctx context.Context, ownerID, chatID, title strin
 	return summary, nil
 }
 
-// DeleteChat runs without a transaction.
 func (r *ChatStore) DeleteChat(ctx context.Context, ownerID, chatID string) error {
 	_, err := utils.Recorded(r.telemetry, observability.DatastoreOperationDeleteChat, func() (struct{}, error) {
 		return struct{}{}, r.deleteChat(ctx, ownerID, chatID)
@@ -124,8 +122,6 @@ func (r *ChatStore) deleteChat(ctx context.Context, ownerID, chatID string) erro
 	return nil
 }
 
-// deletedChatOutcome tells an already-deleted chat apart from another owner's chat:
-// the first is a successful replay, the second is not the caller's chat.
 func (r *ChatStore) deletedChatOutcome(ctx context.Context, chatID string) error {
 	var chat chatmodels.Chat
 	err := r.chats.FindOne(ctx, bson.M{"_id": chatID}).Decode(&chat)
@@ -138,8 +134,6 @@ func (r *ChatStore) deletedChatOutcome(ctx context.Context, chatID string) error
 	return models.ErrNotFound
 }
 
-// ownedChatFilter scopes a chat lookup to its owner: every read or write of
-// a chat document carries it, so another owner's chat answers as missing.
 func ownedChatFilter(ownerID, chatID string) bson.M {
 	return bson.M{"_id": chatID, "user_id": ownerID}
 }

@@ -20,8 +20,6 @@ function hasGraphQLErrors(res) {
   return gqlErrors(res).length > 0;
 }
 
-// Wire code, lowercased: GraphQL extensions.code on field errors, the
-// REST body's code field otherwise (the API-key gate answers off-envelope).
 export function errorCode(res) {
   const errors = gqlErrors(res);
   if (errors.length > 0) {
@@ -84,7 +82,6 @@ function recordExpectation(metrics, res, passed, tags) {
   }
 }
 
-// One GraphQL operation on the happy path.
 function call({ baseUrl, query, variables, apiKey, ownerId, timeout, timeoutMs, metrics, scenario, op, checks }) {
   const tags = { scenario, op };
   const startedAt = Date.now();
@@ -95,8 +92,6 @@ function call({ baseUrl, query, variables, apiKey, ownerId, timeout, timeoutMs, 
   return { res, passed, duration, status: res.status, code: errorCode(res) };
 }
 
-// A GraphQL field error is the expected answer: HTTP 200, errors[0]
-// carries the wire code.
 export function expectGraphQLRejection({ baseUrl, apiKey, ownerId, query, variables, expectedCode, timeout, metrics, scenario, op }) {
   const tags = { scenario, op };
   const res = graphql({ baseUrl, query, variables, apiKey, ownerId, timeout, tags });
@@ -111,8 +106,6 @@ export function expectGraphQLRejection({ baseUrl, apiKey, ownerId, query, variab
   return { res, passed, status: res.status, code: errorCode(res) };
 }
 
-// A gate rejection (the API-key middleware) carries a real HTTP status
-// plus the body's code.
 export function expectGateRejection({ baseUrl, apiKey, ownerId, query, variables, expectedStatus, expectedCode, timeout, metrics, scenario, op }) {
   const tags = { scenario, op };
   const res = graphql({ baseUrl, query, variables, apiKey, ownerId, timeout, tags });
@@ -272,9 +265,6 @@ export function deleteChat({ baseUrl, apiKey, ownerId, chatId, timeout, timeoutM
   });
 }
 
-// The burst budget row: the create is accepted until the window is spent
-// and refused after it, so both answers are expected and the row scores
-// on the refusal it is looking for.
 export function createUnderBudget({ baseUrl, apiKey, ownerId, content, timeout, metrics, scenario }) {
   const tags = { scenario, op: "create" };
   const res = graphql({
@@ -304,8 +294,6 @@ export function createUnderBudget({ baseUrl, apiKey, ownerId, content, timeout, 
   };
 }
 
-// --- Probes ------------------------------------------------------------------
-
 export function checkHealth({ baseUrl, timeout, scenario }) {
   const tags = { scenario };
   const res = healthCheck({ baseUrl, timeout, tags });
@@ -319,8 +307,6 @@ export function checkHealth({ baseUrl, timeout, scenario }) {
   );
 }
 
-// Readiness samples backpressure during a run; a 503 is a not-ready tick, not
-// a failure.
 export function checkReadiness({ baseUrl, timeout, metrics, scenario }) {
   const tags = { scenario };
   const res = readinessCheck({ baseUrl, timeout, tags });
@@ -332,8 +318,6 @@ export function checkReadiness({ baseUrl, timeout, metrics, scenario }) {
   check(res, { "readiness reachable": (r) => r.status === 200 || r.status === 503 }, tags);
   return { res, ready };
 }
-
-// --- Response shaping for the scenarios ---------------------------------------
 
 function idsOf(list) {
   return Array.isArray(list) ? list.map((item) => item && item.id).filter(Boolean) : [];

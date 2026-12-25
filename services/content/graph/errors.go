@@ -11,8 +11,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
 )
 
-// mapDomainError converts a middleware or service error into a
-// client-safe GraphQL error carrying the shared wire code.
 func mapDomainError(err error) *gqlerror.Error {
 	var refusal *ratelimit.Refusal
 	if errors.As(err, &refusal) {
@@ -34,9 +32,6 @@ func mapDomainError(err error) *gqlerror.Error {
 	}
 }
 
-// PresentError is the gqlgen error presenter: errors resolvers already
-// mapped keep their extensions, protocol/validation errors are marked
-// BAD_REQUEST, and anything else is classified without leaking detail.
 func PresentError(_ context.Context, err error) *gqlerror.Error {
 	var gqlErr *gqlerror.Error
 	if errors.As(err, &gqlErr) {
@@ -58,8 +53,6 @@ func PresentError(_ context.Context, err error) *gqlerror.Error {
 	return mapDomainError(err)
 }
 
-// RecoverError converts a resolver panic into a generic error; the
-// panic detail stays in the server log.
 func RecoverError(_ context.Context, recovered any) error {
 	zap.L().Error("graphql resolver panic", zap.Any("panic", recovered))
 	return errors.New("internal error")

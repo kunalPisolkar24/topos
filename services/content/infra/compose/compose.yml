@@ -38,8 +38,6 @@ services:
           cpus: "0.25"
           memory: 128M
 
-# Created by iac/infra/docker/mongo (make db-up) so the content
-# container reaches mongo at its replica-set member name.
 networks:
   topos-infra:
     external: true

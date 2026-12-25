@@ -20,8 +20,6 @@ import (
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 )
 
-// fakeCacheStore is an in-memory store.Store holding typed values as
-// written; a type-mismatched read counts as a miss.
 type fakeCacheStore struct {
 	mu   sync.Mutex
 	data map[string]any
@@ -184,7 +182,6 @@ func TestCachedPostsFirstPageTrimsAndCaches(t *testing.T) {
 		t.Errorf("repository Posts calls = %d, want 1 (first page cached)", count)
 	}
 
-	// Pages beyond the first always reach the repository.
 	if _, err := cached.Posts(context.Background(), postsrepo.ListInput{Page: 2, Limit: 2}); err != nil {
 		t.Fatalf("Posts page 2: %v", err)
 	}
@@ -295,8 +292,6 @@ func TestCachedPostSetSummaryInvalidatesOnlyWhenApplied(t *testing.T) {
 		t.Errorf("repository Posts calls = %d, want a refetch after list invalidation", countCall(repo.calls, "Posts"))
 	}
 
-	// A redelivered no-op applies nothing and invalidates nothing: the
-	// refreshed meta entry keeps serving without a repository read.
 	applied, err = cached.SetSummary(ctx, stored.ID, postsrepo.SetSummaryInput{Summary: "Generated summary."})
 	if err != nil {
 		t.Fatalf("SetSummary(redelivery): %v", err)
@@ -329,8 +324,6 @@ func TestCachedPostDeleteMarksMissing(t *testing.T) {
 	}
 	callsAfterDelete := countCall(repo.calls, "Post")
 
-	// The fake repository still returns the post; the negative marker
-	// from the delete must answer first.
 	post, err := cached.Post(ctx, stored.ID)
 	if !errors.Is(err, models.ErrNotFound) {
 		t.Fatalf("Post after delete err = %v, want ErrNotFound", err)

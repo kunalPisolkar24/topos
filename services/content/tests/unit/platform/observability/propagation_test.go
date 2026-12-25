@@ -82,9 +82,6 @@ func TestTheLogRecordCarriesTheRequestTrace(t *testing.T) {
 	}
 }
 
-// The app owns its deployment labels; the environment may add labels but never
-// relabel the ones the app sets. The SDK merges OTEL_RESOURCE_ATTRIBUTES under
-// the resource the provider is given, so this pins that precedence.
 func TestTheAppLabelsWinOverTheEnvironment(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "deployment.environment=loadtest,team=chats")
 

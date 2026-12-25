@@ -55,8 +55,6 @@ func (f *fakeInteractionRepository) ListStates(ctx context.Context, userID strin
 	return f.listStates(ctx, userID, postIDs)
 }
 
-// fakeEventRepository records appended outbox events and sequences
-// per aggregate from 1, mirroring the real counter.
 type fakeEventRepository struct {
 	appended []eventmodels.OutboxEvent
 	seqs     map[string]int64
@@ -89,8 +87,6 @@ func (f *fakeEventRepository) MarkFailed(context.Context, string, string, error)
 }
 func (f *fakeEventRepository) ResetForReplay(context.Context, string) error { return nil }
 
-// fakeTransactor runs the callback exactly once on the caller's
-// context; transaction abort semantics are covered by integration.
 type fakeTransactor struct{}
 
 func (fakeTransactor) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -249,7 +245,6 @@ func TestToggleDeleteRaceAnswersFalse(t *testing.T) {
 func TestToggleErrorsPropagate(t *testing.T) {
 	boom := errors.New("mongo down")
 
-	// Find fails with a non-NotFound error.
 	service := newInteractionService(&fakeInteractionRepository{
 		findByUserPostKind: func(_ context.Context, _ string, _ string, _ interactionmodels.Kind) (interactionmodels.PostInteraction, error) {
 			return interactionmodels.PostInteraction{}, boom
@@ -259,7 +254,6 @@ func TestToggleErrorsPropagate(t *testing.T) {
 		t.Errorf("ToggleLike find err = %v, want %v", err, boom)
 	}
 
-	// Record fails.
 	service = newInteractionService(&fakeInteractionRepository{
 		record: func(_ context.Context, _ interactionmodels.PostInteraction) (interactionmodels.PostInteraction, error) {
 			return interactionmodels.PostInteraction{}, boom
@@ -269,7 +263,6 @@ func TestToggleErrorsPropagate(t *testing.T) {
 		t.Errorf("ToggleSave record err = %v, want %v", err, boom)
 	}
 
-	// Delete fails with a non-NotFound error.
 	service = newInteractionService(&fakeInteractionRepository{
 		findByUserPostKind: existingInteraction(interactionmodels.KindLike),
 		deleteInteraction: func(_ context.Context, _ string) error {
@@ -386,8 +379,6 @@ func TestRecordViewAppendsOnlyForNewInteraction(t *testing.T) {
 		t.Errorf("event = %+v payload = %+v, want user.interacted view seq 1 for user-1", event, payload)
 	}
 
-	// A repeat view returns the pre-existing document (different id
-	// than the one minted for this call), so nothing is appended.
 	repeatEvents := &fakeEventRepository{}
 	repeat := newInteractionServiceWithEvents(&fakeInteractionRepository{
 		record: func(_ context.Context, in interactionmodels.PostInteraction) (interactionmodels.PostInteraction, error) {

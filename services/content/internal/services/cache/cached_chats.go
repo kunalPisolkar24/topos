@@ -98,11 +98,6 @@ func (s *CachedChats) ChatHistory(ctx context.Context, in chatsrepo.ChatHistoryI
 	return page.Messages, page.NextCursor, nil
 }
 
-// cachedChat returns the chat meta, cache first. It keeps a local
-// load-through skeleton (rather than decorator.ReadThrough) because a
-// cache hit owned by someone else must answer not-found without fetching,
-// and the negative marker is keyed by the owner-scoped lookup while the
-// lock is keyed by the chat.
 func (s *CachedChats) cachedChat(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, error) {
 	return loadThrough(s.meta, ctx, "chat", keys.ChatResource(chatID),
 		func(ctx context.Context) (chatmodels.Chat, bool, error) {
@@ -121,10 +116,6 @@ func (s *CachedChats) cachedChat(ctx context.Context, ownerID, chatID string) (c
 		})
 }
 
-// loadThrough is the cache-aside skeleton the meta read shares with the
-// decorator engine: coalesce same-process duplicates, then lock so
-// replicas fill a cold key once, with a cache re-read inside the lock
-// before touching the source.
 func loadThrough[T any](
 	base decorator.Base,
 	ctx context.Context,
@@ -145,9 +136,6 @@ func loadThrough[T any](
 	})
 }
 
-// readChatCache reports the meta entry when held and owned; a foreign
-// owner's entry and a negative marker both answer ErrNotFound, and a
-// cache fault counts as a miss so the caller falls through to the source.
 func (s *CachedChats) readChatCache(ctx context.Context, ownerID, chatID string) (chatmodels.Chat, bool, error) {
 	var entry chatEnvelope
 	_, ok, err := decorator.TryGet(ctx, &s.meta, s.meta.Ops.Get, keys.DataKey(keys.ChatResource(chatID)), &entry, func(e chatEnvelope) bool {
@@ -197,12 +185,9 @@ func (s *CachedChats) cachedList(ctx context.Context, in chatsrepo.ListChatsInpu
 	if err != nil {
 		return chatmodels.ChatListPage{}, err
 	}
-	// The cache holds the full page; trim to the requested limit here so a
-	// cursor-minting fault surfaces instead of reading as a cache miss.
 	return trimListPage(full, in.Limit)
 }
 
-// putList stores a full (untrimmed) list page.
 func (s *CachedChats) putList(ctx context.Context, ownerID string, page chatmodels.ChatListPage) {
 	s.list.Put(ctx, keys.DataKey(keys.OwnerChatsResource(ownerID)), chatListEnvelope{Version: envelopeVersion, Page: page}, keys.ChatListTTL)
 }
@@ -221,9 +206,6 @@ func (s *CachedChats) readList(ctx context.Context, ownerID string) (chatmodels.
 	return entry.Page, true
 }
 
-// headPage returns a chat's head page, cache first, trimmed to the requested
-// limit. The cache always holds a full page, so a smaller request trims it
-// and the larger one reads the source.
 func (s *CachedChats) headPage(ctx context.Context, ownerID, chatID string, limit int) (chatmodels.Page, error) {
 	full, err := coalescer.Coalesce(s.head.Flights, ctx, keys.FlightKey("head", keys.ChatHeadResource(chatID)), func(ctx context.Context) (chatmodels.Page, error) {
 		return decorator.ReadThrough(ctx, &s.head, keys.ChatHeadResource(chatID), models.ErrNotFound,
@@ -248,8 +230,6 @@ func (s *CachedChats) headPage(ctx context.Context, ownerID, chatID string, limi
 	if err != nil {
 		return chatmodels.Page{}, err
 	}
-	// The cache holds the full page; trim to the requested limit here so a
-	// cursor-minting fault surfaces instead of reading as a cache miss.
 	return trimPage(chatID, full, limit)
 }
 
@@ -309,9 +289,6 @@ func trimListPage(page chatmodels.ChatListPage, limit int) (chatmodels.ChatListP
 	return chatmodels.ChatListPage{Chats: chats, NextCursor: cursor}, nil
 }
 
-// trimSlice cuts a cached page to limit and mints the next cursor from the
-// last kept row; an untrimmed page reports trimmed=false so the caller keeps
-// the page (and its stored cursor) as-is.
 func trimSlice[T any](items []T, limit int, mint func(T) (string, error)) ([]T, string, bool, error) {
 	if limit <= 0 || limit >= len(items) {
 		return items, "", false, nil

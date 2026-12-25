@@ -27,7 +27,6 @@ export const options = {
   vus: 1,
   iterations: 1,
   thresholds: {
-    // One pass ticks every row below; any unexpected answer ends the run.
     checks: ["rate==1"],
   },
   tags: {
@@ -38,7 +37,6 @@ export const options = {
 
 const SCENARIO = "smoke";
 
-// The lifecycle row: create, write, read back, rename, delete, verify gone.
 function lifecycle(config, owner) {
   const createdChat = createChat({
     baseUrl: config.baseUrl,
@@ -216,8 +214,6 @@ function lifecycle(config, owner) {
   }
 }
 
-// The contract matrix: one row per guard, each on its own owner where the
-// guard needs one.
 function contractMatrix(config, owner, foreignOwner) {
   const matrixChat = createChat({
     baseUrl: config.baseUrl,
@@ -240,8 +236,6 @@ function contractMatrix(config, owner, foreignOwner) {
   const GET_CHAT = `query($id: ID!) { chat(id: $id) { id } }`;
   const HISTORY = `query($chatId: ID!, $cursor: String) { chatHistory(chatId: $chatId, cursor: $cursor) { messages { id } } }`;
 
-  // Gate rows are refused by the API-key middleware before GraphQL (real
-  // HTTP status); field rows answer HTTP 200 with the wire code.
   const rows = [
     {
       case: "missing-api-key",
@@ -366,7 +360,6 @@ function contractMatrix(config, owner, foreignOwner) {
   }
 }
 
-// The burst budget row: the create scope refuses once its window is spent.
 function burstBudget(config, owner, accepted) {
   const limit = config.createLimit;
   for (let attempt = 0; attempt < limit * 3; attempt += 1) {
@@ -389,9 +382,6 @@ function burstBudget(config, owner, accepted) {
   return false;
 }
 
-// The functional gate: a healthy deployment, one full lifecycle, the
-// rejection matrix, and the burst budget — every request of this single pass
-// is asserted, so any surprise fails the run.
 export default function () {
   const config = getRuntimeConfig();
   const suffix = runSuffix();
@@ -406,7 +396,6 @@ export default function () {
   contractMatrix(config, ownerId(`smoke_matrix_${suffix}`), ownerId(`smoke_foreign_${suffix}`));
   const refused = burstBudget(config, budgetOwner, accepted);
 
-  // The budget row's accepted creates leave the datastore clean.
   for (const chatId of accepted) {
     deleteChat({
       baseUrl: config.baseUrl,

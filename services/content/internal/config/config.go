@@ -1,4 +1,3 @@
-// Package config resolves the boot config per deployment plane.
 package config
 
 import (
@@ -9,7 +8,6 @@ import (
 	"time"
 )
 
-// Config is the typed boot contract; plane keys without a field are ignored.
 type Config struct {
 	Port                        int
 	DrainTimeout                time.Duration
@@ -43,8 +41,6 @@ type Config struct {
 	DeploymentEnvironment       string
 }
 
-// defaultConfig seeds every field Resolve may leave unset; plane keys
-// override individual fields from here.
 func defaultConfig() Config {
 	return Config{
 		Port:               defaultPort,
@@ -72,8 +68,6 @@ func defaultConfig() Config {
 	}
 }
 
-// Resolve reads one plane source: required stores and API_KEY fail the boot,
-// while an unreadable DRAIN_TIMEOUT falls back to the safe default.
 func Resolve(source Source) (Config, error) {
 	cfg := defaultConfig()
 	if raw, ok := source.Get("PORT"); ok {
@@ -119,8 +113,6 @@ func Resolve(source Source) (Config, error) {
 	return cfg, nil
 }
 
-// A lock must outlive the slowest source read it protects, or two workers can
-// fill the same cold key after the first lock expires.
 func resolveLockTTL(source Source, cfg *Config) error {
 	if err := resolveDuration(source, "QUERY_TIMEOUT", &cfg.QueryTimeout); err != nil {
 		return err
@@ -151,8 +143,6 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	return nil
 }
 
-// resolvePoolPair reads a pool's max/min counts, absent keys keeping the
-// seeded defaults in *max/*min, and rejects min above max.
 func resolvePoolPair(source Source, maxKey, minKey string, max, min *int) error {
 	resolvedMax, err := resolvePositiveInt(source, maxKey, *max)
 	if err != nil {
@@ -189,9 +179,6 @@ func resolveRateLimits(source Source, cfg *Config) error {
 	return nil
 }
 
-// resolvePositiveInt parses an optional positive count: absent or blank
-// keeps the fallback, anything else must be a positive 32-bit integer so
-// counts map onto pool fields without wrapping.
 func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
 	raw, ok := source.Get(key)
 	if !ok {
@@ -208,8 +195,6 @@ func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
 	return int(value), nil
 }
 
-// resolveAPIKey reads the service credential; API_KEY is required and must
-// clear the credential floor, because an unset key would authenticate everyone.
 func resolveAPIKey(source Source, cfg *Config) error {
 	raw, ok := source.Get("API_KEY")
 	if !ok {
@@ -223,8 +208,6 @@ func resolveAPIKey(source Source, cfg *Config) error {
 	return nil
 }
 
-// resolveRedis reads the cache endpoint; serverless enforces TLS in transit
-// and carries no password, so a rediss:// endpoint needs no credential.
 func resolveRedis(source Source, cfg *Config) error {
 	raw, ok := source.Get("REDIS_ENDPOINT")
 	if !ok {
@@ -242,8 +225,6 @@ func redisEndpointShaped(endpoint string) bool {
 	return strings.HasPrefix(endpoint, "redis://") || strings.HasPrefix(endpoint, "rediss://")
 }
 
-// resolveMongoPool reads the mongo pool tuning; absent keys keep the
-// defaults seeded in defaultConfig, so a plane that sets none boots unchanged.
 func resolveMongoPool(source Source, cfg *Config) error {
 	if err := resolvePoolPair(source, "MONGO_MAX_POOL_SIZE", "MONGO_MIN_POOL_SIZE", &cfg.MongoMaxPoolSize, &cfg.MongoMinPoolSize); err != nil {
 		return err
@@ -257,8 +238,6 @@ func resolveMongoPool(source Source, cfg *Config) error {
 	return resolveDuration(source, "MONGO_SERVER_SELECTION_TIMEOUT", &cfg.MongoServerSelectionTimeout)
 }
 
-// resolveRedisPool reads the go-redis pool tuning under the same
-// absent-keeps-default rule as the mongo pool.
 func resolveRedisPool(source Source, cfg *Config) error {
 	if err := resolvePoolPair(source, "REDIS_POOL_SIZE", "REDIS_MIN_IDLE_CONNS", &cfg.RedisPoolSize, &cfg.RedisMinIdleConns); err != nil {
 		return err
@@ -345,7 +324,6 @@ func resolveObservability(source Source, cfg *Config) error {
 	if raw, ok := source.Get("OTEL_TRACE_SAMPLE_RATIO"); ok {
 		trimmed := strings.TrimSpace(raw)
 		ratio, err := strconv.ParseFloat(trimmed, 64)
-		// NaN parses cleanly and defeats both bounds checks, so it is refused explicitly.
 		if err != nil || math.IsNaN(ratio) || ratio <= 0 || ratio > 1 {
 			return fmt.Errorf("config: OTEL_TRACE_SAMPLE_RATIO must lie in the interval (0, 1]; got %q", trimmed)
 		}

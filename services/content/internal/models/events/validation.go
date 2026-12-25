@@ -6,10 +6,6 @@ import (
 	"strings"
 )
 
-// Validate checks the stored shape of an event: a known type and
-// status, routing consistent with the type, a payload matching the
-// type, and the invariants each status implies. Claimability and
-// transitions are methods, not checked here beyond their stored fields.
 func (e OutboxEvent) Validate() error {
 	if !e.Type.Valid() {
 		return newValidationError("type", fmt.Sprintf("must be a known event type; got %q", e.Type))

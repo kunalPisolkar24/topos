@@ -8,7 +8,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
-// DatastoreResult maps a repository outcome onto its telemetry label.
 func DatastoreResult(err error) observability.DatastoreResult {
 	switch {
 	case err == nil:
@@ -26,8 +25,6 @@ func DatastoreResult(err error) observability.DatastoreResult {
 	}
 }
 
-// Recorded runs fn and records the datastore operation's outcome and
-// duration against telemetry.
 func Recorded[T any](telemetry observability.Telemetry, operation string, fn func() (T, error)) (T, error) {
 	start := time.Now()
 	value, err := fn()
@@ -35,8 +32,6 @@ func Recorded[T any](telemetry observability.Telemetry, operation string, fn fun
 	return value, err
 }
 
-// RecordedPair is Recorded for operations returning a second value
-// alongside the result and error.
 func RecordedPair[T any, U any](telemetry observability.Telemetry, operation string, fn func() (T, U, error)) (T, U, error) {
 	start := time.Now()
 	first, second, err := fn()

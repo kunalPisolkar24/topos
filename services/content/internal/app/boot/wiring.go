@@ -62,9 +62,6 @@ func connectDatabase(ctx context.Context, cfg config.Config, lifecycle *lifecycl
 	return dbClient, nil
 }
 
-// connectCache gives Redis its own boot budget, independent of the shared
-// boot context the Mongo retry and repository setup consume. The budget
-// bounds only the diagnostic ping in setup; Redis being down never fails boot.
 func connectCache(cfg config.Config, lifecycle *lifecycle, logger *zap.Logger) (setup.Plane, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), redisBootBudget)
 	defer cancel()

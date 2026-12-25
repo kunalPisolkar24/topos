@@ -8,10 +8,6 @@ import (
 	interactionsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/interactions"
 )
 
-// InteractionDependencies is the service's collaborator set. Events
-// and Tx compose each newly recorded interaction with its
-// user.interacted append in one transaction, so they are required
-// alongside Interactions.
 type InteractionDependencies struct {
 	Interactions interactionsrepo.InteractionRepository
 	Events       eventsrepo.EventRepository

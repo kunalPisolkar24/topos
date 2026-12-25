@@ -14,7 +14,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 )
 
-// TestContext is the per-call deadline repository tests run under.
 func TestContext(t testing.TB) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -22,8 +21,6 @@ func TestContext(t testing.TB) context.Context {
 	return ctx
 }
 
-// ConnectMongo dials the shared Mongo fixture as the service would and
-// registers its disconnect for test cleanup.
 func ConnectMongo(t testing.TB, database string) *db.Client {
 	t.Helper()
 	uri := Mongo(t).URI
@@ -41,7 +38,6 @@ func ConnectMongo(t testing.TB, database string) *db.Client {
 	return client
 }
 
-// IndexNames lists the index names on one collection.
 func IndexNames(t testing.TB, database, collection string) map[string]bool {
 	t.Helper()
 	cursor := listIndexes(t, database, collection)
@@ -63,8 +59,6 @@ func IndexNames(t testing.TB, database, collection string) map[string]bool {
 	return names
 }
 
-// IndexKeys lists the key-order signatures of one collection's indexes,
-// e.g. "user_id:1,updated_at:-1,_id:-1".
 func IndexKeys(t testing.TB, database, collection string) map[string]bool {
 	t.Helper()
 	cursor := listIndexes(t, database, collection)

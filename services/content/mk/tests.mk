@@ -1,9 +1,3 @@
-# test-unit covers the black-box tests/unit tree; test-integration drives the
-# container-backed tree against testcontainers. The integration run is
-# serialised so one container set is alive at a time.
-# Coverage targets instrument ./internal/... because the black-box trees import
-# it; without -coverpkg those packages report no statements. Full coverage needs
-# Docker for the container-backed tree.
 
 COVERAGE_PKG := ./internal/...
 COVERAGE_PROFILE := coverage.out

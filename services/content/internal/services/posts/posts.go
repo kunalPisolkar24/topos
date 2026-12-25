@@ -46,10 +46,6 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 
 	var lastErr error
 	for attempt := 0; attempt < maxSlugAttempts; attempt++ {
-		// A fresh timestamp per attempt regenerates the slug, so a
-		// collision never fails identically twice. The post and its
-		// post.created event commit together; a slug conflict aborts
-		// the attempt (event included) and the loop retries.
 		post.Slug = postmodels.GenerateSlug(title, s.clock())
 		var created postmodels.Post
 		err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
@@ -72,9 +68,6 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 	return postmodels.Post{}, fmt.Errorf("create post: slug did not settle after %d attempts: %w", maxSlugAttempts, lastErr)
 }
 
-// appendPostEvent sequences and appends one post.created/post.updated
-// event for the snapshot. It must run on the transaction context, so
-// the event and the write it describes settle together.
 func (s *postService) appendPostEvent(ctx context.Context, eventType eventmodels.EventType, post postmodels.Post) error {
 	seq, err := s.events.NextSeq(ctx, post.ID)
 	if err != nil {
@@ -88,9 +81,6 @@ func (s *postService) appendPostEvent(ctx context.Context, eventType eventmodels
 	return err
 }
 
-// ensureTags registers the post's tags in the tag collection. A failure
-// is logged, not fatal: the post's own tags array is the source of
-// truth for per-post tagging, and the collection is only a listing index.
 func (s *postService) ensureTags(ctx context.Context, tags []string) {
 	for _, name := range tags {
 		if _, err := s.tags.CreateOrFind(ctx, name); err != nil {
@@ -247,13 +237,6 @@ func (s *postService) DeletePost(ctx context.Context, authorID, id string) error
 	})
 }
 
-// SetSummary applies a generated summary at the recorded base version
-// and, when the conditional write applies, appends post.updated
-// carrying the settled snapshot in the same transaction. The
-// snapshot is the pre-read post with the summary fields replaced:
-// SetSummary never bumps updated_at, and the base check guarantees
-// no author edit intervened, so the snapshot matches the stored post
-// at commit. A no-op redelivery appends nothing.
 func (s *postService) SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error) {
 	if err := validateID(id); err != nil {
 		return false, err

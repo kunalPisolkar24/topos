@@ -108,8 +108,6 @@ func (s *chatService) GetChatHistory(ctx context.Context, in GetChatHistoryInput
 		return nil, "", err
 	}
 	if in.Cursor == "" {
-		// The first page may be served from the per-chat head cache, so
-		// ownership is checked against the meta entry first.
 		if _, err := s.chats.Chat(ctx, in.OwnerID, in.ChatID); err != nil {
 			return nil, "", err
 		}

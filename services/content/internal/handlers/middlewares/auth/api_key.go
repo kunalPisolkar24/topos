@@ -12,7 +12,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
-// NewAPIKeyMiddleware authenticates the caller before any other work.
 func NewAPIKeyMiddleware(apiKey string, telemetry observability.Telemetry) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !credentialMatches(apiKey, c.GetHeader(apiKeyHeader)) {
@@ -25,9 +24,6 @@ func NewAPIKeyMiddleware(apiKey string, telemetry observability.Telemetry) gin.H
 	}
 }
 
-// Authenticate resolves the X-User-Id header to an owner: the trusted
-// caller (the gateway) asserts the owner, the service only checks that
-// one was asserted. The owner rides the returned context.
 func Authenticate(ctx context.Context, header http.Header) (context.Context, error) {
 	ownerID := strings.TrimSpace(header.Get(userIDHeader))
 	if ownerID == "" {
@@ -42,7 +38,6 @@ func recordAuthRefusal(telemetry observability.Telemetry, reason string) {
 	}
 }
 
-// Compares the presented key in constant time; a missing key is a mismatch.
 func credentialMatches(expected, candidate string) bool {
 	if candidate == "" {
 		return false

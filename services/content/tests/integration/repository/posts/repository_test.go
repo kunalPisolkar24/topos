@@ -40,8 +40,6 @@ func strPtr(value string) *string {
 	return &value
 }
 
-// newPost builds a post with a unique slug so tests sharing one
-// database never collide on the unique index.
 func newPost(authorID, title string) postmodels.Post {
 	return postmodels.Post{
 		Title:         title,
@@ -215,7 +213,6 @@ func TestPostsByAuthorPagesWithTotals(t *testing.T) {
 		post.UpdatedAt = post.CreatedAt
 		created = append(created, createPost(t, repo, post))
 	}
-	// Another author's post must not leak into the totals.
 	createPost(t, repo, newPost(author(), "other-author-post"))
 
 	first, err := repo.PostsByAuthor(support.TestContext(t), postrepo.AuthorInput{AuthorID: owner, Page: 1, Limit: 2})

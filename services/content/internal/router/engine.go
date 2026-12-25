@@ -11,9 +11,6 @@ import (
 )
 
 func newEngine(logger *zap.Logger, telemetry observability.Telemetry) *gin.Engine {
-	// The trace middleware is registered first so its span brackets the
-	// recovery: a panic the recovery absorbs would otherwise leave the span
-	// open and the crash untraced.
 	r := gin.New()
 	observability.Wire(telemetry, r)
 	r.Use(ginzap.GinzapWithConfig(logger, &ginzap.Config{

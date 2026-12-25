@@ -17,9 +17,6 @@ type Client struct {
 var _ Database = (*Client)(nil)
 var _ Transactor = (*Client)(nil)
 
-// PoolConfig carries the mongo pool tuning resolved at boot. A zero field
-// leaves the driver default (or the URI's option) in place, so a caller
-// that sets nothing keeps pre-tuning behavior.
 type PoolConfig struct {
 	MaxPoolSize            uint64
 	MinPoolSize            uint64
@@ -42,9 +39,6 @@ func Connect(ctx context.Context, uri, database string, pool PoolConfig) (*Clien
 	return &Client{client: client, database: client.Database(database)}, nil
 }
 
-// applyPoolConfig writes every positive tuning field onto the options,
-// after ApplyURI so boot-resolved values win over URI parameters. Zero
-// fields are left untouched.
 func applyPoolConfig(opts *options.ClientOptions, pool PoolConfig) {
 	if pool.MaxPoolSize > 0 {
 		opts.SetMaxPoolSize(pool.MaxPoolSize)
@@ -63,9 +57,6 @@ func applyPoolConfig(opts *options.ClientOptions, pool PoolConfig) {
 	}
 }
 
-// ConnectWithRetry dials until the server answers or the caller's budget runs
-// out. It absorbs the race where the process starts before mongo is ready, and
-// returns the last failure so a wrong URI is still reported at boot.
 func ConnectWithRetry(ctx context.Context, uri, database string, pool PoolConfig, interval time.Duration) (*Client, error) {
 	for {
 		client, err := Connect(ctx, uri, database, pool)
@@ -95,10 +86,6 @@ func (c *Client) Disconnect(ctx context.Context) error {
 	return c.client.Disconnect(ctx)
 }
 
-// WithTransaction runs fn inside a multi-document transaction on a
-// fresh session and commits when fn returns nil. Returning an error
-// aborts, rolling back every write composed on the session context
-// fn receives. Requires a replica-set member or mongos.
 func (c *Client) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
 	session, err := c.client.StartSession()
 	if err != nil {

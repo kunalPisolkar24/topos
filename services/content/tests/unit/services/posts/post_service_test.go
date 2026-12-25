@@ -34,9 +34,6 @@ type fakePostRepository struct {
 	calls []string
 }
 
-// stampPost fills zero timestamps the way the real repository
-// stamps them on write, so event snapshots built from fake returns
-// pass payload validation.
 func stampPost(post postmodels.Post) postmodels.Post {
 	stamp := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	if post.CreatedAt.IsZero() {
@@ -172,7 +169,6 @@ func (f *fakeTagRepository) Tags(ctx context.Context, in tagsrepo.SearchInput) (
 	return f.tags(ctx, in)
 }
 
-// tickClock advances one second per call so every slug attempt stamps differently.
 func tickClock() func() time.Time {
 	next := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	return func() time.Time {
@@ -182,8 +178,6 @@ func tickClock() func() time.Time {
 	}
 }
 
-// fakeEventRepository records appended outbox events and sequences
-// per aggregate from 1, mirroring the real counter.
 type fakeEventRepository struct {
 	appendFn func(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error)
 	appended []eventmodels.OutboxEvent
@@ -220,8 +214,6 @@ func (f *fakeEventRepository) MarkFailed(context.Context, string, string, error)
 }
 func (f *fakeEventRepository) ResetForReplay(context.Context, string) error { return nil }
 
-// fakeTransactor runs the callback exactly once on the caller's
-// context; transaction abort semantics are covered by integration.
 type fakeTransactor struct{}
 
 func (fakeTransactor) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -447,7 +439,6 @@ func TestGetPostsByIDs(t *testing.T) {
 		t.Errorf("GetPostsByIDs = %v, want the 2 found posts", got)
 	}
 
-	// All-blank input short-circuits without a repository call.
 	posts.calls = nil
 	got, err = service.GetPostsByIDs(context.Background(), []string{"", "  "})
 	if err != nil {
@@ -457,7 +448,6 @@ func TestGetPostsByIDs(t *testing.T) {
 		t.Errorf("GetPostsByIDs blank = %v calls %v, want empty and no repository call", got, posts.calls)
 	}
 
-	// Repository failures propagate.
 	failing := newPostService(&fakePostRepository{
 		postsByIDs: func(_ context.Context, _ []string) ([]postmodels.Post, error) {
 			return nil, errors.New("mongo down")

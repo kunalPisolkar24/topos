@@ -10,9 +10,6 @@ type logSlot struct {
 	until time.Time
 }
 
-// logGate suppresses duplicate refusal log lines until an identity's budget has
-// recovered. A fixed ring keeps the gate bounded no matter how many identities
-// are refused; duplicate lines across replicas are bounded by the replica count.
 type logGate struct {
 	mu    sync.Mutex
 	slots []logSlot

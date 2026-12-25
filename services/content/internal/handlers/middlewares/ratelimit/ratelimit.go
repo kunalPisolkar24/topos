@@ -16,8 +16,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
 
-// RateLimiter carries the shared limiter state. The check fails open: a
-// cache fault lets the call through.
 type RateLimiter struct {
 	limiter   limiter.Limiter
 	limits    Limits
@@ -33,8 +31,6 @@ func NewRateLimiter(limiter limiter.Limiter, limits Limits, logger *zap.Logger, 
 	return &RateLimiter{limiter: limiter, limits: limits, logger: logger, gate: newLogGate(), telemetry: telemetry}
 }
 
-// Check consumes one unit from scope for identity; a refusal comes back
-// as *Refusal carrying the limiter Decision.
 func (r *RateLimiter) Check(ctx context.Context, scope Scope, identity string) error {
 	if r == nil {
 		return nil
@@ -59,7 +55,6 @@ func (r *RateLimiter) Check(ctx context.Context, scope Scope, identity string) e
 	return nil
 }
 
-// GinMiddleware consumes one unit from scope per REST request.
 func (r *RateLimiter) GinMiddleware(scope Scope) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		identity := Identity(c.Request.Context(), c.Request.Header, c.Request.RemoteAddr)
@@ -72,8 +67,6 @@ func (r *RateLimiter) GinMiddleware(scope Scope) gin.HandlerFunc {
 	}
 }
 
-// Identity prefers the authenticated owner id on ctx; everything else
-// falls back to the client IP.
 func Identity(ctx context.Context, header http.Header, peerAddr string) string {
 	if ownerID, ok := auth.OwnerFrom(ctx); ok {
 		return "u:" + shortDigest(ownerID)

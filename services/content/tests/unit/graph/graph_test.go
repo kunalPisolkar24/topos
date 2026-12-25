@@ -333,7 +333,6 @@ func TestSaveAssistantMessageMapsCitationsAndTimestamp(t *testing.T) {
 		t.Errorf("wire citations = %v, want the stored citations", out.SaveAssistantMessage.CitedPostIds)
 	}
 
-	// A malformed createdAt is an invalid argument before the service runs.
 	env = postGraphQL(t, server.URL, query, map[string]any{
 		"input": map[string]any{"chatId": "chat-1", "content": "x", "createdAt": "not-a-time"},
 	}, "owner-1")
@@ -425,7 +424,6 @@ func TestNilResolversUnimplemented(t *testing.T) {
 	}
 }
 
-// fakePostService is a minimal PostService returning one stored post.
 type fakePostService struct {
 	post postmodels.Post
 }
@@ -488,8 +486,6 @@ func (fakeTagService) GetTags(_ context.Context, _ tagsvc.GetTagsInput) (tagmode
 	return tagmodels.TagPage{Tags: []tagmodels.Tag{{ID: "t1", Name: "golang"}}}, nil
 }
 
-// fakeInteractionService is a minimal InteractionService with canned
-// states and call accounting for the viewer and memo tests.
 type fakeInteractionService struct {
 	states      map[string]interactionmodels.State
 	statesErr   error
@@ -582,7 +578,7 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 		CreatedAt: time.Unix(1, 0).UTC(), UpdatedAt: time.Unix(2, 0).UTC(),
 	}
 	resolver := graph.NewResolver(nil, fakePostService{post: stored}, fakeTagService{}, nil)
-	ctx := context.Background() // no owner asserted: profile posts are public
+	ctx := context.Background()
 
 	page, err := resolver.User().Posts(ctx, &model.User{ID: "author-1"}, nil, nil)
 	if err != nil {
@@ -609,7 +605,6 @@ func TestUserPostsArePublicAndAuthorScoped(t *testing.T) {
 		t.Fatalf("FindUserByID blank = %+v, %v; want a null entity", entity, err)
 	}
 
-	// The stub needs no post service; the posts field does.
 	bare := graph.NewResolver(nil, nil, nil, nil)
 	if entity, err := bare.Entity().FindUserByID(ctx, "author-1"); err != nil || entity == nil {
 		t.Fatalf("FindUserByID without PostService = %+v, %v; want the stub user", entity, err)
@@ -768,7 +763,6 @@ func TestInteractionStateMemoCollapsesOnePost(t *testing.T) {
 		t.Errorf("States calls = %d, want the memo to collapse both fields into one", fake.statesCalls)
 	}
 
-	// Without a viewer the same query reads unmarked and never calls States.
 	env = postGraphQL(t, server.URL, query, nil, "")
 	if len(env.Errors) > 0 {
 		t.Fatalf("anonymous post query errors = %+v", env.Errors)

@@ -29,9 +29,6 @@ func (s *interactionService) ToggleSave(ctx context.Context, userID, postID stri
 	return s.toggle(ctx, userID, postID, interactionmodels.KindSave)
 }
 
-// toggle switches one interaction off when it exists and on when it
-// does not, answering the new state. The user id from the caller keys
-// every lookup, so a user can only ever toggle their own interaction.
 func (s *interactionService) toggle(ctx context.Context, userID, postID string, kind interactionmodels.Kind) (bool, error) {
 	userID, postID, err := validateIDs(userID, postID)
 	if err != nil {
@@ -43,8 +40,6 @@ func (s *interactionService) toggle(ctx context.Context, userID, postID string, 
 	case err == nil:
 		if err := s.interactions.DeleteInteraction(ctx, existing.ID); err != nil {
 			if errors.Is(err, models.ErrNotFound) {
-				// A concurrent untoggle already removed it; the
-				// interaction is off either way.
 				return false, nil
 			}
 			return false, err
@@ -60,13 +55,6 @@ func (s *interactionService) toggle(ctx context.Context, userID, postID string, 
 	}
 }
 
-// record stores one interaction through the repository's idempotent
-// upsert. It is the single seam interaction persistence flows
-// through. The interaction carries a service-generated id, so the
-// stored document answers whether this call created it: a match
-// means new (append user.interacted in the same transaction); a
-// mismatch means the triple already existed — the idempotent
-// upsert returned the original, and no event fires.
 func (s *interactionService) record(ctx context.Context, userID, postID string, kind interactionmodels.Kind) (interactionmodels.PostInteraction, error) {
 	in := interactionmodels.PostInteraction{
 		ID:        uuid.NewString(),
@@ -126,8 +114,6 @@ func (s *interactionService) States(ctx context.Context, userID string, postIDs 
 	return s.interactions.ListStates(ctx, strings.TrimSpace(userID), unique)
 }
 
-// validateIDs checks both ids of an interaction write and answers the
-// trimmed pair the repository stores.
 func validateIDs(userID, postID string) (string, string, error) {
 	if strings.TrimSpace(userID) == "" {
 		return "", "", &interactionmodels.ValidationError{Field: "user_id", Reason: "must not be empty"}

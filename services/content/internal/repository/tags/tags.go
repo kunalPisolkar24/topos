@@ -44,7 +44,6 @@ func (r *TagStore) createOrFind(ctx context.Context, name string) (tagmodels.Tag
 		if !driver.IsDuplicateKeyError(err) {
 			return tagmodels.Tag{}, utils.Wrap("create or find tag", err)
 		}
-		// A concurrent insert won the name race; the stored tag is the answer.
 		found, findErr := r.findByName(ctx, name)
 		if findErr == nil {
 			return found, nil
@@ -72,7 +71,6 @@ func (r *TagStore) Tags(ctx context.Context, in SearchInput) (tagmodels.TagPage,
 }
 
 func (r *TagStore) search(ctx context.Context, in SearchInput) (tagmodels.TagPage, error) {
-	// The service clamps user limits to MaxTagsLimit; the +1 ceiling admits its cache-fill fetch.
 	limit := in.Limit
 	if limit <= 0 {
 		limit = tagmodels.DefaultTagsLimit

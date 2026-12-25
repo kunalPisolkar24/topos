@@ -43,8 +43,6 @@ func (s *CachedPosts) PostBySlug(ctx context.Context, slug string) (postmodels.P
 func (s *CachedPosts) Update(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error) {
 	var updated postmodels.Post
 	err := s.meta.Write(ctx, keys.PostResource(id), func(ctx context.Context) error {
-		// The pre-read only enumerates invalidation keys; the scoped
-		// repository update stays the authority on the write itself.
 		existing, _ := s.repo.Post(ctx, id)
 		stored, err := s.repo.Update(ctx, authorID, id, in)
 		if err != nil {
@@ -69,10 +67,6 @@ func (s *CachedPosts) Update(ctx context.Context, authorID, id string, in postsr
 	return updated, err
 }
 
-// SetSummary delegates the conditional write to the repository and,
-// when it applied, drops the post and list entries the new summary
-// makes stale. A no-op redelivery changes nothing, so it invalidates
-// nothing.
 func (s *CachedPosts) SetSummary(ctx context.Context, id string, in postsrepo.SetSummaryInput) (bool, error) {
 	var applied bool
 	err := s.meta.Write(ctx, keys.PostResource(id), func(ctx context.Context) error {
@@ -158,9 +152,6 @@ func (s *CachedPosts) PostsByIDs(ctx context.Context, ids []string) ([]postmodel
 	return s.repo.PostsByIDs(ctx, ids)
 }
 
-// cachedPost is the meta load-through shared by the id and slug reads:
-// the negative marker is keyed by the lookup resource actually asked
-// for, while a fill populates both keys.
 func (s *CachedPosts) cachedPost(ctx context.Context, resource string, fetch func(context.Context) (postmodels.Post, error)) (postmodels.Post, error) {
 	return loadThrough(s.meta, ctx, "post", resource,
 		func(ctx context.Context) (postmodels.Post, bool, error) {
@@ -212,8 +203,6 @@ func (s *CachedPosts) clearMiss(ctx context.Context, post postmodels.Post) {
 	)
 }
 
-// invalidateLists drops every list entry the pre- or post-write post
-// could appear in: latest, its author's, and each of its tags'.
 func (s *CachedPosts) invalidateLists(ctx context.Context, current, previous *postmodels.Post) {
 	listKeys := []string{keys.DataKey(keys.LatestPostsResource())}
 	authors := make(map[string]struct{})
@@ -265,9 +254,6 @@ func (s *CachedPosts) readPostPageCache(ctx context.Context, resource string) (p
 	return entry.Page, true
 }
 
-// trimPostPage cuts a cached first page to the requested limit and
-// recomputes the totals for that limit; the cache always holds the
-// full (max-limit) page.
 func trimPostPage(page postmodels.PostPage, limit int) postmodels.PostPage {
 	if limit < len(page.Posts) {
 		page.Posts = page.Posts[:limit]

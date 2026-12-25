@@ -19,20 +19,12 @@ import (
 	interactionsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/interactions"
 )
 
-// MiddlewareDeps is everything the field middleware needs beyond the
-// resolver: rate limiting, telemetry, and the per-call deadline.
 type MiddlewareDeps struct {
 	RateLimiter *ratelimit.RateLimiter
 	Telemetry   observability.Telemetry
 	Timeout     time.Duration
 }
 
-// protectedFields need an authenticated owner: every chat field, and
-// the post and interaction mutations. Post and tag queries are
-// publicly readable and stay out of the set, as do the nested
-// User.posts extension field and the Post state fields (likedByMe,
-// savedByMe), which personalize opportunistically instead. Federation
-// fields (_service, _entities) pass straight through unauthenticated.
 var protectedFields = map[string]bool{
 	"Query.chat":                    true,
 	"Query.chats":                   true,
@@ -67,10 +59,6 @@ func fieldScope(object, field string) (ratelimit.Scope, bool) {
 	return "", false
 }
 
-// FieldMiddleware is the old Connect interceptor chain, per top-level
-// field: telemetry span, owner auth (protected fields), rate limit,
-// then the RPC deadline, in that order. Federation fields
-// (_service, _entities) and nested fields pass straight through.
 func FieldMiddleware(deps MiddlewareDeps) graphql.FieldMiddleware {
 	telemetry := deps.Telemetry
 	if telemetry == nil {
@@ -143,10 +131,6 @@ func statusFor(err error) observability.RPCStatus {
 	return observability.RPCStatus(strings.ToLower(apierrors.Classify(err).Code))
 }
 
-// interactionStateMemo folds each post's interaction state at most
-// once per request, so a post's likedByMe and savedByMe fields — and
-// repeat appearances of one post in a list — share one service call.
-// Keyed by post alone: a request carries exactly one viewer.
 type interactionStateMemo struct {
 	mu     sync.Mutex
 	states map[string]interactionmodels.State
@@ -173,7 +157,6 @@ func (m *interactionStateMemo) state(ctx context.Context, service interactionsvc
 
 type interactionMemoContextKey struct{}
 
-// withInteractionStateMemo installs a fresh memo on every request.
 func withInteractionStateMemo(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		memo := &interactionStateMemo{states: make(map[string]interactionmodels.State)}
@@ -187,9 +170,6 @@ func interactionMemoFrom(ctx context.Context) *interactionStateMemo {
 	return memo
 }
 
-// interactionState loads one post's like/save state for the viewer,
-// sharing the per-request memo when middleware installed one. An
-// unidentified viewer reads the neutral zero state.
 func (r *postResolver) interactionState(ctx context.Context, postID string) (interactionmodels.State, error) {
 	userID, ok := optionalOwnerID(ctx)
 	if !ok {

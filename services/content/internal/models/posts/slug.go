@@ -6,9 +6,6 @@ import (
 	"unicode"
 )
 
-// GenerateSlug converts a title into a URL-friendly slug with a UTC,
-// nanosecond-resolution timestamp suffix so slugs are unique regardless
-// of the server timezone or how close in time two posts are created.
 func GenerateSlug(title string, now time.Time) string {
 	var b strings.Builder
 	b.Grow(len(title) + 32)

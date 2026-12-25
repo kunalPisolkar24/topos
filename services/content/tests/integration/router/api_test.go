@@ -103,8 +103,6 @@ func (s *stack) authed(t *testing.T, ownerID, query string, variables map[string
 	return env
 }
 
-// mustData asserts the call carried no GraphQL errors; callers decode
-// env.Data into their own shape afterwards.
 func mustData(t *testing.T, env gqlEnvelope) {
 	t.Helper()
 	if len(env.Errors) > 0 {

@@ -1,4 +1,3 @@
-// Package repository adapts the Mongo collections to the service's domain models.
 package repository
 
 import (

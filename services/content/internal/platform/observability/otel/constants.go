@@ -7,7 +7,6 @@ const (
 	RPCStatusInternal = observability.RPCStatusInternal
 )
 
-// Instrument names are frozen; a rename is a dashboard/alert migration, not an edit.
 const (
 	InstrumentRPCRequests         = "content_rpc_requests_total"
 	InstrumentRPCErrors           = "content_rpc_errors_total"
@@ -39,8 +38,6 @@ const (
 	defaultSampleRatio    = 1.0
 )
 
-// New Relic's OTLP shaping: the ingest license key rides the api-key header,
-// never a user key.
 const (
 	tracesSignal  = "/v1/traces"
 	metricsSignal = "/v1/metrics"

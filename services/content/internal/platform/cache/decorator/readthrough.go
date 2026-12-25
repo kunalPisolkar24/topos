@@ -17,11 +17,6 @@ func Within[T any](ctx context.Context, timeout time.Duration, fn func(context.C
 	return fn(ctx)
 }
 
-// TryGet reads and decodes one cache entry under operation telemetry. The
-// entry counts as a hit only when found and accept approves the decoded
-// value (envelope version, non-empty pointer, unexpired session). A store
-// error is recorded and returned so callers that propagate read errors
-// (session epoch) keep their behavior; callers that swallow them ignore it.
 func TryGet[T any](ctx context.Context, b *Base, operation, key string, into *T, accept func(T) bool) (T, bool, error) {
 	var zero T
 	start := time.Now()
@@ -39,9 +34,6 @@ func TryGet[T any](ctx context.Context, b *Base, operation, key string, into *T,
 	return *into, true, nil
 }
 
-// ReadThrough is the shared cache-aside skeleton: negative-marker check,
-// cache-hit test, then the same checks again under the resource lock
-// before falling through to fetch and save.
 func ReadThrough[T any](
 	ctx context.Context,
 	b *Base,

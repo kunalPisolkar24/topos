@@ -5,14 +5,9 @@ const (
 	RoleAssistant Role = "assistant"
 )
 
-// Bounds and limit clamps the contract's validation enforces; the RAG
-// contract names no maximums, so these numbers are this repo's recorded
-// decisions.
 const (
-	MaxTitleLen   = 200
-	MaxContentLen = 100000
-	// MaxCitedPostIDs caps the posts one assistant answer may cite. It
-	// leaves headroom over the retrieval topK the AI side runs with.
+	MaxTitleLen     = 200
+	MaxContentLen   = 100000
 	MaxCitedPostIDs = 10
 
 	DefaultHistoryLimit = 50

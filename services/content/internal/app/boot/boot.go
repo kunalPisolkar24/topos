@@ -1,4 +1,3 @@
-// Package boot assembles and runs the content service.
 package boot
 
 import (

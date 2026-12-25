@@ -30,7 +30,6 @@ func NewStore(ctx context.Context, database *driver.Database, telemetry observab
 	}, nil
 }
 
-// ensureIndexes creates the data-model indexes; an identical existing index is a server no-op.
 func ensureIndexes(ctx context.Context, database *driver.Database) error {
 	if err := utils.EnsureIndexes(ctx, database, chatsCollection, []driver.IndexModel{
 		{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "updated_at", Value: -1}, {Key: "_id", Value: -1}}},

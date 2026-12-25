@@ -17,10 +17,6 @@ func (r Role) Valid() bool {
 	return r == RoleUser || r == RoleAssistant
 }
 
-// SameAs reports whether two messages carry the same chat, role, content,
-// and citations. Citations compare after normalization, so an incoming
-// replay with duplicate ids still matches the stored, normalized message.
-// Order is significant: citations read in the order the answer presented them.
 func (msg Message) SameAs(other Message) bool {
 	return msg.ChatID == other.ChatID &&
 		msg.Role == other.Role &&
@@ -100,8 +96,6 @@ func DecodeCursor(cursor string) (CursorKey, error) {
 	return key, nil
 }
 
-// decodeCursor is strict about shape: unknown fields (including the other
-// cursor kind's fields) and trailing payloads are rejected, never ignored.
 func decodeCursor(cursor string, key any) error {
 	payload, err := base64.RawURLEncoding.Strict().DecodeString(cursor)
 	if err != nil {

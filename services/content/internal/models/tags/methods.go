@@ -46,8 +46,6 @@ func encodeCursor(key any) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(payload), nil
 }
 
-// decodeCursor is strict about shape: unknown fields and trailing
-// payloads are rejected, never ignored.
 func decodeCursor(cursor string, key any) error {
 	payload, err := base64.RawURLEncoding.Strict().DecodeString(cursor)
 	if err != nil {

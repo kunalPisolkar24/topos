@@ -32,8 +32,6 @@ func OwnerChatsResource(ownerID string) string {
 	return "user:" + ownerID + ":chats"
 }
 
-// ChatLookupResource is scoped by owner because ownership is part of the
-// lookup: a foreign owner's not-found must never hide a chat from its owner.
 func ChatLookupResource(ownerID, chatID string) string {
 	return "user:" + ownerID + ":chat:" + chatID
 }

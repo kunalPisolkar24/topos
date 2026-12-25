@@ -21,9 +21,6 @@ const p95ThresholdMs = readPositiveInt("CHATS_LOAD_P95_MS", 250);
 const p99ThresholdMs = readPositiveInt("CHATS_LOAD_P99_MS", 500);
 const minSuccessRate = readRatio("CHATS_LOAD_MIN_SUCCESS_RATE", 0.99);
 
-// The shape dial: duration:arrivals-per-second steps read from the file. A
-// ramp, a tall spike, and a flat marathon are edits of the same STAGES key;
-// the first entry seeds the start rate.
 const stages = readStages("STAGES", "5s:1,10s:2,5s:0");
 
 export const options = {
@@ -33,8 +30,6 @@ export const options = {
       exec: "loadScenario",
       startRate: stages[0].target,
       timeUnit: "1s",
-      // k6 grows the VU pool on demand up to the ceiling; the ceiling is the
-      // file's burst headroom (MAX_VUS).
       preAllocatedVUs: readPositiveInt("MAX_VUS", 20),
       maxVUs: readPositiveInt("MAX_VUS", 20),
       stages,
@@ -52,23 +47,18 @@ export const options = {
   },
 };
 
-// The read path: the chat's meta with its head page, the history page, and
-// the owner's sidebar.
 function readWorkflow(common, chatId) {
   getChat({ ...common, chatId });
   getChatHistory({ ...common, chatId });
   listChats({ ...common });
 }
 
-// The write path: two messages on the chat, then the history that carries
-// them.
 function writeWorkflow(common, chatId) {
   saveUserMessage({ ...common, chatId, content: messageContent(common.contentBytes) });
   saveUserMessage({ ...common, chatId, content: messageContent(common.contentBytes) });
   getChatHistory({ ...common, chatId });
 }
 
-// The lifecycle path: a write, a rename, and the reads that must see both.
 function lifecycleWorkflow(common, chatId) {
   saveUserMessage({ ...common, chatId, content: messageContent(common.contentBytes) });
   renameChat({ ...common, chatId, title: chatTitle() });
@@ -76,14 +66,9 @@ function lifecycleWorkflow(common, chatId) {
   getChatHistory({ ...common, chatId });
 }
 
-// One arrival is one self-contained conversation: a chat is created, one
-// weighted workflow runs against it, and the chat is deleted again, so the
-// datastore stays the size it was.
 export function loadScenario() {
   const config = getRuntimeConfig();
   const scenario = "load";
-  // The burst budgets are counted per owner per minute, so the owner is
-  // drawn from a wide pool in a global round robin.
   const owner = ownerId("load_owner", exec.scenario.iterationInTest % config.owners);
 
   const common = {
@@ -120,7 +105,6 @@ export function loadScenario() {
     deleteChat({ ...common, chatId });
   }
 
-  // Sample backpressure every 10th arrival without doubling request volume.
   if (exec.scenario.iterationInTest % 10 === 0) {
     checkReadiness({
       baseUrl: config.baseUrl,

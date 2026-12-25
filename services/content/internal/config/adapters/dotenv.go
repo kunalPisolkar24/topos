@@ -1,4 +1,3 @@
-// Package adapters holds the plane readers; each fetches once and serves in-memory lookups.
 package adapters
 
 import (
@@ -8,12 +7,10 @@ import (
 	"strings"
 )
 
-// DotEnvAdapter is the dev plane's file reader; it never writes os.environ.
 type DotEnvAdapter struct {
 	values map[string]string
 }
 
-// NewDotEnvAdapter parses the dotenv plane; a missing default is an empty plane, the rest fails the boot.
 func NewDotEnvAdapter(path string) (*DotEnvAdapter, error) {
 	explicit := path != ""
 	if !explicit {
@@ -22,7 +19,6 @@ func NewDotEnvAdapter(path string) (*DotEnvAdapter, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) && !explicit {
-			// Containers receive their values injected; the missing file plane stays empty.
 			return &DotEnvAdapter{values: map[string]string{}}, nil
 		}
 		return nil, fmt.Errorf("config: could not read the dotenv plane %q (%v); %s", path, err, dotenvFix)
@@ -34,12 +30,10 @@ func NewDotEnvAdapter(path string) (*DotEnvAdapter, error) {
 	return &DotEnvAdapter{values: values}, nil
 }
 
-// The parsed plane; treat the map as read-only.
 func (a *DotEnvAdapter) Fetch() map[string]string {
 	return a.values
 }
 
-// parseDotEnv applies the dotenv grammar; blank values drop and last assignment wins.
 func parseDotEnv(raw []byte, path string) (map[string]string, error) {
 	values := map[string]string{}
 	for i, line := range strings.Split(string(raw), "\n") {

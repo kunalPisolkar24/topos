@@ -24,7 +24,6 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// DeploymentFlick defaults the unset flick to dev; only exact dev or prod serve.
 func DeploymentFlick() (string, error) {
 	flick := os.Getenv("ENV_TYPE")
 	if flick == "" {

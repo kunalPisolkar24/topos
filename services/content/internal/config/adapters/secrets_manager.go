@@ -9,7 +9,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 )
 
-// Reads the service's secrets blob as a JSON object of key/value strings.
 type SecretsManagerAdapter struct {
 	client SecretsClient
 	name   string
@@ -19,7 +18,6 @@ func NewSecretsManagerAdapter(client SecretsClient) *SecretsManagerAdapter {
 	return &SecretsManagerAdapter{client: client, name: SecretsName}
 }
 
-// The plane's key/value map; treat it as read-only.
 func (a *SecretsManagerAdapter) Fetch() (map[string]string, error) {
 	output, err := a.client.GetSecretValue(context.Background(),
 		&secretsmanager.GetSecretValueInput{SecretId: aws.String(a.name)})

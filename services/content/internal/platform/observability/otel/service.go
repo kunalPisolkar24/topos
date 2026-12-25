@@ -151,7 +151,6 @@ func (s *TelemetryService) InstrumentEngine(engine *gin.Engine) {
 	engine.Use(otelgin.Middleware(s.serviceName, otelgin.WithTracerProvider(s.traces.Provider())))
 }
 
-// Shutdown drains each adapter and restores the plain stdout logger without failing the process.
 func (s *TelemetryService) Shutdown(ctx context.Context) error {
 	err := errors.Join(s.traces.Shutdown(ctx), s.metrics.Shutdown(ctx), s.logs.Shutdown(ctx))
 	if s.plainLogger != nil {
@@ -171,8 +170,6 @@ func serviceOf(procedure string) string {
 	if index := strings.LastIndex(procedure, "/"); index > 0 {
 		return strings.TrimPrefix(procedure[:index], "/")
 	}
-	// GraphQL operations arrive as "Query.field"; the root type is the
-	// closest thing to a service name.
 	if index := strings.Index(procedure, "."); index > 0 {
 		return procedure[:index]
 	}

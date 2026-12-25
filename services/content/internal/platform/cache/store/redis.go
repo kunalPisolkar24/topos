@@ -30,8 +30,6 @@ func (s *Redis) Get(ctx context.Context, key string, into any) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("cache: get %s: %w", key, err)
 	}
-	// A value that fails to decode predates the current shape; treating it as
-	// a miss lets the source re-read and overwrite it.
 	if err := json.Unmarshal(payload, into); err != nil {
 		return false, nil
 	}
@@ -49,9 +47,6 @@ func (s *Redis) Set(ctx context.Context, key string, value any, ttl time.Duratio
 	return nil
 }
 
-// Delete removes keys one command at a time: a multi-key DEL must land in
-// a single cluster slot, which ElastiCache Serverless rejects with
-// CROSSSLOT. Single-key deletes work against every topology.
 func (s *Redis) Delete(ctx context.Context, keys ...string) error {
 	if len(keys) == 0 {
 		return nil

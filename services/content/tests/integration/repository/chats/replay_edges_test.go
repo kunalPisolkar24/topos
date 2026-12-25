@@ -10,9 +10,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
 )
 
-// A replay arriving with unnormalized citations (duplicates, stray spaces)
-// normalizes to the stored message, so it is an identical replay rather
-// than a conflict.
 func TestAssistantReplayNormalisesCitationsBeforeComparing(t *testing.T) {
 	repo := newRepository(t)
 	ownerID := owner()

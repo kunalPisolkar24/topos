@@ -55,7 +55,6 @@ func TestPostsEndToEnd(t *testing.T) {
 	tag := "e2etag-" + uuid.NewString()[:8]
 	title := "E2E Post " + uuid.NewString()[:8]
 
-	// Mutations require an owner.
 	env := stack.authed(t, "", createPostMutation, map[string]any{
 		"input": map[string]any{"title": title, "body": "body"},
 	})
@@ -80,7 +79,6 @@ func TestPostsEndToEnd(t *testing.T) {
 		t.Errorf("slug = %q, want the title-derived slug", created.Slug)
 	}
 
-	// Reads are public: API key only, no owner header.
 	env = stack.authed(t, "", postQuery, map[string]any{"id": created.ID})
 	if post := decodePost(t, env, "post"); post.ID != created.ID {
 		t.Errorf("public post = %+v, want the created post", post)
@@ -101,7 +99,6 @@ func TestPostsEndToEnd(t *testing.T) {
 		t.Errorf("missing post = %+v, want null", missing.Post)
 	}
 
-	// Lists and tags.
 	env = stack.authed(t, "", postsByTagQuery, map[string]any{"tag": tag, "page": 1, "limit": 10})
 	mustData(t, env)
 	var byTag struct {
@@ -133,7 +130,6 @@ func TestPostsEndToEnd(t *testing.T) {
 		t.Errorf("tags search = %+v, want the ensured tag", tagsOut.Tags.Tags)
 	}
 
-	// Another author cannot modify the post.
 	env = stack.authed(t, owner(), updatePostMutation, map[string]any{
 		"id": created.ID, "input": map[string]any{"title": "Hijacked"},
 	})
@@ -141,7 +137,6 @@ func TestPostsEndToEnd(t *testing.T) {
 		t.Fatalf("updatePost by another author code = %q, want FORBIDDEN", code)
 	}
 
-	// The author can; a title change regenerates the slug and clears the summary.
 	env = stack.authed(t, ownerID, updatePostMutation, map[string]any{
 		"id": created.ID, "input": map[string]any{"title": "Renamed " + uuid.NewString()[:8]},
 	})
@@ -156,7 +151,6 @@ func TestPostsEndToEnd(t *testing.T) {
 		t.Errorf("summaryStatus = %v, want PENDING", updated.SummaryStatus)
 	}
 
-	// Delete is author-gated too, then the post reads as missing.
 	env = stack.authed(t, owner(), deletePostMutation, map[string]any{"id": created.ID})
 	if code := env.errCode(); code != "FORBIDDEN" {
 		t.Fatalf("deletePost by another author code = %q, want FORBIDDEN", code)
@@ -240,8 +234,6 @@ func TestUserPostsViaEntities(t *testing.T) {
 	})
 	mustData(t, env)
 
-	// The gateway reaches User.posts through _entities; no owner header
-	// is asserted because profile posts are publicly readable.
 	entitiesQuery := `query($reps: [_Any!]!) { _entities(representations: $reps) { ... on User { id posts(page: 1, limit: 1) { posts { id authorId } totalPosts totalPages currentPage } } } }`
 	type userEntity struct {
 		ID    string `json:"id"`
@@ -274,7 +266,6 @@ func TestUserPostsViaEntities(t *testing.T) {
 		t.Errorf("User.posts = %+v, want one of the author's two posts with page totals", got)
 	}
 
-	// An author with no posts resolves to an empty page, not an error.
 	entities = decode(t, stack.authed(t, "", entitiesQuery, map[string]any{
 		"reps": []map[string]any{{"__typename": "User", "id": "nobody-" + uuid.NewString()}},
 	}))
@@ -328,13 +319,11 @@ func TestPostInteractionsEndToEnd(t *testing.T) {
 	})
 	created := decodePost(t, env, "createPost")
 
-	// Interaction mutations require an owner.
 	env = stack.authed(t, "", likePostMutation, map[string]any{"postId": created.ID})
 	if code := env.errCode(); code != "UNAUTHENTICATED" {
 		t.Fatalf("likePost without owner code = %q, want UNAUTHENTICATED", code)
 	}
 
-	// Viewing is idempotent: the second record answers true again.
 	for i := 0; i < 2; i++ {
 		env = stack.authed(t, viewerID, recordViewMutation, map[string]any{"postId": created.ID})
 		if got := decodeBool(t, env, "recordPostView"); !got {
@@ -349,7 +338,6 @@ func TestPostInteractionsEndToEnd(t *testing.T) {
 		t.Error("savePost = false, want true for a newly saved post")
 	}
 
-	// Public reads personalize only when a viewer is identified.
 	if state := decodePostState(t, stack.authed(t, "", postStateQuery, map[string]any{"id": created.ID})); state.LikedByMe || state.SavedByMe {
 		t.Errorf("anonymous state = %+v, want unmarked", state)
 	}
@@ -360,7 +348,6 @@ func TestPostInteractionsEndToEnd(t *testing.T) {
 		t.Errorf("viewer state = %+v, want liked and saved", state)
 	}
 
-	// The state fields also resolve inside list pages.
 	env = stack.authed(t, viewerID, postsStateQuery, nil)
 	mustData(t, env)
 	var list struct {
@@ -384,7 +371,6 @@ func TestPostInteractionsEndToEnd(t *testing.T) {
 		t.Fatalf("posts list = %+v, want the created post present", list.Posts.Posts)
 	}
 
-	// Toggling the like off answers false and clears only that state.
 	if got := decodeBool(t, stack.authed(t, viewerID, likePostMutation, map[string]any{"postId": created.ID}), "likePost"); got {
 		t.Error("second likePost = true, want false for an unliked post")
 	}

@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// ProdSource merges the Secrets Manager blob with the SSM tree; the process env never reaches it.
 type ProdSource struct {
 	values map[string]string
 }

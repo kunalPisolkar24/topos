@@ -12,10 +12,6 @@ type Client struct {
 	client driver.UniversalClient
 }
 
-// PoolConfig carries the go-redis pool tuning resolved at boot. A zero
-// field leaves the go-redis default (or the endpoint URL's parameter) in
-// place, so a caller that sets nothing keeps pre-tuning behavior. PoolSize
-// applies per cluster node, matching go-redis semantics.
 type PoolConfig struct {
 	PoolSize        int
 	MinIdleConns    int
@@ -26,16 +22,6 @@ type PoolConfig struct {
 	ConnMaxIdleTime time.Duration
 }
 
-// New parses the endpoint and constructs the client without dialing.
-// Connectivity is established lazily by go-redis on first use and
-// re-established per operation, so a constructed client recovers on its
-// own when Redis returns.
-//
-// The scheme selects the protocol: rediss:// endpoints are ElastiCache
-// Serverless, which is cluster-mode behind a single endpoint and rejects
-// standalone clients with MOVED, so they get a cluster client seeded with
-// that endpoint; redis:// endpoints are standalone servers (Docker) and
-// keep the single-node client.
 func New(endpoint string, pool PoolConfig) (*Client, error) {
 	opts, err := clientOptions(endpoint, pool)
 	if err != nil {
@@ -72,10 +58,6 @@ func Connect(ctx context.Context, endpoint string, pool PoolConfig) (*Client, er
 	return client, nil
 }
 
-// clientOptions builds the driver's options for an endpoint. The context
-// timeout is enabled because the driver otherwise ignores the caller's
-// deadline and waits out the socket timeout, holding a caller for seconds
-// while the server stalls.
 func clientOptions(endpoint string, pool PoolConfig) (*driver.Options, error) {
 	opts, err := driver.ParseURL(endpoint)
 	if err != nil {
@@ -86,9 +68,6 @@ func clientOptions(endpoint string, pool PoolConfig) (*driver.Options, error) {
 	return opts, nil
 }
 
-// applyPoolConfig writes every positive tuning field onto the parsed
-// options, after ParseURL so boot-resolved values win over endpoint URL
-// parameters. Zero fields are left untouched.
 func applyPoolConfig(opts *driver.Options, pool PoolConfig) {
 	if pool.PoolSize > 0 {
 		opts.PoolSize = pool.PoolSize

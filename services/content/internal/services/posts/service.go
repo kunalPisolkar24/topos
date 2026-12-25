@@ -11,14 +11,8 @@ import (
 	tagsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/tags"
 )
 
-// maxSlugAttempts bounds the create retry: a slug collision regenerates
-// with a fresh timestamp, and the unique index stays the final authority.
 const maxSlugAttempts = 5
 
-// PostDependencies is the service's collaborator set. Posts is the
-// (cache-decorated) post repository; Events and Tx compose every
-// write with its outbox append in one transaction, so Events and Tx
-// are required alongside Posts.
 type PostDependencies struct {
 	Posts  postsrepo.PostRepository
 	Tags   tagsrepo.TagRepository

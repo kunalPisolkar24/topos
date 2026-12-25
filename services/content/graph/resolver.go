@@ -7,9 +7,6 @@ import (
 	tagsvc "github.com/kunalPisolkar24/topos/services/content/internal/services/tags"
 )
 
-// Resolver is the dependency bundle behind every GraphQL resolver. The
-// services are the transport-neutral use-case layer; nothing here knows
-// about HTTP or protobuf.
 type Resolver struct {
 	ChatService        chatsvc.ChatService
 	PostService        postsvc.PostService

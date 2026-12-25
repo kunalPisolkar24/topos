@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	// MongoImage and RedisImage are the images the local compose stack runs,
-	// so the integration tree meets the same planes the service meets in dev.
 	MongoImage = "mongo:8.0"
 	RedisImage = "redis:8-alpine"
 
@@ -204,9 +202,6 @@ func terminate(ctx context.Context, container testcontainers.Container) {
 	_ = container.Terminate(ctx)
 }
 
-// waitForMongo blocks until the server answers a ping. The container reports
-// itself started before it serves, and the service dials with a five-second
-// budget, so the plane has to be ready before the test hands it over.
 func waitForMongo(t testing.TB, uri string) {
 	t.Helper()
 	if err := waitMongo(uri); err != nil {
@@ -242,9 +237,6 @@ func probeMongo(uri string) error {
 	return probeMongoWrite(uri)
 }
 
-// probeMongoWrite runs one index build, the write the service opens its
-// sessions with. A server that answers a ping can still be busy with its
-// startup DDL, and the first real write then waits behind it.
 func probeMongoWrite(uri string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -280,9 +272,6 @@ func waitRedis(endpoint string) error {
 	}
 }
 
-// pingMongo dials the server the way the service dials it, with the same
-// connect and server-selection budgets, so a plane that answers here is a
-// plane the service can reach.
 func pingMongo(uri string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

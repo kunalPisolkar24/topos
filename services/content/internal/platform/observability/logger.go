@@ -18,10 +18,6 @@ const (
 	logFieldSpanID      = "span_id"
 )
 
-// NewLogger builds the service's JSON logger on out (stdout when nil),
-// tee'd with extraCore when one is supplied — the OTel bridge core on a
-// wired boot. Blank identity fields are omitted, so the pre-config boot
-// logger carries only what is known at that point.
 func NewLogger(level, service, version, environment string, out io.Writer, extraCore zapcore.Core) *zap.Logger {
 	if out == nil {
 		out = os.Stdout
@@ -45,10 +41,6 @@ func NewLogger(level, service, version, environment string, out io.Writer, extra
 	return logger.With(fields...)
 }
 
-// FromContext returns base carrying the context's trace and span ids when
-// it has a valid span, so a record joins the trace that produced it on
-// every sink: as fields for stdout, and as the emit context the OTel
-// bridge stamps onto the record itself. A nil base logs nowhere.
 func FromContext(ctx context.Context, base *zap.Logger) *zap.Logger {
 	if base == nil {
 		return zap.NewNop()
@@ -64,9 +56,6 @@ func FromContext(ctx context.Context, base *zap.Logger) *zap.Logger {
 	)
 }
 
-// traceContextValue is the marker FromContext rides through zap fields:
-// the stdout core strips it, and the bridge core turns it into the
-// context field otelzap stamps trace ids from. It never reaches an encoder.
 type traceContextValue struct {
 	ctx context.Context
 }
@@ -88,7 +77,6 @@ func splitContext(fields []zapcore.Field) ([]zapcore.Field, context.Context) {
 	return rest, ctx
 }
 
-// stripContextCore keeps the marker out of the stdout JSON encoder.
 type stripContextCore struct {
 	zapcore.Core
 }
@@ -110,8 +98,6 @@ func (c stripContextCore) Check(ent zapcore.Entry, ce *zapcore.CheckedEntry) *za
 	return ce
 }
 
-// injectContextCore hands the marker's context to the bridge core as the
-// field otelzap reads the emit context from.
 type injectContextCore struct {
 	zapcore.Core
 	ctx context.Context

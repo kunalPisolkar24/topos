@@ -46,7 +46,6 @@ func TestDecodeCursorRejectsAMalformedCursor(t *testing.T) {
 }
 
 func TestDecodeCursorRejectsAnIncompleteKey(t *testing.T) {
-	// A payload that decodes but carries no keyset tuple is not a usable boundary.
 	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"chat_id":"chat-1"}`))
 
 	if _, err := chatmodels.DecodeCursor(payload); err == nil {

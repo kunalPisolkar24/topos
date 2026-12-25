@@ -1,6 +1,5 @@
 FROM golang:1.27-bookworm AS builder
 
-# A go.mod bump fails the build here instead of silently pulling a new toolchain.
 ENV GOTOOLCHAIN=local \
     GOFLAGS=-mod=readonly
 
@@ -16,7 +15,6 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -buildvcs=false -ldflags="-s -w" -o healthcheck ./cmd/healthcheck
 
-# Distroless static ships the CA roots the mongo, redis and AWS clients need.
 FROM gcr.io/distroless/static-debian12:nonroot
 
 ENV PORT=8091

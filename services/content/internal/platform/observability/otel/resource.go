@@ -5,8 +5,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
-// buildResource stamps the deployment labels; the attribute keys are hand-spelled
-// so a semconv bump cannot rename the NRQL surface.
 func buildResource(serviceName, serviceVersion, environment string) *resource.Resource {
 	return resource.NewSchemaless(
 		attribute.String("service.name", serviceName),

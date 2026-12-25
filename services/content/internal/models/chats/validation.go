@@ -38,8 +38,6 @@ func (msg Message) ValidateAssistant() error {
 	return validateCitedPostIDs(msg.CitedPostIDs)
 }
 
-// checkEnvelope is the shared start of both message validators: the chat id
-// must be present and the role must be the one the validator is for.
 func (msg Message) checkEnvelope(want Role, where string) error {
 	if err := ValidateChatID(msg.ChatID); err != nil {
 		return err
@@ -50,17 +48,11 @@ func (msg Message) checkEnvelope(want Role, where string) error {
 	return nil
 }
 
-// NormalizeCitedPostIDs trims each id, drops blanks, and removes duplicates
-// while preserving first-seen order, so a stored message carries each cited
-// post exactly once. It returns nil when nothing survives.
 func NormalizeCitedPostIDs(ids []string) []string {
 	normalized, _ := normalizeCitedPostIDs(ids)
 	return normalized
 }
 
-// normalizeCitedPostIDs is the single-pass core of NormalizeCitedPostIDs; it
-// also reports whether any entry was blank, which validation must reject
-// even though normalization itself drops blanks.
 func normalizeCitedPostIDs(ids []string) ([]string, bool) {
 	var normalized []string
 	blank := false

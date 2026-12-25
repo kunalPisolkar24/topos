@@ -74,8 +74,6 @@ func countMessages(t *testing.T, chatID string) int64 {
 	return count
 }
 
-// The repository bootstrap creates the indexes, and a second create against the
-// same server proves the identical create is a no-op.
 func TestNewEnsuresDataModelIndexes(t *testing.T) {
 	newRepository(t)
 
@@ -253,8 +251,6 @@ func TestRenameChatUpdatesSummary(t *testing.T) {
 	ownerID := owner()
 	chat := createChat(t, repo, ownerID, "before")
 
-	// bson stores datetimes at millisecond precision, so the rename needs a
-	// gap to land on a later order key.
 	time.Sleep(2 * time.Millisecond)
 
 	summary, err := repo.RenameChat(support.TestContext(t), ownerID, chat.ID, "after")
@@ -681,8 +677,6 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 		t.Fatalf("SaveUserMessage: %v", err)
 	}
 
-	// A page short enough to leave the second message behind yields the cursor
-	// the other chat must reject.
 	_, cursor, err := repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: first.ID, Cursor: "", Limit: 1})
 	if err != nil {
 		t.Fatalf("ChatHistory: %v", err)

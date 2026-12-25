@@ -6,7 +6,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/config/adapters"
 )
 
-// DevSource merges the process environment over the parsed dotenv file; env wins.
 type DevSource struct {
 	values map[string]string
 }

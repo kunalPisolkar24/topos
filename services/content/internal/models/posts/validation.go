@@ -7,7 +7,6 @@ import (
 	tagmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/tags"
 )
 
-// NormalizeTitle trims a post title and bounds-checks it in bytes.
 func NormalizeTitle(title string) (string, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -19,7 +18,6 @@ func NormalizeTitle(title string) (string, error) {
 	return title, nil
 }
 
-// NormalizeBody trims a post body and bounds-checks it in bytes.
 func NormalizeBody(body string) (string, error) {
 	body = strings.TrimSpace(body)
 	if body == "" {
@@ -31,9 +29,6 @@ func NormalizeBody(body string) (string, error) {
 	return body, nil
 }
 
-// SummaryStatusFor derives the status a create settles into: a
-// supplied summary is already completed, anything else waits for the
-// summary worker.
 func SummaryStatusFor(summary string) SummaryStatus {
 	if strings.TrimSpace(summary) != "" {
 		return SummaryStatusCompleted
@@ -41,9 +36,6 @@ func SummaryStatusFor(summary string) SummaryStatus {
 	return SummaryStatusPending
 }
 
-// Validate checks the stored shape of a post: the trimmed title and
-// body bounds, normalized tags, a known summary status, and an
-// author. Slug uniqueness is the repository's concern, not checked here.
 func (p Post) Validate() error {
 	if _, err := NormalizeTitle(p.Title); err != nil {
 		return err

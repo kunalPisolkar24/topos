@@ -23,9 +23,6 @@ func TestMain(m *testing.M) {
 	support.Main(m)
 }
 
-// newRepository returns a store over a fresh database per test: claims
-// scan the whole collection, so a shared database would leak due
-// events from one test into another's claims.
 func newRepository(t *testing.T) (*repository.Mongo, string) {
 	t.Helper()
 	database := "content_db_test_" + uuid.NewString()[:8]
@@ -49,8 +46,6 @@ func samplePost(aggregateID string, at time.Time) postmodels.Post {
 	}
 }
 
-// insertEvent writes one due-or-future post.created event for the
-// aggregate at the given time, sequencing it through the counter.
 func insertEvent(t *testing.T, repo *repository.Mongo, aggregateID string, at time.Time) eventmodels.OutboxEvent {
 	t.Helper()
 	ctx := support.TestContext(t)
@@ -69,8 +64,6 @@ func insertEvent(t *testing.T, repo *repository.Mongo, aggregateID string, at ti
 	return created
 }
 
-// rawUpdateEvent rewrites stored fields directly, to set up lease and
-// backoff states without waiting on wall-clock timing.
 func rawUpdateEvent(t *testing.T, database, id string, set bson.M) {
 	t.Helper()
 	db := support.ConnectMongo(t, database).Database()
@@ -255,8 +248,6 @@ func TestClaimConcurrentDisjoint(t *testing.T) {
 		seen[id] = true
 	}
 
-	// Drain whatever the racing claims left behind; the union across
-	// every claimer must be exactly the inserted pool, with no overlap.
 	for {
 		batch, err := repo.Claim(ctx, eventsrepo.ClaimInput{ClaimedBy: "drainer", Lease: time.Minute, Limit: 500})
 		if err != nil {

@@ -110,8 +110,6 @@ func countOf(calls []string, name string) int {
 	return total
 }
 
-// fakeStore is an in-memory store.Store holding typed values as written:
-// a read whose stored type does not match the target counts as a miss.
 type fakeStore struct {
 	mu   sync.Mutex
 	data map[string]any
@@ -129,7 +127,6 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{data: map[string]any{}}
 }
 
-// newFakeCache is kept as the seeding entry point tests use.
 func newFakeCache() *fakeStore {
 	return newFakeStore()
 }
@@ -157,9 +154,6 @@ func (f *fakeStore) Get(_ context.Context, key string, into any) (bool, error) {
 	return true, nil
 }
 
-// assignFakeValue copies a stored value into the read target. Test seed
-// envelopes and the production envelopes are distinct named types with the
-// same fields, so structs copy field by field when the field types match.
 func assignFakeValue(target reflect.Value, stored any) bool {
 	source := reflect.ValueOf(stored)
 	if source.Type() == target.Type() {
@@ -260,7 +254,6 @@ func (f *fakeStore) storedListCount(ownerID string) int {
 	return len(entry.Page.Chats)
 }
 
-// allowAllLocker acquires every lock immediately, the role lock.Null played.
 type allowAllLocker struct{}
 
 func (allowAllLocker) Acquire(context.Context, string, time.Duration) (string, error) {

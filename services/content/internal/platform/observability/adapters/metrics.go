@@ -44,8 +44,6 @@ func (a *MetricsAdapter) Shutdown(ctx context.Context) error {
 	return drain(ctx, provider)
 }
 
-// DeltaTemporality pins the New Relic wire shape: counters and histograms carry
-// per-interval values, the SDK defaults stay cumulative.
 func DeltaTemporality(kind sdkmetric.InstrumentKind) sdkmetricdata.Temporality {
 	switch kind {
 	case sdkmetric.InstrumentKindCounter, sdkmetric.InstrumentKindHistogram:

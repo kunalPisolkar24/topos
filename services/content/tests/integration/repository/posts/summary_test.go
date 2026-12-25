@@ -40,7 +40,6 @@ func TestSetSummaryAppliesOnceAndRedeliveryNoops(t *testing.T) {
 		t.Errorf("updated_at = %v, want unchanged %v (summary writes are not author edits)", stored.UpdatedAt, created.UpdatedAt)
 	}
 
-	// A redelivery carrying different generated text must not overwrite.
 	applied, err = repo.SetSummary(ctx, created.ID, postsrepo.SetSummaryInput{
 		Summary:       "A different summary.",
 		BaseUpdatedAt: created.UpdatedAt,

@@ -28,7 +28,6 @@ type gqlEnvelope struct {
 		Message    string         `json:"message"`
 		Extensions map[string]any `json:"extensions"`
 	} `json:"errors"`
-	// REST refusal body (the gin API-key gate answers off-envelope).
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }

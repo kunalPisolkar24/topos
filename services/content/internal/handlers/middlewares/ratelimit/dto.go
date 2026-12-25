@@ -15,7 +15,6 @@ type refusalBody struct {
 	Remaining    int    `json:"remaining"`
 }
 
-// WriteRefusal answers a *Refusal with HTTP 429 and the budget headers.
 func WriteRefusal(w http.ResponseWriter, err error) {
 	refusal, ok := err.(*Refusal)
 	if !ok {

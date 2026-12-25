@@ -37,9 +37,6 @@ func TestTheServiceRecordsEveryCacheOperationItMakes(t *testing.T) {
 		}
 	}
 
-	// A cold fill reads the cache twice: once before the lock and once inside
-	// it, so the winner never repeats a fill another caller already finished.
-	// Each of those misses also consults the negative marker.
 	want := []testsupport.CacheOperation{
 		{Operation: observability.CacheOperationChat, Result: observability.CacheMiss},
 		{Operation: observability.CacheOperationNegative, Result: observability.CacheMiss},

@@ -30,8 +30,6 @@ func derefInt(v *int) int {
 	return *v
 }
 
-// parseTimeInput reads an optional RFC3339 timestamp input; an absent
-// input stays the zero time, which the repository stamps at insert.
 func parseTimeInput(s *string) (time.Time, error) {
 	if s == nil || *s == "" {
 		return time.Time{}, nil
@@ -168,10 +166,6 @@ func roleModel(role chatmodels.Role) model.MessageRole {
 	return model.MessageRoleUser
 }
 
-// optionalOwnerID reads the viewer id when one is identified — by
-// the field middleware or, on public reads it never authenticated, by
-// the x-user-id header. Absence is not an error: public fields
-// personalize when a viewer is present and stay neutral when not.
 func optionalOwnerID(ctx context.Context) (string, bool) {
 	if ownerID, ok := auth.OwnerFrom(ctx); ok {
 		return ownerID, true
@@ -183,9 +177,6 @@ func optionalOwnerID(ctx context.Context) (string, bool) {
 	return auth.OwnerFrom(authed)
 }
 
-// ownerIDFrom reads the owner id the field middleware put on the
-// context; a missing owner means the middleware did not authenticate
-// this field, which is an unauthenticated refusal either way.
 func ownerIDFrom(ctx context.Context) (string, error) {
 	ownerID, ok := auth.OwnerFrom(ctx)
 	if !ok {

@@ -120,13 +120,6 @@ func (r *PostStore) SetSummary(ctx context.Context, id string, in SetSummaryInpu
 	})
 }
 
-// setSummary applies a generated summary with one conditional update:
-// the post must still be PENDING at the version the summary was
-// generated from. updated_at is deliberately not bumped — it stays the
-// author-edit timestamp the base version compares against. When the
-// conditional write matches nothing, a follow-up read classifies the
-// outcome (already settled, stale base, or gone); that read is
-// advisory only, the atomic filter above is the correctness guard.
 func (r *PostStore) setSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error) {
 	summary := strings.TrimSpace(in.Summary)
 	if summary == "" {
@@ -178,8 +171,6 @@ func (r *PostStore) delete(ctx context.Context, authorID, id string) error {
 	return nil
 }
 
-// authoredPostFilter scopes a write to the post's author: every update
-// or delete carries it, so another author's post answers as missing.
 func authoredPostFilter(authorID, id string) bson.M {
 	return bson.M{"_id": id, "author_id": authorID}
 }
@@ -202,9 +193,6 @@ func (r *PostStore) PostsByTag(ctx context.Context, in TagInput) (postmodels.Pos
 	})
 }
 
-// list runs one offset page: a count for the totals, then the sorted
-// skip/limit window. Sorting newest-first on (created_at, _id) keeps
-// page boundaries deterministic among posts sharing a timestamp.
 func (r *PostStore) list(ctx context.Context, filter bson.M, page, limit int) (postmodels.PostPage, error) {
 	page, limit = postmodels.NormalizePage(page, limit)
 

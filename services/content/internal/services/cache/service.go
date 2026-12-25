@@ -7,10 +7,6 @@ import (
 	postsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/posts"
 )
 
-// CachedChats is the cache-aside decorator over the chat repository: reads
-// serve the negative-cache-guarded, lock-filled entries, and writes
-// invalidate the entries they make stale. Meta, list, and head are three
-// cache families, so each gets its own decorator base (operation names).
 type CachedChats struct {
 	repo chatsrepo.ChatRepository
 	meta decorator.Base
@@ -45,9 +41,6 @@ func NewCachedChats(deps CachedChatsDependencies) *CachedChats {
 	}
 }
 
-// CachedPosts is the cache-aside decorator over the post repository:
-// meta entries by id and slug, plus first-page list entries. Posts are
-// publicly readable, so entries carry no owner guard.
 type CachedPosts struct {
 	repo postsrepo.PostRepository
 	meta decorator.Base
