@@ -15,6 +15,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
@@ -58,13 +59,22 @@ func captureLogs(t *testing.T) (*zap.Logger, *observer.ObservedLogs) {
 func newRunner(url string, obs observability.Telemetry, logger *zap.Logger) *runner.Runner {
 	params := jobs.Parameters{
 		SessionCleanupBatchLimit: 1000,
+		OutboxBatchLimit:         100,
+		OutboxClaimLease:         30 * time.Second,
 	}
 	return runner.New(runner.Dependencies{
-		Client: usersclient.New(usersclient.Dependencies{
-			BaseURL:   url,
-			APIKey:    "local-dev-api-key-16-chars",
-			Telemetry: observability.NullTelemetry{},
-		}),
+		Clients: jobs.Clients{
+			Users: usersclient.New(usersclient.Dependencies{
+				BaseURL:   url,
+				APIKey:    "local-dev-api-key-16-chars",
+				Telemetry: observability.NullTelemetry{},
+			}),
+			Content: contentclient.New(contentclient.Dependencies{
+				BaseURL:   url,
+				APIKey:    "local-dev-api-key-16-chars",
+				Telemetry: observability.NullTelemetry{},
+			}),
+		},
 		Registry:   jobs.NewRegistry(),
 		Params:     params,
 		Telemetry:  obs,
@@ -81,7 +91,7 @@ func TestRunnerSuccessAndTelemetry(t *testing.T) {
 	logger, logs := captureLogs(t)
 	obs := &fakeTelemetry{}
 	run := newRunner(server.URL, obs, logger)
-	if names := run.Names(); len(names) != 1 {
+	if names := run.Names(); len(names) != 2 {
 		t.Fatalf("unexpected registered names: %v", names)
 	}
 	result, err := run.Run(context.Background(), jobs.SessionCleanupName)

@@ -5,6 +5,7 @@ import (
 	"go.uber.org/zap"
 
 	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
+	outboxhandlers "github.com/kunalPisolkar24/topos/services/content/internal/handlers/outbox"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/probes"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
@@ -24,6 +25,14 @@ func New(deps Dependencies) *gin.Engine {
 	r := newEngine(logger, telemetry)
 	r.GET(healthPath, probes.Health)
 	r.GET(readyPath, probes.Ready(deps.Database))
+
+	if deps.Events != nil {
+		outbox := outboxhandlers.NewREST(deps.Events)
+		internal := r.Group(apiPrefix, auth.NewAPIKeyMiddleware(deps.APIKey, telemetry))
+		internal.POST("/outbox/claim", outbox.Claim)
+		internal.POST("/outbox/:id/mark-published", outbox.MarkPublished)
+		internal.POST("/outbox/:id/mark-failed", outbox.MarkFailed)
+	}
 
 	if deps.GraphQL != nil {
 		handlers := []gin.HandlerFunc{

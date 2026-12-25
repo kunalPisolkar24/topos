@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/outbox"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/sessions"
 )
 
@@ -10,6 +11,8 @@ type (
 	Parameters = contracts.Parameters
 	Job        = contracts.Job
 	Poster     = contracts.Poster
+	Clients    = contracts.Clients
 
 	SessionCleanup = sessions.SessionCleanup
+	OutboxRelay    = outbox.OutboxRelay
 )

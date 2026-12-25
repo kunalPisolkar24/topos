@@ -18,6 +18,7 @@ func NewScheduler(cfg config.Config, run *runner.Runner) (*cron.Cron, error) {
 		spec string
 	}{
 		{jobs.SessionCleanupName, cfg.SessionCleanupSpec},
+		{jobs.OutboxRelayName, cfg.OutboxRelaySpec},
 	}
 	for _, entry := range entries {
 		if entry.spec == "" {

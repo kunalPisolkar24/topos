@@ -10,7 +10,7 @@ import (
 )
 
 type Dependencies struct {
-	Client     jobs.Poster
+	Clients    jobs.Clients
 	Registry   *jobs.Registry
 	Params     jobs.Parameters
 	Telemetry  observability.Telemetry

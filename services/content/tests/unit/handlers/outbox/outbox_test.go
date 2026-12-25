@@ -1,0 +1,273 @@
+package outbox_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	outboxhandlers "github.com/kunalPisolkar24/topos/services/content/internal/handlers/outbox"
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
+	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
+)
+
+type fakeEvents struct {
+	claimFn func(eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error)
+
+	claimInput   eventsrepo.ClaimInput
+	publishedID  string
+	publishedBy  string
+	publishedErr error
+	failedID     string
+	failedBy     string
+	failedCause  error
+	failedErr    error
+}
+
+var _ eventsrepo.EventRepository = (*fakeEvents)(nil)
+
+func (f *fakeEvents) Append(_ context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
+	return event, nil
+}
+
+func (f *fakeEvents) NextSeq(_ context.Context, _ string) (int64, error) { return 0, nil }
+
+func (f *fakeEvents) Event(_ context.Context, _ string) (eventmodels.OutboxEvent, error) {
+	return eventmodels.OutboxEvent{}, nil
+}
+
+func (f *fakeEvents) Claim(_ context.Context, in eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error) {
+	f.claimInput = in
+	if f.claimFn != nil {
+		return f.claimFn(in)
+	}
+	return nil, nil
+}
+
+func (f *fakeEvents) MarkPublished(_ context.Context, id, claimedBy string) error {
+	f.publishedID = id
+	f.publishedBy = claimedBy
+	return f.publishedErr
+}
+
+func (f *fakeEvents) MarkFailed(_ context.Context, id, claimedBy string, cause error) error {
+	f.failedID = id
+	f.failedBy = claimedBy
+	f.failedCause = cause
+	return f.failedErr
+}
+
+func (f *fakeEvents) ResetForReplay(_ context.Context, _ string) error { return nil }
+
+func newServer(t *testing.T, repo eventsrepo.EventRepository) *httptest.Server {
+	t.Helper()
+	rest := outboxhandlers.NewREST(repo)
+	r := gin.New()
+	r.POST("/api/v1/outbox/claim", rest.Claim)
+	r.POST("/api/v1/outbox/:id/mark-published", rest.MarkPublished)
+	r.POST("/api/v1/outbox/:id/mark-failed", rest.MarkFailed)
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func postJSON(t *testing.T, url string, body any) (int, []byte) {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out bytes.Buffer
+	if _, err := out.ReadFrom(resp.Body); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	return resp.StatusCode, out.Bytes()
+}
+
+func sampleEvent() eventmodels.OutboxEvent {
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	lease := now.Add(30 * time.Second)
+	return eventmodels.OutboxEvent{
+		ID:             "evt-1",
+		Type:           eventmodels.EventTypePostDeleted,
+		Topic:          eventmodels.TopicPosts,
+		Key:            "post-1",
+		AggregateID:    "post-1",
+		Seq:            3,
+		PayloadJSON:    `{"postId":"post-1"}`,
+		Status:         eventmodels.OutboxStatusClaimed,
+		Attempts:       1,
+		NextAttemptAt:  now,
+		ClaimedBy:      "scheduler",
+		LeaseExpiresAt: &lease,
+		CreatedAt:      now,
+	}
+}
+
+func TestClaimMapsEvents(t *testing.T) {
+	fake := &fakeEvents{claimFn: func(eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error) {
+		return []eventmodels.OutboxEvent{sampleEvent()}, nil
+	}}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/claim", map[string]any{
+		"claimed_by": "scheduler", "lease_seconds": 30, "limit": 10,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	if fake.claimInput.ClaimedBy != "scheduler" || fake.claimInput.Lease != 30*time.Second || fake.claimInput.Limit != 10 {
+		t.Fatalf("unexpected claim input: %+v", fake.claimInput)
+	}
+	var resp struct {
+		Events []struct {
+			ID      string `json:"id"`
+			Type    string `json:"type"`
+			Topic   string `json:"topic"`
+			Key     string `json:"key"`
+			Seq     int64  `json:"seq"`
+			Payload string `json:"payload"`
+			Status  string `json:"status"`
+		} `json:"events"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(resp.Events) != 1 {
+		t.Fatalf("events = %+v, want one", resp.Events)
+	}
+	got := resp.Events[0]
+	if got.ID != "evt-1" || got.Type != "post.deleted" || got.Topic != "posts" || got.Key != "post-1" ||
+		got.Seq != 3 || got.Payload != `{"postId":"post-1"}` || got.Status != "CLAIMED" {
+		t.Fatalf("unexpected event: %+v", got)
+	}
+}
+
+func TestClaimEmptyReturnsEmptyArray(t *testing.T) {
+	srv := newServer(t, &fakeEvents{})
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/claim", map[string]any{
+		"claimed_by": "scheduler", "lease_seconds": 30, "limit": 10,
+	})
+	if status != http.StatusOK || string(raw) != `{"events":[]}` {
+		t.Fatalf("status = %d body = %s, want 200 empty events", status, raw)
+	}
+}
+
+func TestClaimValidationErrorIsBadRequest(t *testing.T) {
+	fake := &fakeEvents{claimFn: func(eventsrepo.ClaimInput) ([]eventmodels.OutboxEvent, error) {
+		return nil, &eventmodels.ValidationError{Field: "claimed_by", Reason: "must not be empty"}
+	}}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/claim", map[string]any{
+		"claimed_by": "", "lease_seconds": 30, "limit": 10,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", status, raw)
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.Code != "INVALID_ARGUMENT" {
+		t.Fatalf("code = %q err = %v, want INVALID_ARGUMENT", body.Code, err)
+	}
+}
+
+func TestClaimMalformedJSONIsBadRequest(t *testing.T) {
+	srv := newServer(t, &fakeEvents{})
+
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/outbox/claim", bytes.NewReader([]byte("{")))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", resp.StatusCode)
+	}
+}
+
+func TestMarkPublishedRecordsClaimOwner(t *testing.T) {
+	fake := &fakeEvents{}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/evt-9/mark-published", map[string]any{"claimed_by": "scheduler"})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	if fake.publishedID != "evt-9" || fake.publishedBy != "scheduler" {
+		t.Fatalf("unexpected mark: %q by %q", fake.publishedID, fake.publishedBy)
+	}
+}
+
+func TestMarkPublishedStaleClaimIsPreconditionFailed(t *testing.T) {
+	fake := &fakeEvents{publishedErr: fmt.Errorf("%w: stale outbox claim for event evt-9", models.ErrConflict)}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/evt-9/mark-published", map[string]any{"claimed_by": "other"})
+	if status != http.StatusPreconditionFailed {
+		t.Fatalf("status = %d, want 412: %s", status, raw)
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.Code != "FAILED_PRECONDITION" {
+		t.Fatalf("code = %q err = %v, want FAILED_PRECONDITION", body.Code, err)
+	}
+}
+
+func TestMarkFailedCapturesCause(t *testing.T) {
+	fake := &fakeEvents{}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/evt-9/mark-failed", map[string]any{
+		"claimed_by": "scheduler", "error": "boom",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	if fake.failedID != "evt-9" || fake.failedBy != "scheduler" || fake.failedCause == nil || fake.failedCause.Error() != "boom" {
+		t.Fatalf("unexpected failure mark: %q by %q cause %v", fake.failedID, fake.failedBy, fake.failedCause)
+	}
+
+	status, raw = postJSON(t, srv.URL+"/api/v1/outbox/evt-9/mark-failed", map[string]any{"claimed_by": "scheduler"})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	if fake.failedCause != nil {
+		t.Fatalf("empty error must pass a nil cause, got %v", fake.failedCause)
+	}
+}
+
+func TestNilRepositoryIsUnimplemented(t *testing.T) {
+	srv := newServer(t, nil)
+
+	status, _ := postJSON(t, srv.URL+"/api/v1/outbox/claim", map[string]any{
+		"claimed_by": "scheduler", "lease_seconds": 30, "limit": 10,
+	})
+	if status != http.StatusNotImplemented {
+		t.Fatalf("status = %d, want 501", status)
+	}
+}

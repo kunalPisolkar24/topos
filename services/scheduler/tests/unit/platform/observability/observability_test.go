@@ -66,8 +66,10 @@ func (s source) Get(key string) (string, bool) {
 
 func resolvePlane(extra map[string]string) config.Config {
 	values := source{
-		"USERS_BASE_URL": "http://localhost:8090",
-		"USERS_API_KEY":  "local-dev-api-key-16-chars",
+		"USERS_BASE_URL":   "http://localhost:8090",
+		"USERS_API_KEY":    "local-dev-api-key-16-chars",
+		"CONTENT_BASE_URL": "http://localhost:8091",
+		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
 	}
 	for key, value := range extra {
 		values[key] = value

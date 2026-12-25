@@ -81,9 +81,11 @@ func TestLoadWrapsConfigErrors(t *testing.T) {
 
 func TestLoadSuccess(t *testing.T) {
 	setEnv := map[string]string{
-		"ENV_TYPE":       "dev",
-		"USERS_BASE_URL": "http://localhost:8090",
-		"USERS_API_KEY":  "local-dev-api-key-16-chars",
+		"ENV_TYPE":         "dev",
+		"USERS_BASE_URL":   "http://localhost:8090",
+		"USERS_API_KEY":    "local-dev-api-key-16-chars",
+		"CONTENT_BASE_URL": "http://localhost:8091",
+		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
 	}
 	for key, value := range setEnv {
 		t.Setenv(key, value)

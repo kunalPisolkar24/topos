@@ -3,6 +3,7 @@ package jobs
 import (
 	"sort"
 
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/outbox"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/sessions"
 )
 
@@ -14,6 +15,7 @@ func NewRegistry() *Registry {
 	registry := &Registry{jobs: make(map[string]Job)}
 	for _, job := range []Job{
 		sessions.SessionCleanup{},
+		outbox.OutboxRelay{},
 	} {
 		registry.jobs[job.Name()] = job
 	}

@@ -17,8 +17,10 @@ func (s source) Get(key string) (string, bool) {
 
 func valid() source {
 	return source{
-		"USERS_BASE_URL": "http://localhost:8090/",
-		"USERS_API_KEY":  "local-dev-api-key-16-chars",
+		"USERS_BASE_URL":   "http://localhost:8090/",
+		"USERS_API_KEY":    "local-dev-api-key-16-chars",
+		"CONTENT_BASE_URL": "http://localhost:8091/",
+		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
 	}
 }
 
@@ -36,13 +38,16 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.UsersBaseURL != "http://localhost:8090" {
 		t.Fatalf("trailing slash not trimmed: %q", cfg.UsersBaseURL)
 	}
-	if cfg.SessionCleanupBatchLimit != 1000 {
+	if cfg.ContentBaseURL != "http://localhost:8091" {
+		t.Fatalf("content trailing slash not trimmed: %q", cfg.ContentBaseURL)
+	}
+	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 30*time.Second {
 		t.Fatalf("unexpected job defaults: %+v", cfg)
 	}
 	if cfg.OTelName != "scheduler" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected telemetry defaults: %+v", cfg)
 	}
-	if cfg.SessionCleanupSpec != "" {
+	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" {
 		t.Fatal("unset specs must not be scheduled")
 	}
 	if cfg.LogLevel != "info" {
@@ -68,10 +73,15 @@ func TestResolveLogLevel(t *testing.T) {
 
 func TestResolveRejectsBadMandatoryValues(t *testing.T) {
 	cases := map[string]source{
-		"missing url":          {"USERS_API_KEY": "local-dev-api-key-16-chars"},
-		"bad scheme":           {"USERS_BASE_URL": "ftp://localhost", "USERS_API_KEY": "local-dev-api-key-16-chars"},
-		"missing host":         {"USERS_BASE_URL": "http://", "USERS_API_KEY": "local-dev-api-key-16-chars"},
-		"missing api key":      {"USERS_BASE_URL": "http://localhost:8090"},
+		"missing url":     {"USERS_API_KEY": "local-dev-api-key-16-chars"},
+		"bad scheme":      {"USERS_BASE_URL": "ftp://localhost", "USERS_API_KEY": "local-dev-api-key-16-chars"},
+		"missing host":    {"USERS_BASE_URL": "http://", "USERS_API_KEY": "local-dev-api-key-16-chars"},
+		"missing api key": {"USERS_BASE_URL": "http://localhost:8090"},
+		"missing content api key": {
+			"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "local-dev-api-key-16-chars",
+			"CONTENT_BASE_URL": "http://localhost:8091",
+		},
+		"bad content scheme":   validWith("CONTENT_BASE_URL", "ftp://localhost:8091"),
 		"short api key":        {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "short"},
 		"bad port":             validWith("PORT", "not-a-port"),
 		"port out of range":    validWith("PORT", "70000"),
@@ -106,7 +116,10 @@ func TestResolveCustomValues(t *testing.T) {
 	input["DRAIN_TIMEOUT"] = "7s"
 	input["JOB_TIMEOUT"] = "12s"
 	input["SESSION_CLEANUP_BATCH_LIMIT"] = "2500"
+	input["OUTBOX_BATCH_LIMIT"] = "250"
+	input["OUTBOX_CLAIM_LEASE"] = "45s"
 	input["SESSION_CLEANUP_SPEC"] = " 0 * * * * "
+	input["OUTBOX_RELAY_SPEC"] = " @every 10s "
 	input["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318"
 	input["NEW_RELIC_LICENSE_KEY"] = "license-key-16-chars"
 	input["OTEL_SERVICE_NAME"] = "custom"
@@ -120,10 +133,13 @@ func TestResolveCustomValues(t *testing.T) {
 	if cfg.Port != 9095 || cfg.DrainTimeout != 7*time.Second || cfg.JobTimeout != 12*time.Second {
 		t.Fatalf("unexpected server values: %+v", cfg)
 	}
-	if cfg.SessionCleanupBatchLimit != 2500 {
+	if cfg.SessionCleanupBatchLimit != 2500 || cfg.OutboxBatchLimit != 250 || cfg.OutboxClaimLease != 45*time.Second {
 		t.Fatalf("unexpected batch limits: %+v", cfg)
 	}
-	if cfg.SessionCleanupSpec != "0 * * * *" {
+	if cfg.ContentBaseURL != "http://localhost:8091" {
+		t.Fatalf("unexpected content url: %q", cfg.ContentBaseURL)
+	}
+	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" {
 		t.Fatalf("unexpected specs: %+v", cfg)
 	}
 	if cfg.OTelEndpoint != "http://localhost:4318" || cfg.NewRelicKey != "license-key-16-chars" ||
@@ -136,7 +152,9 @@ func TestResolveOptionalBranches(t *testing.T) {
 	input := valid()
 	input["DRAIN_TIMEOUT"] = "not-a-duration"
 	input["JOB_TIMEOUT"] = "not-a-duration"
+	input["OUTBOX_CLAIM_LEASE"] = "not-a-duration"
 	input["SESSION_CLEANUP_BATCH_LIMIT"] = "not-a-number"
+	input["OUTBOX_BATCH_LIMIT"] = "not-a-number"
 	input["OTEL_SERVICE_NAME"] = "   "
 	input["OTEL_SERVICE_VERSION"] = "   "
 	input["SESSION_CLEANUP_SPEC"] = "   "
@@ -144,14 +162,15 @@ func TestResolveOptionalBranches(t *testing.T) {
 		t.Fatal("a malformed duration must fail the resolve")
 	}
 
-	for _, key := range []string{"DRAIN_TIMEOUT", "JOB_TIMEOUT"} {
+	for _, key := range []string{"DRAIN_TIMEOUT", "JOB_TIMEOUT", "OUTBOX_CLAIM_LEASE"} {
 		delete(input, key)
 	}
 	cfg, err := config.Resolve(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SessionCleanupBatchLimit != 1000 || cfg.SessionCleanupSpec != "" || cfg.OTelName != "scheduler" {
+	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 30*time.Second ||
+		cfg.SessionCleanupSpec != "" || cfg.OTelName != "scheduler" {
 		t.Fatalf("unexpected fallbacks: %+v", cfg)
 	}
 }

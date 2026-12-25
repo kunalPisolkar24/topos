@@ -12,10 +12,10 @@ type SessionCleanup struct{}
 
 func (SessionCleanup) Name() string { return contracts.SessionCleanupName }
 
-func (SessionCleanup) Run(ctx context.Context, client contracts.Poster, params contracts.Parameters) (contracts.Result, error) {
+func (SessionCleanup) Run(ctx context.Context, clients contracts.Clients, params contracts.Parameters) (contracts.Result, error) {
 	request := cleanupRequest{BatchLimit: params.SessionCleanupBatchLimit}
 
-	raw, err := client.Post(ctx, sessionCleanupPath, request)
+	raw, err := clients.Users.Post(ctx, sessionCleanupPath, request)
 	if err != nil {
 		return contracts.Result{}, err
 	}

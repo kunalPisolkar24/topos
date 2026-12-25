@@ -12,7 +12,7 @@ import (
 )
 
 type Runner struct {
-	client     jobs.Poster
+	clients    jobs.Clients
 	registry   *jobs.Registry
 	params     jobs.Parameters
 	obs        observability.Telemetry
@@ -26,7 +26,7 @@ func New(deps Dependencies) *Runner {
 		logger = zap.NewNop()
 	}
 	return &Runner{
-		client:     deps.Client,
+		clients:    deps.Clients,
 		registry:   deps.Registry,
 		params:     deps.Params,
 		obs:        deps.Telemetry,
@@ -53,7 +53,7 @@ func (r *Runner) Run(ctx context.Context, name string) (jobs.Result, error) {
 	defer end()
 
 	started := time.Now()
-	result, err := job.Run(ctx, r.client, r.params)
+	result, err := job.Run(ctx, r.clients, r.params)
 	elapsed := time.Since(started)
 	status := observability.JobSuccess
 	if err != nil {
@@ -69,7 +69,8 @@ func (r *Runner) Run(ctx context.Context, name string) (jobs.Result, error) {
 			zap.String("job", name),
 			zap.String("status", string(status)),
 			zap.Int64("duration_ms", elapsed.Milliseconds()),
-			zap.Int("deleted", result.Deleted))
+			zap.Int("deleted", result.Deleted),
+			zap.Int("claimed", result.Claimed))
 	}
 	r.obs.RecordJob(name, status, elapsed)
 	if err != nil {

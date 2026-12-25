@@ -14,9 +14,14 @@ type Config struct {
 	DrainTimeout             time.Duration
 	UsersBaseURL             string
 	UsersAPIKey              string
+	ContentBaseURL           string
+	ContentAPIKey            string
 	JobTimeout               time.Duration
 	SessionCleanupBatchLimit int
+	OutboxBatchLimit         int
+	OutboxClaimLease         time.Duration
 	SessionCleanupSpec       string
+	OutboxRelaySpec          string
 	OTelEndpoint             string
 	NewRelicKey              string
 	OTelName                 string
@@ -31,6 +36,8 @@ func Resolve(source Source) (Config, error) {
 		DrainTimeout:             defaultDrain,
 		JobTimeout:               defaultJobTimeout,
 		SessionCleanupBatchLimit: defaultBatchLimit,
+		OutboxBatchLimit:         defaultOutboxBatchLimit,
+		OutboxClaimLease:         defaultOutboxClaimLease,
 		OTelName:                 defaultOTelName,
 		OTelVersion:              defaultOTelVersion,
 		OTelSampleRatio:          defaultSampleRatio,
@@ -46,7 +53,7 @@ func Resolve(source Source) (Config, error) {
 	if err := resolveDuration(source, "DRAIN_TIMEOUT", &cfg.DrainTimeout); err != nil {
 		return Config{}, err
 	}
-	base, err := usersURL(source)
+	base, err := baseURL(source, "USERS_BASE_URL")
 	if err != nil {
 		return Config{}, err
 	}
@@ -56,12 +63,29 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	cfg.UsersAPIKey = apiKey
+	contentBase, err := baseURL(source, "CONTENT_BASE_URL")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.ContentBaseURL = contentBase
+	contentAPIKey, err := credential(source, "CONTENT_API_KEY", "content API key")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.ContentAPIKey = contentAPIKey
 	if err := resolveDuration(source, "JOB_TIMEOUT", &cfg.JobTimeout); err != nil {
 		return Config{}, err
 	}
+	if err := resolveDuration(source, "OUTBOX_CLAIM_LEASE", &cfg.OutboxClaimLease); err != nil {
+		return Config{}, err
+	}
 	cfg.SessionCleanupBatchLimit = resolveBatchLimit(source, "SESSION_CLEANUP_BATCH_LIMIT", defaultBatchLimit)
+	cfg.OutboxBatchLimit = resolveBatchLimit(source, "OUTBOX_BATCH_LIMIT", defaultOutboxBatchLimit)
 	if raw, ok := source.Get("SESSION_CLEANUP_SPEC"); ok {
 		cfg.SessionCleanupSpec = strings.TrimSpace(raw)
+	}
+	if raw, ok := source.Get("OUTBOX_RELAY_SPEC"); ok {
+		cfg.OutboxRelaySpec = strings.TrimSpace(raw)
 	}
 	if err := resolveObservability(source, &cfg); err != nil {
 		return Config{}, err
@@ -125,11 +149,11 @@ func resolveObservability(source Source, cfg *Config) error {
 	return nil
 }
 
-func usersURL(source Source) (string, error) {
-	raw, _ := source.Get("USERS_BASE_URL")
+func baseURL(source Source, key string) (string, error) {
+	raw, _ := source.Get(key)
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return "", fmt.Errorf("config: USERS_BASE_URL must be an http(s) URL; got %q", raw)
+		return "", fmt.Errorf("config: %s must be an http(s) URL; got %q", key, raw)
 	}
 	return strings.TrimSuffix(parsed.String(), "/"), nil
 }

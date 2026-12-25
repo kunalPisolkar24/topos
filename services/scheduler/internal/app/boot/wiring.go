@@ -10,6 +10,7 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability/otel"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
@@ -27,17 +28,27 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 	if err != nil {
 		return nil, fmt.Errorf("boot: observability: %w", err)
 	}
-	client := usersclient.New(usersclient.Dependencies{
+	usersClient := usersclient.New(usersclient.Dependencies{
 		BaseURL:   cfg.UsersBaseURL,
 		APIKey:    cfg.UsersAPIKey,
 		Telemetry: obs,
 	})
+	contentClient := contentclient.New(contentclient.Dependencies{
+		BaseURL:   cfg.ContentBaseURL,
+		APIKey:    cfg.ContentAPIKey,
+		Telemetry: obs,
+	})
 	params := jobs.Parameters{
 		SessionCleanupBatchLimit: cfg.SessionCleanupBatchLimit,
+		OutboxBatchLimit:         cfg.OutboxBatchLimit,
+		OutboxClaimLease:         cfg.OutboxClaimLease,
 	}
 	return &Core{
 		Runner: runner.New(runner.Dependencies{
-			Client:     client,
+			Clients: jobs.Clients{
+				Users:   usersClient,
+				Content: contentClient,
+			},
 			Registry:   jobs.NewRegistry(),
 			Params:     params,
 			Telemetry:  obs,

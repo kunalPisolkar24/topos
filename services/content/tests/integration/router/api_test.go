@@ -16,6 +16,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/graph"
 	"github.com/kunalPisolkar24/topos/services/content/internal/config"
 	ratelimit "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/ratelimit"
+	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/client"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/coalescer"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/cache/decorator"
@@ -25,6 +26,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
+	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
 	"github.com/kunalPisolkar24/topos/services/content/internal/router"
 	svccache "github.com/kunalPisolkar24/topos/services/content/internal/services/cache"
 	chatservice "github.com/kunalPisolkar24/topos/services/content/internal/services/chats"
@@ -48,6 +50,7 @@ func TestMain(m *testing.M) {
 type stack struct {
 	http    *http.Client
 	baseURL string
+	events  eventsrepo.EventRepository
 }
 
 type gqlEnvelope struct {
@@ -667,15 +670,124 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 	limits := ratelimit.Limits{Read: cfg.RateLimitReadMax, Create: cfg.RateLimitCreateMax, Write: cfg.RateLimitWriteMax}
 	rateLimiter := ratelimit.NewRateLimiter(limiter.NewRedis(cacheClient.Raw()), limits, zap.NewNop(), observability.NullTelemetry{})
 	gql := graph.NewServer(graph.NewResolver(service, postService, tagService, interactionService), graph.MiddlewareDeps{RateLimiter: rateLimiter, Telemetry: observability.NullTelemetry{}})
-	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, GraphQL: gql, APIKey: cfg.APIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
+	srv := httptest.NewServer(router.New(router.Dependencies{Database: dbClient, GraphQL: gql, Events: repo, APIKey: cfg.APIKey, Logger: zap.NewNop(), Telemetry: observability.NullTelemetry{}}))
 	t.Cleanup(srv.Close)
 
 	return &stack{
 		http:    srv.Client(),
 		baseURL: srv.URL,
+		events:  repo,
 	}
 }
 
 func owner() string {
 	return "owner-" + uuid.NewString()
+}
+
+func (s *stack) postOutbox(t *testing.T, path, apiKey string, body map[string]any) (int, []byte) {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, s.baseURL+path, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if apiKey != "" {
+		req.Header.Set("x-api-key", apiKey)
+	}
+	resp, err := s.http.Do(req)
+	if err != nil {
+		t.Fatalf("post %s: %v", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out bytes.Buffer
+	if _, err := out.ReadFrom(resp.Body); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	return resp.StatusCode, out.Bytes()
+}
+
+func (s *stack) claimOutbox(t *testing.T, apiKey string) (int, []map[string]any) {
+	t.Helper()
+	status, raw := s.postOutbox(t, "/api/v1/outbox/claim", apiKey, map[string]any{
+		"claimed_by": "scheduler", "lease_seconds": 30, "limit": 10,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("claim status = %d, want 200: %s", status, raw)
+	}
+	var resp struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("decode claim: %v", err)
+	}
+	return status, resp.Events
+}
+
+func TestOutboxEndpointsEndToEnd(t *testing.T) {
+	stack := newStack(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	event, err := eventmodels.NewPostDeletedEvent("post-1", "evt-1", 1, now)
+	if err != nil {
+		t.Fatalf("build event: %v", err)
+	}
+	if _, err := stack.events.Append(ctx, event); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	if status, _ := stack.postOutbox(t, "/api/v1/outbox/claim", "", map[string]any{
+		"claimed_by": "scheduler", "lease_seconds": 30, "limit": 10,
+	}); status != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated claim status = %d, want 401", status)
+	}
+
+	_, events := stack.claimOutbox(t, testAPIKey)
+	if len(events) != 1 || events[0]["id"] != "evt-1" || events[0]["type"] != "post.deleted" || events[0]["topic"] != "posts" {
+		t.Fatalf("unexpected claim: %v", events)
+	}
+
+	if _, events := stack.claimOutbox(t, testAPIKey); len(events) != 0 {
+		t.Fatalf("leased event must not reclaim immediately: %v", events)
+	}
+
+	status, raw := stack.postOutbox(t, "/api/v1/outbox/evt-1/mark-published", testAPIKey, map[string]any{"claimed_by": "other"})
+	if status != http.StatusPreconditionFailed {
+		t.Fatalf("stale mark status = %d, want 412: %s", status, raw)
+	}
+
+	status, raw = stack.postOutbox(t, "/api/v1/outbox/evt-1/mark-published", testAPIKey, map[string]any{"claimed_by": "scheduler"})
+	if status != http.StatusOK {
+		t.Fatalf("mark-published status = %d, want 200: %s", status, raw)
+	}
+
+	if _, events := stack.claimOutbox(t, testAPIKey); len(events) != 0 {
+		t.Fatalf("published event must never claim: %v", events)
+	}
+
+	event, err = eventmodels.NewPostDeletedEvent("post-2", "evt-2", 1, now)
+	if err != nil {
+		t.Fatalf("build event: %v", err)
+	}
+	if _, err := stack.events.Append(ctx, event); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+	if _, events := stack.claimOutbox(t, testAPIKey); len(events) != 1 || events[0]["id"] != "evt-2" {
+		t.Fatalf("unexpected claim: %v", events)
+	}
+
+	status, raw = stack.postOutbox(t, "/api/v1/outbox/evt-2/mark-failed", testAPIKey, map[string]any{
+		"claimed_by": "scheduler", "error": "boom",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("mark-failed status = %d, want 200: %s", status, raw)
+	}
+
+	if _, events := stack.claimOutbox(t, testAPIKey); len(events) != 0 {
+		t.Fatalf("failed event must back off before reclaim: %v", events)
+	}
 }

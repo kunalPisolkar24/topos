@@ -17,6 +17,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/app/boot"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
@@ -25,13 +26,22 @@ import (
 func testRunner(url string) *runner.Runner {
 	params := jobs.Parameters{
 		SessionCleanupBatchLimit: 1000,
+		OutboxBatchLimit:         100,
+		OutboxClaimLease:         30 * time.Second,
 	}
 	return runner.New(runner.Dependencies{
-		Client: usersclient.New(usersclient.Dependencies{
-			BaseURL:   url,
-			APIKey:    "local-dev-api-key-16-chars",
-			Telemetry: observability.NullTelemetry{},
-		}),
+		Clients: jobs.Clients{
+			Users: usersclient.New(usersclient.Dependencies{
+				BaseURL:   url,
+				APIKey:    "local-dev-api-key-16-chars",
+				Telemetry: observability.NullTelemetry{},
+			}),
+			Content: contentclient.New(contentclient.Dependencies{
+				BaseURL:   url,
+				APIKey:    "local-dev-api-key-16-chars",
+				Telemetry: observability.NullTelemetry{},
+			}),
+		},
 		Registry:   jobs.NewRegistry(),
 		Params:     params,
 		Telemetry:  observability.NullTelemetry{},
@@ -88,6 +98,8 @@ func setDevEnv(t *testing.T, baseURL string) {
 	t.Setenv("ENV_TYPE", "dev")
 	t.Setenv("USERS_BASE_URL", baseURL)
 	t.Setenv("USERS_API_KEY", "local-dev-api-key-16-chars")
+	t.Setenv("CONTENT_BASE_URL", baseURL)
+	t.Setenv("CONTENT_API_KEY", "local-dev-api-key-16-chars")
 }
 
 func TestLambdaHandlerRequiresJob(t *testing.T) {

@@ -34,6 +34,7 @@ func newRouter(cfg config.Config, deps *dependencies) http.Handler {
 	return router.New(router.Dependencies{
 		Database:  deps.dbClient,
 		GraphQL:   gql,
+		Events:    deps.repo,
 		APIKey:    cfg.APIKey,
 		Telemetry: deps.telemetry,
 		Logger:    deps.logger,
