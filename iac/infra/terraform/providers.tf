@@ -25,6 +25,8 @@ provider "aws" {
   endpoints {
     elasticache = local.effective_endpoint
     rds         = local.effective_endpoint
+    docdb       = local.effective_endpoint
+    kafka       = local.effective_endpoint
   }
 
   default_tags {
@@ -32,9 +34,3 @@ provider "aws" {
   }
 }
 
-# Aliased so Floci and other Atlas-free runs never configure it.
-provider "mongodbatlas" {
-  alias       = "fabric"
-  public_key  = var.atlas_public_key
-  private_key = var.atlas_private_key
-}

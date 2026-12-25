@@ -1,5 +1,4 @@
 mock_provider "aws" {}
-mock_provider "mongodbatlas" {}
 
 variables {
   aws_region = "ap-southeast-2"
@@ -57,7 +56,7 @@ run "no_fabrics_plans_nothing" {
   }
 
   assert {
-    condition     = length(module.elasticache) == 0
+    condition     = length(module.elasticache) == 0 && length(module.documentdb) == 0 && length(module.msk) == 0
     error_message = "No declaration, no resources."
   }
 }

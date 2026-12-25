@@ -1,6 +1,4 @@
 mock_provider "aws" {
-  # The mocked apply run needs ARN-shaped values where the provider validates
-  # formats (proxy role_arn / auth secret_arn); random mock strings fail.
   mock_resource "aws_iam_role" {
     defaults = {
       arn = "arn:aws:iam::123456789012:role/topos-dev-users-proxy"
@@ -18,9 +16,13 @@ mock_provider "aws" {
       arn = "arn:aws:secretsmanager:ap-southeast-2:123456789012:secret:topos-dev-users-proxy-auth"
     }
   }
-}
-mock_provider "mongodbatlas" {}
 
+  mock_resource "aws_db_proxy_default_target_group" {
+    defaults = {
+      name = "default"
+    }
+  }
+}
 variables {
   aws_region = "ap-southeast-2"
   db_clusters = {
@@ -166,8 +168,6 @@ run "proxy_can_be_disabled_per_cluster" {
   }
 }
 
-# URL contents embed the endpoint, which is only known after apply; this run
-# stays on the mocked apply so the TLS suffix can be asserted.
 run "connection_urls_require_tls" {
   command = apply
 

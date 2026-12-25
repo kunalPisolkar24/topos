@@ -13,21 +13,30 @@ output "cache_fabric" {
   value       = try(module.elasticache[0].fabric, {})
 }
 
-output "atlas_connection_uris" {
-  description = "mongodb+srv:// URIs for content's MONGO_URI; sensitive, contains credentials."
-  sensitive   = true
-  value       = try(module.atlas[0].connection_uris, {})
+output "documentdb_endpoints" {
+  description = "DocumentDB cluster endpoints by declared cluster name."
+  value       = try(module.documentdb[0].endpoints, {})
 }
 
-output "atlas_standard_connection_uris" {
-  description = "mongodb:// fallback URIs for networks without SRV resolution."
-  sensitive   = true
-  value       = try(module.atlas[0].standard_connection_uris, {})
+output "documentdb_reader_endpoints" {
+  description = "DocumentDB reader endpoints by declared cluster name."
+  value       = try(module.documentdb[0].reader_endpoints, {})
 }
 
-output "atlas_fabric" {
-  description = "Planned Atlas shape by declared cluster name."
-  value       = try(module.atlas[0].fabric, {})
+output "documentdb_ports" {
+  description = "DocumentDB ports by declared cluster name."
+  value       = try(module.documentdb[0].ports, {})
+}
+
+output "documentdb_connection_uris" {
+  description = "mongodb:// URIs with master credentials; sensitive, for the service config plane."
+  sensitive   = true
+  value       = try(module.documentdb[0].connection_uris, {})
+}
+
+output "documentdb_fabric" {
+  description = "Planned DocumentDB shape by declared cluster name."
+  value       = try(module.documentdb[0].fabric, {})
 }
 
 output "db_endpoints" {
@@ -65,6 +74,26 @@ output "db_proxy_connection_urls" {
 output "db_fabric" {
   description = "Planned Aurora shape by declared cluster name."
   value       = try(module.aurora[0].fabric, {})
+}
+
+output "msk_bootstrap_brokers_sasl_iam" {
+  description = "SASL IAM bootstrap brokers by declared cluster name."
+  value       = try(module.msk[0].bootstrap_brokers_sasl_iam, {})
+}
+
+output "msk_cluster_arns" {
+  description = "MSK cluster ARNs by declared cluster name."
+  value       = try(module.msk[0].cluster_arns, {})
+}
+
+output "msk_cluster_uuids" {
+  description = "MSK cluster UUIDs by declared cluster name; topic and group ARNs are built from these."
+  value       = try(module.msk[0].cluster_uuids, {})
+}
+
+output "msk_fabric" {
+  description = "Planned MSK shape by declared cluster name."
+  value       = try(module.msk[0].fabric, {})
 }
 
 output "bedrock_inference_profile_ids" {

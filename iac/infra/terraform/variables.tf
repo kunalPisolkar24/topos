@@ -71,74 +71,89 @@ variable "cache_security_group_ids" {
   default     = []
 }
 
-variable "atlas_clusters" {
-  description = "The Atlas free-tier fabric; empty means no Atlas."
+variable "documentdb_clusters" {
+  description = "The DocumentDB Serverless fabric; empty means no document database."
   type = map(object({
-    name   = string
-    region = string
-    tier   = string
+    name                  = string
+    engine_version        = string
+    database_name         = string
+    port                  = number
+    min_dcu               = number
+    max_dcu               = number
+    num_read_replicas     = number
+    storage_encrypted     = bool
+    backup_retention_days = number
+    deletion_protection   = bool
+    skip_final_snapshot   = bool
   }))
   default = {}
 
   validation {
-    condition     = alltrue([for cluster in var.atlas_clusters : cluster.tier == "M0"])
-    error_message = "the Atlas fabric is pinned to the M0 free tier."
+    condition     = alltrue([for cluster in var.documentdb_clusters : can(regex("^(5\\.0\\.[0-9]+|8\\.0\\.[0-9]+)$", cluster.engine_version))])
+    error_message = "DocumentDB Serverless requires a 5.0.x or 8.0.x engine version."
   }
 
   validation {
-    condition     = alltrue([for cluster in var.atlas_clusters : can(regex("^[A-Z]{2}_[A-Z]+_[0-9]+$", cluster.region))])
-    error_message = "Atlas regions use names like AP_SOUTHEAST_2, not AWS codes."
+    condition     = alltrue([for cluster in var.documentdb_clusters : can(regex("^[a-z][a-z0-9-]{0,39}$", cluster.name))])
+    error_message = "every DocumentDB cluster name must be a lowercase DNS-style name: [a-z][a-z0-9-]{0,39}."
   }
-}
-
-variable "atlas_public_key" {
-  description = "Atlas programmatic API public key; sensitive, supplied by envs/.env via the driver."
-  type        = string
-  # Placeholder for emulator runs; real keys are required only on the AWS plane.
-  default   = "unused"
-  sensitive = true
-}
-
-variable "atlas_private_key" {
-  description = "Atlas programmatic API private key; sensitive, supplied by envs/.env via the driver."
-  type        = string
-  default     = "unused"
-  sensitive   = true
-}
-
-variable "atlas_project_id" {
-  description = "The 24-hex Atlas project ID that owns the free cluster."
-  type        = string
-  default     = ""
 
   validation {
-    condition     = var.atlas_project_id == "" || can(regex("^[0-9a-fA-F]{24}$", var.atlas_project_id))
-    error_message = "atlas_project_id must be a 24-character hex string."
+    condition     = alltrue([for cluster in var.documentdb_clusters : can(regex("^[a-zA-Z][a-zA-Z0-9_-]{0,62}$", cluster.database_name))])
+    error_message = "every database_name must be 1-63 chars starting with a letter: [a-zA-Z][a-zA-Z0-9_-]{0,62}."
+  }
+
+  validation {
+    condition = alltrue([
+      for cluster in var.documentdb_clusters :
+      cluster.min_dcu >= 0.5 && cluster.min_dcu <= 256 &&
+      cluster.max_dcu >= 1 && cluster.max_dcu <= 256 &&
+      cluster.max_dcu >= cluster.min_dcu &&
+      cluster.min_dcu * 2 == floor(cluster.min_dcu * 2) &&
+      cluster.max_dcu * 2 == floor(cluster.max_dcu * 2)
+    ])
+    error_message = "DCU bounds must be 0.5-256 in 0.5 steps, with max_dcu >= 1 and max_dcu >= min_dcu."
+  }
+
+  validation {
+    condition     = alltrue([for cluster in var.documentdb_clusters : cluster.num_read_replicas >= 0])
+    error_message = "num_read_replicas cannot be negative; zero means a single instance."
+  }
+
+  validation {
+    condition     = alltrue([for cluster in var.documentdb_clusters : cluster.port >= 1 && cluster.port <= 65535])
+    error_message = "DocumentDB port must be 1-65535."
+  }
+
+  validation {
+    condition     = alltrue([for cluster in var.documentdb_clusters : cluster.backup_retention_days >= 1 && cluster.backup_retention_days <= 35])
+    error_message = "backup_retention_days must be 1-35."
   }
 }
 
-variable "atlas_db_username" {
-  description = "SCRAM database user created on the Atlas free cluster."
+variable "docdb_master_username" {
+  description = "DocumentDB master username; supplied by envs/.env via the driver when the fabric is declared."
   type        = string
   default     = ""
 }
 
-variable "atlas_db_password" {
-  description = "SCRAM database user password; sensitive, supplied by envs/.env via the driver."
+variable "docdb_master_password" {
+  description = "DocumentDB master password; sensitive, supplied by envs/.env via the driver."
   type        = string
   default     = ""
   sensitive   = true
 }
 
-variable "atlas_ip_cidrs" {
-  description = "Explicit cluster access-list CIDRs (IPv4 or IPv6); no open default."
+variable "docdb_subnet_ids" {
+  description = "VPC subnet IDs for the DocumentDB subnet groups; plane-specific, supplied by the driver."
   type        = list(string)
   default     = []
+}
 
-  validation {
-    condition     = alltrue([for cidr in var.atlas_ip_cidrs : can(cidrhost(cidr, 0))])
-    error_message = "every atlas_ip_cidrs entry must be a valid IPv4 or IPv6 CIDR."
-  }
+variable "docdb_security_group_ids" {
+  description = "Optional VPC security group IDs for the DocumentDB clusters."
+  type        = list(string)
+  default     = []
 }
 
 variable "db_clusters" {
@@ -218,6 +233,36 @@ variable "db_subnet_ids" {
 
 variable "db_security_group_ids" {
   description = "Optional VPC security group IDs for the Aurora clusters."
+  type        = list(string)
+  default     = []
+}
+
+variable "msk_clusters" {
+  description = "The MSK Serverless fabric; empty means no streaming cluster."
+  type = map(object({
+    name = string
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for cluster in var.msk_clusters : can(regex("^[a-z][a-z0-9-]{0,39}$", cluster.name))])
+    error_message = "every MSK cluster name must be a lowercase DNS-style name: [a-z][a-z0-9-]{0,39}."
+  }
+}
+
+variable "msk_subnet_ids" {
+  description = "VPC subnet IDs in at least two Availability Zones for the MSK clusters; plane-specific, supplied by the driver."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = length(var.msk_clusters) == 0 || length(var.msk_subnet_ids) >= 2
+    error_message = "msk_subnet_ids must list at least two subnets when MSK clusters are declared."
+  }
+}
+
+variable "msk_security_group_ids" {
+  description = "Optional VPC security group IDs for the MSK clusters."
   type        = list(string)
   default     = []
 }

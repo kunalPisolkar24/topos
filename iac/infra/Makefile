@@ -17,7 +17,7 @@ help-tests:
 
 env:
 	@test -f envs/.env || cp envs/.env.example envs/.env
-	@echo "envs/.env ready (edit AWS_REGION, CACHE_SUBNET_IDS, DB_* and Atlas values as wanted)"
+	@echo "envs/.env ready (edit AWS_REGION, CACHE_* / DB_* / DOCDB_* / MSK_* values as wanted)"
 	@for example in docker/*/.env.example; do \
 		env_file="$${example%.example}"; \
 		if [ -f "$$env_file" ]; then \

@@ -7,21 +7,15 @@ module "elasticache" {
   security_group_ids = var.cache_security_group_ids
 }
 
-module "atlas" {
-  source = "./modules/atlas"
-  # Atlas has no emulator; the driver sends an empty ledger on Floci.
-  # count = 0 leaves the aliased provider unconfigured.
-  count = length(var.atlas_clusters) > 0 ? 1 : 0
+module "documentdb" {
+  source = "./modules/documentdb"
+  count  = length(var.documentdb_clusters) > 0 ? 1 : 0
 
-  providers = {
-    mongodbatlas = mongodbatlas.fabric
-  }
-
-  clusters    = var.atlas_clusters
-  project_id  = var.atlas_project_id
-  db_username = var.atlas_db_username
-  db_password = var.atlas_db_password
-  ip_cidrs    = var.atlas_ip_cidrs
+  clusters           = var.documentdb_clusters
+  master_username    = var.docdb_master_username
+  master_password    = var.docdb_master_password
+  subnet_ids         = var.docdb_subnet_ids
+  security_group_ids = var.docdb_security_group_ids
 }
 
 module "aurora" {
@@ -33,6 +27,15 @@ module "aurora" {
   master_password    = var.db_master_password
   subnet_ids         = var.db_subnet_ids
   security_group_ids = var.db_security_group_ids
+}
+
+module "msk" {
+  source = "./modules/msk"
+  count  = length(var.msk_clusters) > 0 ? 1 : 0
+
+  clusters           = var.msk_clusters
+  subnet_ids         = var.msk_subnet_ids
+  security_group_ids = var.msk_security_group_ids
 }
 
 module "bedrock" {
