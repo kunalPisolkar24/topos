@@ -146,3 +146,15 @@ func TestTagsRejectsAnInvalidCursor(t *testing.T) {
 		t.Fatalf("Tags err = %v, want ErrInvalidCursor", err)
 	}
 }
+
+func TestTagsClampsAnOversizedLimit(t *testing.T) {
+	repo := newRepository(t)
+
+	page, err := repo.Tags(support.TestContext(t), tagrepo.SearchInput{Query: "clamptest-", Limit: 99999})
+	if err != nil {
+		t.Fatalf("Tags oversized limit: %v", err)
+	}
+	if page.Tags == nil {
+		t.Error("Tags = nil page, want an empty page under the clamp")
+	}
+}

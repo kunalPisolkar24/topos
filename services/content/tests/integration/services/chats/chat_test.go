@@ -316,9 +316,12 @@ func newStackWith(t *testing.T, endpoint string, logger *zap.Logger) *stack {
 		t.Fatalf("repository.New: %v", err)
 	}
 
-	cacheClient, err := client.Connect(ctx, endpoint, client.PoolConfig{})
+	cacheClient, err := client.New(endpoint, client.PoolConfig{})
 	if err != nil {
-		t.Fatalf("client.Connect: %v", err)
+		t.Fatalf("client.New: %v", err)
+	}
+	if err := cacheClient.Ping(ctx); err != nil {
+		t.Fatalf("client.Ping: %v", err)
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 

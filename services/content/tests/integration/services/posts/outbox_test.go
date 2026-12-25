@@ -41,7 +41,7 @@ func listEvents(t *testing.T, dbClient *db.Client, aggregateID string) []eventmo
 	if err != nil {
 		t.Fatalf("list outbox events: %v", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 	var events []eventmodels.OutboxEvent
 	if err := cursor.All(ctx, &events); err != nil {
 		t.Fatalf("decode outbox events: %v", err)

@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -153,6 +154,29 @@ func TestUpdateAppliesPartialFieldsForAuthor(t *testing.T) {
 	}
 }
 
+func TestUpdateAppliesBodyAndImageURL(t *testing.T) {
+	repo := newRepository(t)
+	owner := author()
+	created := createPost(t, repo, newPost(owner, "body-and-image"))
+
+	updated, err := repo.Update(support.TestContext(t), owner, created.ID, postrepo.UpdateInput{
+		Body:     strPtr("replacement body"),
+		ImageURL: strPtr("https://example.com/new-cover.png"),
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if updated.Body != "replacement body" {
+		t.Errorf("body = %q, want the replacement body", updated.Body)
+	}
+	if updated.ImageURL == nil || *updated.ImageURL != "https://example.com/new-cover.png" {
+		t.Errorf("imageURL = %v, want the replacement cover", updated.ImageURL)
+	}
+	if updated.Title != created.Title {
+		t.Errorf("title = %q, want the untouched %q", updated.Title, created.Title)
+	}
+}
+
 func TestUpdateRejectsAnotherAuthor(t *testing.T) {
 	repo := newRepository(t)
 	created := createPost(t, repo, newPost(author(), "someone-elses"))
@@ -296,5 +320,30 @@ func TestPostsByIDs(t *testing.T) {
 	}
 	if _, err := repo.PostsByIDs(support.TestContext(t), over); err == nil {
 		t.Error("PostsByIDs over the cap = nil error, want a failure")
+	}
+}
+
+func TestCancelledContextSurfacesWrapErrors(t *testing.T) {
+	repo := newRepository(t)
+	owner := author()
+	created := createPost(t, repo, newPost(owner, "cancelled-ctx"))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := repo.Create(ctx, newPost(owner, "never-stored")); err == nil {
+		t.Error("Create with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.SetSummary(ctx, created.ID, postrepo.SetSummaryInput{Summary: "s", BaseUpdatedAt: created.UpdatedAt}); err == nil {
+		t.Error("SetSummary with a cancelled context = nil error, want a failure")
+	}
+	if err := repo.Delete(ctx, owner, created.ID); err == nil {
+		t.Error("Delete with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.Posts(ctx, postrepo.ListInput{Page: 1, Limit: 1}); err == nil {
+		t.Error("Posts with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.PostsByIDs(ctx, []string{created.ID}); err == nil {
+		t.Error("PostsByIDs with a cancelled context = nil error, want a failure")
 	}
 }

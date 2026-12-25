@@ -53,6 +53,22 @@ func TestDecodeCursorRejectsAnIncompleteKey(t *testing.T) {
 	}
 }
 
+func TestDecodeCursorRejectsTrailingGarbage(t *testing.T) {
+	cursor, err := chatmodels.EncodeCursor("chat-1", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), "m1")
+	if err != nil {
+		t.Fatalf("EncodeCursor: %v", err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		t.Fatalf("decode cursor payload: %v", err)
+	}
+	tainted := base64.RawURLEncoding.EncodeToString(append(raw, []byte("x")...))
+
+	if _, err := chatmodels.DecodeCursor(tainted); err == nil {
+		t.Fatal("DecodeCursor with trailing garbage = nil error, want a failure")
+	}
+}
+
 func TestEncodeListCursorRoundTrips(t *testing.T) {
 	updatedAt := time.Date(2026, 1, 2, 3, 4, 5, 6000000, time.UTC)
 

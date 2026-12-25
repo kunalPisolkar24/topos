@@ -198,3 +198,12 @@ func TestExecuteToleratesAZeroDelayPolicy(t *testing.T) {
 		t.Errorf("err = %v, called = %v, acquires = %d; want an immediate retry", err, called, len(locker.acquires))
 	}
 }
+
+func TestExecuteDefaultsANilLogger(t *testing.T) {
+	got, err := lock.Execute(context.Background(), &fakeLocker{}, "key", quickPolicy(), nil, func(context.Context) (string, error) {
+		return "value", nil
+	})
+	if err != nil || got != "value" {
+		t.Errorf("Execute = (%q, %v), want (value, nil) under the default logger", got, err)
+	}
+}

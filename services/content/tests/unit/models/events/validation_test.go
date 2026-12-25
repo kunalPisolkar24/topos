@@ -1,6 +1,7 @@
 package models_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -210,6 +211,47 @@ func TestOutboxEventValidate(t *testing.T) {
 			e.Status = eventmodels.OutboxStatusDead
 			e.Attempts = eventmodels.MaxAttempts
 		}, wantErr: "last_error must not be empty while DEAD"},
+		"a payload without a body fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.PayloadJSON = `{"postId":"post-1","eventType":"post.created","title":"Hello","body":"","createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
+		}, wantErr: "payload body must not be empty"},
+		"a payload without timestamps fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.PayloadJSON = `{"postId":"post-1","eventType":"post.created","title":"Hello","body":"Body text"}`
+		}, wantErr: "payload createdAt and updatedAt must not be zero"},
+		"a tombstone on the wrong topic fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			*e = validDeletedEvent(t)
+			e.Topic = eventmodels.TopicUserInteracted
+		}, wantErr: "topic must be"},
+		"an interaction event on the wrong topic fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			*e = validInteractedEvent(t)
+			e.Topic = eventmodels.TopicPosts
+		}, wantErr: "topic must be"},
+		"an interaction event with an empty payload fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			*e = validInteractedEvent(t)
+			e.PayloadJSON = ""
+		}, wantErr: "payload must not be empty"},
+		"an interaction event with a malformed payload fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			*e = validInteractedEvent(t)
+			e.PayloadJSON = "{nope"
+		}, wantErr: "payload must be a user.interacted payload"},
+		"an interaction payload without a post fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			*e = validInteractedEvent(t)
+			e.PayloadJSON = `{"userId":"user-1","postId":"","kind":"like"}`
+		}, wantErr: "payload postId must not be empty"},
+		"a claimed event with published_at fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.Status = eventmodels.OutboxStatusClaimed
+			e.ClaimedBy = "relay-1"
+			lease := testNow.Add(time.Minute)
+			e.LeaseExpiresAt = &lease
+			publishedAt := testNow
+			e.PublishedAt = &publishedAt
+		}, wantErr: "published_at must be unset while CLAIMED"},
+		"a dead event with published_at fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.Status = eventmodels.OutboxStatusDead
+			e.Attempts = eventmodels.MaxAttempts
+			e.LastError = "boom"
+			publishedAt := testNow
+			e.PublishedAt = &publishedAt
+		}, wantErr: "published_at must be unset while DEAD"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			event := validPostEvent(t)
@@ -227,5 +269,19 @@ func TestOutboxEventValidate(t *testing.T) {
 				t.Errorf("Validate() = %v, want it to contain %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidationErrorFieldReason(t *testing.T) {
+	event := validPostEvent(t)
+	event.Type = "post.moved"
+
+	var validationErr *eventmodels.ValidationError
+	if !errors.As(event.Validate(), &validationErr) {
+		t.Fatal("Validate() error is not a *ValidationError")
+	}
+	field, reason := validationErr.FieldReason()
+	if field != "type" || !strings.Contains(reason, "post.moved") {
+		t.Errorf("FieldReason() = (%q, %q), want the type refusal", field, reason)
 	}
 }

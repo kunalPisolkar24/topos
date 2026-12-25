@@ -34,7 +34,7 @@ curl -s -X POST http://localhost:8091/graphql \
 # {"data":{"createChat":{"id":"...","title":"hello"}}}
 ```
 
-Docker: `make build && make up` (datastores via own verbs), `make down` to stop the service stack. Tests: `make test` (full Go suite; integration skips without Docker), `make vet`. Load: `make load-env && make load-test` (k6 rig). `make help` prints every target.
+Docker: `make build && make up` (datastores via own verbs), `make down` to stop the service stack. Tests: `make test` (full Go suite; integration skips without Docker), `make vet`, `make lint`, `make deadcode`, `make coverage-check` (95% gate). Load: `make load-env && make load-test` (k6 rig). `make help` prints every target.
 
 ## The request path
 

@@ -16,7 +16,7 @@ services:
     environment:
       PORT: "8091"
       GOMEMLIMIT: "96MiB"
-      MONGO_URI: "${MONGO_URI:-mongodb://mongo:27017?directConnection=true}"
+      MONGO_URI: "${MONGO_URI:-mongodb://mongo:27017/content_db?directConnection=true}"
       MONGO_DATABASE: "${MONGO_DATABASE:-content_db}"
       REDIS_ENDPOINT: "${REDIS_ENDPOINT:-redis://host.docker.internal:6379}"
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}

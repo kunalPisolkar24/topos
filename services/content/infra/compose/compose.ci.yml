@@ -1,4 +1,4 @@
 services:
   content:
-    image: kunalpisolkar/topos-content-service:ci
+    image: kunalpisolkar/topos-content:ci
     pull_policy: never

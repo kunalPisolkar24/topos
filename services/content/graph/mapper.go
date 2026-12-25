@@ -152,13 +152,6 @@ func summaryStatusModel(status postmodels.SummaryStatus) *model.SummaryStatus {
 	return &out
 }
 
-func strPtrOrNil(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
 func roleModel(role chatmodels.Role) model.MessageRole {
 	if role == chatmodels.RoleAssistant {
 		return model.MessageRoleAssistant

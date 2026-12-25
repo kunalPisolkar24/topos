@@ -46,18 +46,6 @@ func New(endpoint string, pool PoolConfig) (*Client, error) {
 	return &Client{client: driver.NewClient(opts)}, nil
 }
 
-func Connect(ctx context.Context, endpoint string, pool PoolConfig) (*Client, error) {
-	client, err := New(endpoint, pool)
-	if err != nil {
-		return nil, err
-	}
-	if err := client.Ping(ctx); err != nil {
-		_ = client.Disconnect(ctx)
-		return nil, fmt.Errorf("redis: ping: %w", err)
-	}
-	return client, nil
-}
-
 func clientOptions(endpoint string, pool PoolConfig) (*driver.Options, error) {
 	opts, err := driver.ParseURL(endpoint)
 	if err != nil {

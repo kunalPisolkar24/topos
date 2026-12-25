@@ -335,3 +335,137 @@ func TestCachedPostDeleteMarksMissing(t *testing.T) {
 		t.Errorf("repository Post calls = %d, want unchanged %d after delete", count, callsAfterDelete)
 	}
 }
+
+func TestCachedPostWriteErrorsPropagate(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	stored := storedPost()
+
+	createRepo := &fakePostRepository{create: func(_ context.Context, _ postmodels.Post) (postmodels.Post, error) {
+		return postmodels.Post{}, boom
+	}}
+	if _, err := newCachedPosts(createRepo, newFakeCacheStore()).Create(ctx, stored); !errors.Is(err, boom) {
+		t.Errorf("Create err = %v, want boom", err)
+	}
+
+	updateRepo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		update: func(_ context.Context, _, _ string, _ postsrepo.UpdateInput) (postmodels.Post, error) {
+			return postmodels.Post{}, boom
+		},
+	}
+	if _, err := newCachedPosts(updateRepo, newFakeCacheStore()).Update(ctx, stored.AuthorID, stored.ID, postsrepo.UpdateInput{}); !errors.Is(err, boom) {
+		t.Errorf("Update err = %v, want boom", err)
+	}
+
+	summaryRepo := &fakePostRepository{
+		post:       func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		setSummary: func(_ context.Context, _ string, _ postsrepo.SetSummaryInput) (bool, error) { return false, boom },
+	}
+	if _, err := newCachedPosts(summaryRepo, newFakeCacheStore()).SetSummary(ctx, stored.ID, postsrepo.SetSummaryInput{Summary: "s"}); !errors.Is(err, boom) {
+		t.Errorf("SetSummary err = %v, want boom", err)
+	}
+
+	deleteRepo := &fakePostRepository{
+		post:   func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		delete: func(_ context.Context, _, _ string) error { return boom },
+	}
+	if err := newCachedPosts(deleteRepo, newFakeCacheStore()).Delete(ctx, stored.AuthorID, stored.ID); !errors.Is(err, boom) {
+		t.Errorf("Delete err = %v, want boom", err)
+	}
+}
+
+func TestCachedPostListingsPropagateErrorsAndPassPagesThrough(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	stored := storedPost()
+
+	postsBoom := &fakePostRepository{posts: func(_ context.Context, _ postsrepo.ListInput) (postmodels.PostPage, error) {
+		return postmodels.PostPage{}, boom
+	}}
+	if _, err := newCachedPosts(postsBoom, newFakeCacheStore()).Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10}); !errors.Is(err, boom) {
+		t.Errorf("Posts err = %v, want boom", err)
+	}
+
+	authorBoom := &fakePostRepository{postsByAuthor: func(_ context.Context, _ postsrepo.AuthorInput) (postmodels.PostPage, error) {
+		return postmodels.PostPage{}, boom
+	}}
+	cachedAuthor := newCachedPosts(authorBoom, newFakeCacheStore())
+	if _, err := cachedAuthor.PostsByAuthor(ctx, postsrepo.AuthorInput{AuthorID: "author-1", Page: 1, Limit: 10}); !errors.Is(err, boom) {
+		t.Errorf("PostsByAuthor err = %v, want boom", err)
+	}
+	authorBoom.postsByAuthor = func(_ context.Context, in postsrepo.AuthorInput) (postmodels.PostPage, error) {
+		return postmodels.PostPage{Posts: []postmodels.Post{stored}, Page: in.Page}, nil
+	}
+	page, err := cachedAuthor.PostsByAuthor(ctx, postsrepo.AuthorInput{AuthorID: "author-1", Page: 2, Limit: 10})
+	if err != nil || page.Page != 2 || len(page.Posts) != 1 {
+		t.Errorf("PostsByAuthor page 2 = (%+v, %v), want the repository page passed through", page, err)
+	}
+
+	tagBoom := &fakePostRepository{postsByTag: func(_ context.Context, _ postsrepo.TagInput) (postmodels.PostPage, error) {
+		return postmodels.PostPage{}, boom
+	}}
+	cachedTag := newCachedPosts(tagBoom, newFakeCacheStore())
+	if _, err := cachedTag.PostsByTag(ctx, postsrepo.TagInput{Tag: "golang", Page: 1, Limit: 10}); !errors.Is(err, boom) {
+		t.Errorf("PostsByTag err = %v, want boom", err)
+	}
+	tagBoom.postsByTag = func(_ context.Context, in postsrepo.TagInput) (postmodels.PostPage, error) {
+		return postmodels.PostPage{Posts: []postmodels.Post{stored}, Page: in.Page}, nil
+	}
+	page, err = cachedTag.PostsByTag(ctx, postsrepo.TagInput{Tag: "golang", Page: 2, Limit: 10})
+	if err != nil || page.Page != 2 || len(page.Posts) != 1 {
+		t.Errorf("PostsByTag page 2 = (%+v, %v), want the repository page passed through", page, err)
+	}
+}
+
+func TestCachedPostsByIDsDelegates(t *testing.T) {
+	stored := storedPost()
+	repo := &fakePostRepository{postsByIDs: func(_ context.Context, ids []string) ([]postmodels.Post, error) {
+		if len(ids) != 1 || ids[0] != stored.ID {
+			return nil, errors.New("unexpected ids")
+		}
+		return []postmodels.Post{stored}, nil
+	}}
+	posts, err := newCachedPosts(repo, newFakeCacheStore()).PostsByIDs(context.Background(), []string{stored.ID})
+	if err != nil || len(posts) != 1 || posts[0].ID != stored.ID {
+		t.Errorf("PostsByIDs = (%+v, %v), want the stored post", posts, err)
+	}
+	if count := countCall(repo.calls, "PostsByIDs"); count != 1 {
+		t.Errorf("repository PostsByIDs calls = %d, want 1", count)
+	}
+}
+
+func TestCachedPostNormalizesNilTagsAndEmptyPage(t *testing.T) {
+	ctx := context.Background()
+	stored := storedPost()
+	stored.Tags = nil
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		posts: func(_ context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
+			return postmodels.PostPage{Page: in.Page}, nil
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("seed Post: %v", err)
+	}
+	post, err := cached.Post(ctx, stored.ID)
+	if err != nil {
+		t.Fatalf("Post from cache: %v", err)
+	}
+	if post.Tags == nil {
+		t.Error("cached post Tags = nil, want an empty slice")
+	}
+
+	if _, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10}); err != nil {
+		t.Fatalf("seed Posts: %v", err)
+	}
+	page, err := cached.Posts(ctx, postsrepo.ListInput{Page: 1, Limit: 10})
+	if err != nil {
+		t.Fatalf("Posts from cache: %v", err)
+	}
+	if page.Posts == nil {
+		t.Error("cached page Posts = nil, want an empty slice")
+	}
+}

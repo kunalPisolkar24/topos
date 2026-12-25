@@ -1,6 +1,7 @@
 package models_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -68,5 +69,19 @@ func TestPostInteractionValidate(t *testing.T) {
 				t.Errorf("Validate() = %v, want it to contain %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidationErrorFieldReason(t *testing.T) {
+	interaction := validInteraction()
+	interaction.UserID = "  "
+
+	var validationErr *interactionmodels.ValidationError
+	if !errors.As(interaction.Validate(), &validationErr) {
+		t.Fatal("Validate() error is not a *ValidationError")
+	}
+	field, reason := validationErr.FieldReason()
+	if field != "user_id" || reason != "must not be empty" {
+		t.Errorf("FieldReason() = (%q, %q), want the user_id refusal", field, reason)
 	}
 }

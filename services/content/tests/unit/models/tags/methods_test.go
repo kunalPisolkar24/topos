@@ -39,6 +39,22 @@ func TestDecodeCursorRejectsAMalformedCursor(t *testing.T) {
 	}
 }
 
+func TestDecodeCursorRejectsTrailingGarbage(t *testing.T) {
+	cursor, err := tagmodels.EncodeCursor("golang", "t1")
+	if err != nil {
+		t.Fatalf("EncodeCursor: %v", err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		t.Fatalf("decode cursor payload: %v", err)
+	}
+	tainted := base64.RawURLEncoding.EncodeToString(append(raw, []byte("x")...))
+
+	if _, err := tagmodels.DecodeCursor(tainted); err == nil {
+		t.Fatal("DecodeCursor with trailing garbage = nil error, want a failure")
+	}
+}
+
 func TestDecodeCursorRejectsAnIncompleteKey(t *testing.T) {
 	for name, payload := range map[string]string{
 		"missing name": `{"i":"t1"}`,

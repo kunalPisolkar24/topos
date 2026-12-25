@@ -640,7 +640,7 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 		t.Fatalf("repository.New: %v", err)
 	}
 
-	cacheClient, err := client.Connect(bootCtx, cfg.RedisEndpoint, client.PoolConfig{
+	cacheClient, err := client.New(cfg.RedisEndpoint, client.PoolConfig{
 		PoolSize:        cfg.RedisPoolSize,
 		MinIdleConns:    cfg.RedisMinIdleConns,
 		PoolTimeout:     cfg.RedisPoolTimeout,
@@ -650,7 +650,10 @@ func boot(t *testing.T, mongoURI, redisEndpoint string, createLimit, writeLimit 
 		ConnMaxIdleTime: cfg.RedisConnMaxIdleTime,
 	})
 	if err != nil {
-		t.Fatalf("client.Connect: %v", err)
+		t.Fatalf("client.New: %v", err)
+	}
+	if err := cacheClient.Ping(bootCtx); err != nil {
+		t.Fatalf("client.Ping: %v", err)
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 

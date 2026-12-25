@@ -117,7 +117,7 @@ func (r *InteractionStore) listStates(ctx context.Context, userID string, postID
 	if err != nil {
 		return nil, utils.Wrap("post interaction states", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 
 	interactions := make([]interactionmodels.PostInteraction, 0, len(postIDs))
 	if err := cursor.All(ctx, &interactions); err != nil {

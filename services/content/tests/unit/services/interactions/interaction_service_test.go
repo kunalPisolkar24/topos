@@ -56,8 +56,10 @@ func (f *fakeInteractionRepository) ListStates(ctx context.Context, userID strin
 }
 
 type fakeEventRepository struct {
-	appended []eventmodels.OutboxEvent
-	seqs     map[string]int64
+	appended    []eventmodels.OutboxEvent
+	seqs        map[string]int64
+	seqErr      error
+	seqOverride *int64
 }
 
 func (f *fakeEventRepository) Append(_ context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
@@ -66,6 +68,12 @@ func (f *fakeEventRepository) Append(_ context.Context, event eventmodels.Outbox
 }
 
 func (f *fakeEventRepository) NextSeq(_ context.Context, aggregateID string) (int64, error) {
+	if f.seqErr != nil {
+		return 0, f.seqErr
+	}
+	if f.seqOverride != nil {
+		return *f.seqOverride, nil
+	}
 	if f.seqs == nil {
 		f.seqs = map[string]int64{}
 	}
@@ -431,5 +439,21 @@ func TestViewAndLikeBothAppend(t *testing.T) {
 	}
 	if likePayload.Kind != interactionmodels.KindLike || events.appended[1].Seq != 2 {
 		t.Errorf("second event = %+v, want like seq 2", events.appended[1])
+	}
+}
+
+func TestRecordEventFailuresPropagate(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+
+	seqService := newInteractionServiceWithEvents(&fakeInteractionRepository{}, &fakeEventRepository{seqErr: boom})
+	if err := seqService.RecordView(ctx, "user-1", "post-1"); !errors.Is(err, boom) {
+		t.Errorf("RecordView seq failure = %v, want boom", err)
+	}
+
+	zeroSeq := int64(0)
+	eventService := newInteractionServiceWithEvents(&fakeInteractionRepository{}, &fakeEventRepository{seqOverride: &zeroSeq})
+	if err := eventService.RecordView(ctx, "user-1", "post-1"); err == nil {
+		t.Error("RecordView with a zero seq = nil error, want the event refusal")
 	}
 }

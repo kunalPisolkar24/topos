@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -389,5 +390,112 @@ func TestClaimValidation(t *testing.T) {
 	}
 	if _, err := repo.Claim(ctx, eventsrepo.ClaimInput{ClaimedBy: "relay-1"}); err == nil {
 		t.Error("Claim(zero lease) err = nil, want a validation refusal")
+	}
+}
+
+func TestAppendFillsDefaultsAndRejectsInvalidEvents(t *testing.T) {
+	repo, _ := newRepository(t)
+	ctx := support.TestContext(t)
+	now := time.Now().Add(-time.Minute)
+
+	seq, err := repo.NextSeq(ctx, "post-defaults")
+	if err != nil {
+		t.Fatalf("NextSeq: %v", err)
+	}
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-defaults", now), uuid.NewString(), seq, now)
+	if err != nil {
+		t.Fatalf("NewPostEvent: %v", err)
+	}
+	event.ID = ""
+	event.CreatedAt = time.Time{}
+	event.NextAttemptAt = time.Time{}
+	stored, err := repo.Append(ctx, event)
+	if err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	if stored.ID == "" || stored.CreatedAt.IsZero() || stored.NextAttemptAt.IsZero() {
+		t.Errorf("Append defaults = (id %q, created %v, next %v), want all filled", stored.ID, stored.CreatedAt, stored.NextAttemptAt)
+	}
+
+	invalid, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-defaults", now), uuid.NewString(), seq, now)
+	if err != nil {
+		t.Fatalf("NewPostEvent: %v", err)
+	}
+	invalid.Seq = 0
+	if _, err := repo.Append(ctx, invalid); err == nil {
+		t.Error("Append(zero seq) err = nil, want the validation refusal")
+	}
+}
+
+func TestNextSeqRejectsEmptyAggregate(t *testing.T) {
+	repo, _ := newRepository(t)
+	if _, err := repo.NextSeq(support.TestContext(t), "  "); err == nil {
+		t.Error("NextSeq(blank aggregate) err = nil, want a validation refusal")
+	}
+}
+
+func TestClaimNormalizesLimitBounds(t *testing.T) {
+	repo, _ := newRepository(t)
+	ctx := support.TestContext(t)
+	at := time.Now().Add(-time.Minute)
+	insertEvent(t, repo, "post-limit-a", at)
+	insertEvent(t, repo, "post-limit-b", at)
+
+	claimed, err := repo.Claim(ctx, eventsrepo.ClaimInput{ClaimedBy: "relay-1", Lease: time.Minute, Limit: 0})
+	if err != nil {
+		t.Fatalf("Claim(zero limit): %v", err)
+	}
+	if len(claimed) != 2 {
+		t.Fatalf("Claim(zero limit) claimed %d events, want both pending events", len(claimed))
+	}
+
+	insertEvent(t, repo, "post-limit-c", at)
+	claimed, err = repo.Claim(ctx, eventsrepo.ClaimInput{ClaimedBy: "relay-1", Lease: time.Minute, Limit: eventsrepo.MaxClaimLimit + 100})
+	if err != nil {
+		t.Fatalf("Claim(oversized limit): %v", err)
+	}
+	if len(claimed) != 1 {
+		t.Fatalf("Claim(oversized limit) claimed %d events, want the one pending event", len(claimed))
+	}
+}
+
+func TestUnknownOutboxEventReportsNotFound(t *testing.T) {
+	repo, _ := newRepository(t)
+	ctx := support.TestContext(t)
+
+	if _, err := repo.Event(ctx, "missing-event"); !errors.Is(err, models.ErrNotFound) {
+		t.Errorf("Event(missing) err = %v, want ErrNotFound", err)
+	}
+	if err := repo.MarkPublished(ctx, "missing-event", "relay-1"); !errors.Is(err, models.ErrConflict) {
+		t.Errorf("MarkPublished(missing) err = %v, want the stale-claim conflict", err)
+	}
+	if err := repo.MarkFailed(ctx, "missing-event", "relay-1", errors.New("boom")); err == nil {
+		t.Error("MarkFailed(missing) err = nil, want a failure")
+	}
+	if err := repo.ResetForReplay(ctx, "missing-event"); !errors.Is(err, models.ErrNotFound) {
+		t.Errorf("ResetForReplay(missing) err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestCancelledContextSurfacesWrapErrors(t *testing.T) {
+	repo, database := newRepository(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-cancelled", time.Now()), uuid.NewString(), 1, time.Now())
+	if err != nil {
+		t.Fatalf("NewPostEvent: %v", err)
+	}
+	if _, err := repo.Append(ctx, event); err == nil {
+		t.Error("Append with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.NextSeq(ctx, "post-cancelled"); err == nil {
+		t.Error("NextSeq with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.Claim(ctx, eventsrepo.ClaimInput{ClaimedBy: "relay-1", Lease: time.Minute, Limit: 1}); err == nil {
+		t.Error("Claim with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repository.New(ctx, support.ConnectMongo(t, database).Database(), observability.NullTelemetry{}); err == nil {
+		t.Error("repository.New with a cancelled context = nil error, want a failure")
 	}
 }

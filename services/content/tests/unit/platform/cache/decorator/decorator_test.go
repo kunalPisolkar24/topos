@@ -202,3 +202,68 @@ func TestReadThroughNegativeShortCircuit(t *testing.T) {
 		t.Fatal("fetch ran despite negative marker")
 	}
 }
+
+func TestReadThroughFetchErrorMarksMissingWhenAsked(t *testing.T) {
+	ctx := context.Background()
+	base := testBase(newFakeStore(), observability.NullTelemetry{})
+	boom := errors.New("fetch boom")
+
+	_, err := decorator.ReadThrough(ctx, &base, "user:2", errors.New("not found"),
+		func(context.Context) (string, bool) { return "", false },
+		func(context.Context) (string, error) { return "", boom },
+		func(context.Context, string) {},
+		func(error) bool { return true },
+	)
+	if !errors.Is(err, boom) {
+		t.Fatalf("ReadThrough err = %v, want boom", err)
+	}
+	if !base.Missing(ctx, "user:2") {
+		t.Fatal("Missing = false after a markable fetch error, want the negative marker set")
+	}
+}
+
+func TestReadThroughRechecksCacheAndMarkerInsideLock(t *testing.T) {
+	ctx := context.Background()
+
+	base := testBase(newFakeStore(), observability.NullTelemetry{})
+	checks := 0
+	fetched := false
+	value, err := decorator.ReadThrough(ctx, &base, "user:3", errors.New("not found"),
+		func(context.Context) (string, bool) {
+			checks++
+			if checks == 2 {
+				return "filled", true
+			}
+			return "", false
+		},
+		func(context.Context) (string, error) { fetched = true; return "fetched", nil },
+		func(context.Context, string) {},
+		func(error) bool { return false },
+	)
+	if err != nil || value != "filled" {
+		t.Fatalf("ReadThrough = (%q, %v), want the value filled by the lock winner", value, err)
+	}
+	if fetched {
+		t.Fatal("fetch ran despite the in-lock cache hit")
+	}
+
+	base = testBase(newFakeStore(), observability.NullTelemetry{})
+	recheckBase := &base
+	missErr := errors.New("not found")
+	checks = 0
+	_, err = decorator.ReadThrough(ctx, &base, "user:4", missErr,
+		func(context.Context) (string, bool) {
+			checks++
+			if checks == 1 {
+				recheckBase.MarkMissing(ctx, "user:4")
+			}
+			return "", false
+		},
+		func(context.Context) (string, error) { return "fetched", nil },
+		func(context.Context, string) {},
+		func(error) bool { return false },
+	)
+	if !errors.Is(err, missErr) {
+		t.Fatalf("ReadThrough err = %v, want missErr from the in-lock marker recheck", err)
+	}
+}

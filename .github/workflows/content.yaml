@@ -1,0 +1,156 @@
+name: Content
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/content/**"
+      - ".github/workflows/content.yaml"
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/content/**"
+      - ".github/workflows/content.yaml"
+
+env:
+  DOCKER_IMAGE_NAME: kunalpisolkar/topos-content
+  SERVICE_PATH: ./services/content
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-assurance:
+    name: Run Tests & Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache-dependency-path: ${{ env.SERVICE_PATH }}/go.sum
+
+      - name: Install Dependencies
+        run: go mod download
+
+      - name: Verify Code
+        run: go vet ./...
+
+      - name: Install lint tools (pinned, see mk/lint.mk)
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          go install golang.org/x/tools/cmd/deadcode@v0.54.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Run lint
+        run: make lint
+
+      - name: Run deadcode check
+        run: make deadcode
+
+      - name: Run Race Detector
+        run: make test-race
+
+      - name: Run Tests & Enforce Coverage
+        run: make coverage-check
+
+  load-test-smoke:
+    name: Run Smoke Load Test
+    needs: quality-assurance
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Create the service env file
+        run: make env
+
+      - name: Load rig env file
+        run: make load-env
+
+      - name: Start the datastores
+        run: |
+          make db-up
+          make cache-up
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for the smoke rig
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ env.SERVICE_PATH }}
+          file: ${{ env.SERVICE_PATH }}/Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ env.DOCKER_IMAGE_NAME }}:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run smoke scenario (service + k6 containers)
+        run: |
+          docker compose -f infra/compose/compose.load.yml -f infra/compose/compose.ci.yml \
+            run --rm k6 run /load/scenarios/smoke.js
+
+      - name: Tear down the rig
+        if: always()
+        run: docker compose -f infra/compose/compose.load.yml -f infra/compose/compose.ci.yml down -v --remove-orphans
+
+  build-and-push:
+    name: Build & Push Docker Image
+    needs: [quality-assurance, load-test-smoke]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ env.SERVICE_PATH }}
+          file: ${{ env.SERVICE_PATH }}/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache,mode=max

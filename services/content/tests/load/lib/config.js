@@ -109,7 +109,7 @@ export function getRuntimeConfig() {
     if (!apiKey) {
       throw new Error("API_KEY must name the key the target booted with");
     }
-    const apiUrl = (__ENV.API_URL || "http://chats:8091").trim().replace(/\/+$/, "");
+    const apiUrl = (__ENV.API_URL || "http://content:8091").trim().replace(/\/+$/, "");
     cachedRuntimeConfig = {
       baseUrl: /^https?:\/\//i.test(apiUrl) ? apiUrl : `http://${apiUrl}`,
       apiKey,

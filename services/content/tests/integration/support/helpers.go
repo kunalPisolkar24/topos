@@ -41,7 +41,7 @@ func ConnectMongo(t testing.TB, database string) *db.Client {
 func IndexNames(t testing.TB, database, collection string) map[string]bool {
 	t.Helper()
 	cursor := listIndexes(t, database, collection)
-	defer cursor.Close(context.Background())
+	defer func() { _ = cursor.Close(context.Background()) }()
 
 	names := make(map[string]bool)
 	for cursor.Next(context.Background()) {
@@ -62,7 +62,7 @@ func IndexNames(t testing.TB, database, collection string) map[string]bool {
 func IndexKeys(t testing.TB, database, collection string) map[string]bool {
 	t.Helper()
 	cursor := listIndexes(t, database, collection)
-	defer cursor.Close(context.Background())
+	defer func() { _ = cursor.Close(context.Background()) }()
 
 	keys := make(map[string]bool)
 	for cursor.Next(context.Background()) {

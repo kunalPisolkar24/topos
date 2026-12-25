@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -156,6 +157,14 @@ func TestChatsListsNewestFirst(t *testing.T) {
 	}
 	if limited[0].ID != newest.ID {
 		t.Errorf("limited summary 0 = %q, want %q", limited[0].ID, newest.ID)
+	}
+
+	clamped, _, err := repo.Chats(support.TestContext(t), chatrepo.ListChatsInput{OwnerID: ownerID, Limit: chatmodels.MaxChatsLimit + 100})
+	if err != nil {
+		t.Fatalf("Chats oversized limit: %v", err)
+	}
+	if len(clamped) != 3 {
+		t.Errorf("clamped summaries = %d, want all 3 under the cap", len(clamped))
 	}
 }
 
@@ -687,6 +696,16 @@ func TestChatHistoryRejectsAForeignCursor(t *testing.T) {
 
 	_, _, err = repo.ChatHistory(support.TestContext(t), chatrepo.ChatHistoryInput{OwnerID: ownerID, ChatID: second.ID, Cursor: cursor, Limit: 10})
 	assertErrorIs(t, err, models.ErrInvalidCursor)
+}
+
+func TestCreateChatCancelledContextSurfacesWrap(t *testing.T) {
+	repo := newRepository(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := repo.CreateChat(ctx, owner(), "never-stored"); err == nil {
+		t.Error("CreateChat with a cancelled context = nil error, want a failure")
+	}
 }
 
 func TestChatHistoryRejectsAnotherOwner(t *testing.T) {

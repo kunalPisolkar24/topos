@@ -643,3 +643,22 @@ func TestACacheInvalidationFaultIsAbsorbed(t *testing.T) {
 		t.Fatalf("DeleteChat: %v", err)
 	}
 }
+
+func TestListChatsNormalizesAnEmptyCachedPage(t *testing.T) {
+	repo := &fakeRepository{}
+	service := newService(repo, newFakeCache())
+
+	if _, err := service.ListChats(context.Background(), "owner-1", "", 10); err != nil {
+		t.Fatalf("ListChats: %v", err)
+	}
+	page, err := service.ListChats(context.Background(), "owner-1", "", 10)
+	if err != nil {
+		t.Fatalf("ListChats cached: %v", err)
+	}
+	if page.Chats == nil {
+		t.Error("cached page Chats = nil, want an empty slice")
+	}
+	if calls := countOf(repo.calls, "Chats"); calls != 1 {
+		t.Errorf("list reads = %d, want 1; the second call came from the cache", calls)
+	}
+}

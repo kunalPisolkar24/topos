@@ -34,14 +34,17 @@ func TestNewSelectsClusterClientForRedissScheme(t *testing.T) {
 	}
 }
 
-func TestConnectFailsLoudOnUnreachableRediss(t *testing.T) {
+func TestPingFailsLoudOnUnreachableRediss(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	conn, err := client.Connect(ctx, "rediss://127.0.0.1:1", client.PoolConfig{})
-	if err == nil {
+	conn, err := client.New("rediss://127.0.0.1:1", client.PoolConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := conn.Ping(ctx); err == nil {
 		_ = conn.Disconnect(context.Background())
-		t.Fatal("Connect = nil error, want a failure against a closed port")
+		t.Fatal("Ping = nil error, want a failure against a closed port")
 	}
 }
 

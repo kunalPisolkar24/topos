@@ -1,6 +1,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -211,5 +212,45 @@ func TestListStatesFoldsKinds(t *testing.T) {
 	}
 	if len(states) != 0 {
 		t.Errorf("empty states = %v, want none", states)
+	}
+}
+
+func TestRecordIDCollisionWithAnotherTripleDoesNotSettle(t *testing.T) {
+	repo := newRepository(t)
+	ctx := support.TestContext(t)
+	post := postID()
+	id := uuid.NewString()
+	record(t, repo, interactionmodels.PostInteraction{
+		ID:     id,
+		UserID: userID(),
+		PostID: post,
+		Kind:   interactionmodels.KindLike,
+	})
+
+	_, err := repo.Record(ctx, interactionmodels.PostInteraction{
+		ID:     id,
+		UserID: userID(),
+		PostID: post,
+		Kind:   interactionmodels.KindLike,
+	})
+	if err == nil {
+		t.Fatal("Record with an id owned by another triple = nil error, want the unsettled write refusal")
+	}
+}
+
+func TestCancelledContextSurfacesWrapErrors(t *testing.T) {
+	repo := newRepository(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := repo.Record(ctx, interactionmodels.PostInteraction{
+		UserID: userID(),
+		PostID: postID(),
+		Kind:   interactionmodels.KindLike,
+	}); err == nil {
+		t.Error("Record with a cancelled context = nil error, want a failure")
+	}
+	if _, err := repo.ListStates(ctx, userID(), []string{postID()}); err == nil {
+		t.Error("ListStates with a cancelled context = nil error, want a failure")
 	}
 }

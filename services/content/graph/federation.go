@@ -221,93 +221,54 @@ func (ec *executionContext) resolveManyEntities(
 
 func entityResolverNameForChat(ctx context.Context, rep EntityRepresentation) (string, error) {
 	entityResolverErrs := []error{}
-	for {
-		var (
-			m   EntityRepresentation
-			val any
-			ok  bool
-		)
-		_ = val
-		allNull := true
-		m = rep
-		val, ok = m["id"]
-		if !ok {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to missing Key Field \"id\" for Chat", ErrTypeNotFound))
-			break
-		}
-		if allNull {
-			allNull = val == nil
-		}
-		if allNull {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to all null value KeyFields for Chat", ErrTypeNotFound))
-			break
-		}
-		return "findChatByID", nil
+	val, ok := rep["id"]
+	if !ok {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to missing Key Field \"id\" for Chat", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for Chat due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
 	}
-	return "", fmt.Errorf("%w for Chat due to %v", ErrTypeNotFound,
-		errors.Join(entityResolverErrs...).Error())
+	if val == nil {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to all null value KeyFields for Chat", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for Chat due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
+	}
+	return "findChatByID", nil
 }
 
 func entityResolverNameForPost(ctx context.Context, rep EntityRepresentation) (string, error) {
 	entityResolverErrs := []error{}
-	for {
-		var (
-			m   EntityRepresentation
-			val any
-			ok  bool
-		)
-		_ = val
-		allNull := true
-		m = rep
-		val, ok = m["id"]
-		if !ok {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to missing Key Field \"id\" for Post", ErrTypeNotFound))
-			break
-		}
-		if allNull {
-			allNull = val == nil
-		}
-		if allNull {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to all null value KeyFields for Post", ErrTypeNotFound))
-			break
-		}
-		return "findPostByID", nil
+	val, ok := rep["id"]
+	if !ok {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to missing Key Field \"id\" for Post", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for Post due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
 	}
-	return "", fmt.Errorf("%w for Post due to %v", ErrTypeNotFound,
-		errors.Join(entityResolverErrs...).Error())
+	if val == nil {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to all null value KeyFields for Post", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for Post due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
+	}
+	return "findPostByID", nil
 }
 
 func entityResolverNameForUser(ctx context.Context, rep EntityRepresentation) (string, error) {
 	entityResolverErrs := []error{}
-	for {
-		var (
-			m   EntityRepresentation
-			val any
-			ok  bool
-		)
-		_ = val
-		allNull := true
-		m = rep
-		val, ok = m["id"]
-		if !ok {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to missing Key Field \"id\" for User", ErrTypeNotFound))
-			break
-		}
-		if allNull {
-			allNull = val == nil
-		}
-		if allNull {
-			entityResolverErrs = append(entityResolverErrs,
-				fmt.Errorf("%w due to all null value KeyFields for User", ErrTypeNotFound))
-			break
-		}
-		return "findUserByID", nil
+	val, ok := rep["id"]
+	if !ok {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to missing Key Field \"id\" for User", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for User due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
 	}
-	return "", fmt.Errorf("%w for User due to %v", ErrTypeNotFound,
-		errors.Join(entityResolverErrs...).Error())
+	if val == nil {
+		entityResolverErrs = append(entityResolverErrs,
+			fmt.Errorf("%w due to all null value KeyFields for User", ErrTypeNotFound))
+		return "", fmt.Errorf("%w for User due to %v", ErrTypeNotFound,
+			errors.Join(entityResolverErrs...).Error())
+	}
+	return "findUserByID", nil
 }

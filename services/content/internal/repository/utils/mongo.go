@@ -41,7 +41,7 @@ func FindPageSorted[T any](ctx context.Context, coll *driver.Collection, filter 
 	if err != nil {
 		return nil, "", Wrap(op, err)
 	}
-	defer find.Close(ctx)
+	defer func() { _ = find.Close(ctx) }()
 
 	items := make([]T, 0, limit)
 	if err := find.All(ctx, &items); err != nil {

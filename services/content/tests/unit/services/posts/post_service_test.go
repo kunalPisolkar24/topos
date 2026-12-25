@@ -179,9 +179,11 @@ func tickClock() func() time.Time {
 }
 
 type fakeEventRepository struct {
-	appendFn func(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error)
-	appended []eventmodels.OutboxEvent
-	seqs     map[string]int64
+	appendFn    func(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error)
+	appended    []eventmodels.OutboxEvent
+	seqs        map[string]int64
+	seqErr      error
+	seqOverride *int64
 }
 
 func (f *fakeEventRepository) Append(ctx context.Context, event eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
@@ -193,6 +195,12 @@ func (f *fakeEventRepository) Append(ctx context.Context, event eventmodels.Outb
 }
 
 func (f *fakeEventRepository) NextSeq(_ context.Context, aggregateID string) (int64, error) {
+	if f.seqErr != nil {
+		return 0, f.seqErr
+	}
+	if f.seqOverride != nil {
+		return *f.seqOverride, nil
+	}
 	if f.seqs == nil {
 		f.seqs = map[string]int64{}
 	}
@@ -729,5 +737,114 @@ func TestSetSummaryAppendsOnlyWhenApplied(t *testing.T) {
 	}
 	if len(noopEvents.appended) != 0 {
 		t.Errorf("appended events = %+v, want none on a no-op redelivery", noopEvents.appended)
+	}
+}
+
+func TestUpdatePostErrorPaths(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	existing := storedPost()
+	newService := func(events *fakeEventRepository, posts *fakePostRepository) postservice.PostService {
+		if posts.post == nil {
+			posts.post = func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil }
+		}
+		return newPostServiceWithEvents(posts, &fakeTagRepository{}, events)
+	}
+
+	if _, err := newService(&fakeEventRepository{}, &fakePostRepository{}).UpdatePost(ctx, "author-1", "  ", postservice.UpdatePostInput{}); err == nil {
+		t.Error("UpdatePost with a blank id = nil error, want a validation refusal")
+	}
+	if _, err := newService(&fakeEventRepository{}, &fakePostRepository{}).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Title: strPtr("   ")}); err == nil {
+		t.Error("UpdatePost with a blank title = nil error, want a validation refusal")
+	}
+	if _, err := newService(&fakeEventRepository{}, &fakePostRepository{}).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Body: strPtr("   ")}); err == nil {
+		t.Error("UpdatePost with a blank body = nil error, want a validation refusal")
+	}
+	longTag := strings.Repeat("a", tagmodels.MaxTagLen+1)
+	if _, err := newService(&fakeEventRepository{}, &fakePostRepository{}).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Tags: []string{longTag}}); err == nil {
+		t.Error("UpdatePost with an oversized tag = nil error, want a validation refusal")
+	}
+
+	updateBoom := &fakePostRepository{update: func(_ context.Context, _, _ string, _ postsrepo.UpdateInput) (postmodels.Post, error) {
+		return postmodels.Post{}, boom
+	}}
+	if _, err := newService(&fakeEventRepository{}, updateBoom).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Title: strPtr("New")}); !errors.Is(err, boom) {
+		t.Errorf("UpdatePost repo failure = %v, want boom", err)
+	}
+
+	appendBoom := &fakeEventRepository{appendFn: func(_ context.Context, _ eventmodels.OutboxEvent) (eventmodels.OutboxEvent, error) {
+		return eventmodels.OutboxEvent{}, boom
+	}}
+	appendPosts := &fakePostRepository{update: func(_ context.Context, _, _ string, _ postsrepo.UpdateInput) (postmodels.Post, error) {
+		return existing, nil
+	}}
+	if _, err := newService(appendBoom, appendPosts).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Title: strPtr("New")}); !errors.Is(err, boom) {
+		t.Errorf("UpdatePost append failure = %v, want boom", err)
+	}
+
+	seqBoom := &fakeEventRepository{seqErr: boom}
+	if _, err := newService(seqBoom, appendPosts).UpdatePost(ctx, "author-1", "post-1", postservice.UpdatePostInput{Title: strPtr("New")}); !errors.Is(err, boom) {
+		t.Errorf("UpdatePost seq failure = %v, want boom", err)
+	}
+}
+
+func TestDeletePostErrorPaths(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	existing := storedPost()
+	newService := func(events *fakeEventRepository, posts *fakePostRepository) postservice.PostService {
+		if posts.post == nil {
+			posts.post = func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil }
+		}
+		return newPostServiceWithEvents(posts, &fakeTagRepository{}, events)
+	}
+
+	if err := newService(&fakeEventRepository{}, &fakePostRepository{}).DeletePost(ctx, "author-1", " "); err == nil {
+		t.Error("DeletePost with a blank id = nil error, want a validation refusal")
+	}
+
+	fetchBoom := &fakePostRepository{post: func(_ context.Context, _ string) (postmodels.Post, error) { return postmodels.Post{}, boom }}
+	if err := newService(&fakeEventRepository{}, fetchBoom).DeletePost(ctx, "author-1", "post-1"); !errors.Is(err, boom) {
+		t.Errorf("DeletePost fetch failure = %v, want boom", err)
+	}
+
+	deleteBoom := &fakePostRepository{delete: func(_ context.Context, _, _ string) error { return boom }}
+	if err := newService(&fakeEventRepository{}, deleteBoom).DeletePost(ctx, "author-1", "post-1"); !errors.Is(err, boom) {
+		t.Errorf("DeletePost delete failure = %v, want boom", err)
+	}
+
+	if err := newService(&fakeEventRepository{seqErr: boom}, &fakePostRepository{}).DeletePost(ctx, "author-1", "post-1"); !errors.Is(err, boom) {
+		t.Errorf("DeletePost seq failure = %v, want boom", err)
+	}
+
+	zeroSeq := int64(0)
+	if err := newService(&fakeEventRepository{seqOverride: &zeroSeq}, &fakePostRepository{}).DeletePost(ctx, "author-1", "post-1"); err == nil {
+		t.Error("DeletePost with a zero seq = nil error, want the tombstone refusal")
+	}
+}
+
+func TestSetSummaryErrorPaths(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	existing := storedPost()
+	newService := func(posts *fakePostRepository) postservice.PostService {
+		if posts.post == nil {
+			posts.post = func(_ context.Context, _ string) (postmodels.Post, error) { return existing, nil }
+		}
+		return newPostServiceWithEvents(posts, &fakeTagRepository{}, &fakeEventRepository{})
+	}
+
+	if _, err := newService(&fakePostRepository{}).SetSummary(ctx, " ", postservice.SetSummaryInput{Summary: "s"}); err == nil {
+		t.Error("SetSummary with a blank id = nil error, want a validation refusal")
+	}
+
+	fetchBoom := &fakePostRepository{post: func(_ context.Context, _ string) (postmodels.Post, error) { return postmodels.Post{}, boom }}
+	if _, err := newService(fetchBoom).SetSummary(ctx, "post-1", postservice.SetSummaryInput{Summary: "s"}); !errors.Is(err, boom) {
+		t.Errorf("SetSummary fetch failure = %v, want boom", err)
+	}
+
+	setBoom := &fakePostRepository{setSummary: func(_ context.Context, _ string, _ postsrepo.SetSummaryInput) (bool, error) { return false, boom }}
+	if _, err := newService(setBoom).SetSummary(ctx, "post-1", postservice.SetSummaryInput{Summary: "s"}); !errors.Is(err, boom) {
+		t.Errorf("SetSummary store failure = %v, want boom", err)
 	}
 }

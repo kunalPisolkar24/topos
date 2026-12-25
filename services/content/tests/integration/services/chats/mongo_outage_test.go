@@ -48,9 +48,12 @@ func TestMongoOutageKeepsCachedReadsAndFailsWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repository.New: %v", err)
 	}
-	cacheClient, err := client.Connect(ctx, support.Redis(t).Endpoint, client.PoolConfig{})
+	cacheClient, err := client.New(support.Redis(t).Endpoint, client.PoolConfig{})
 	if err != nil {
-		t.Fatalf("client.Connect: %v", err)
+		t.Fatalf("client.New: %v", err)
+	}
+	if err := cacheClient.Ping(ctx); err != nil {
+		t.Fatalf("client.Ping: %v", err)
 	}
 	t.Cleanup(func() { _ = cacheClient.Disconnect(context.Background()) })
 

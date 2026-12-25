@@ -188,3 +188,13 @@ func TestTheProbesServe(t *testing.T) {
 		}
 	}
 }
+
+func TestNewWithEmptyDependenciesDefaultsLoggerAndTelemetry(t *testing.T) {
+	engine := router.New(router.Dependencies{})
+
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/health", nil))
+	if recorder.Code != http.StatusOK {
+		t.Errorf("GET /api/v1/health = %d, want %d with empty dependencies", recorder.Code, http.StatusOK)
+	}
+}

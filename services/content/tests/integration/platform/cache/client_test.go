@@ -15,7 +15,7 @@ func TestMain(m *testing.M) {
 	support.Main(m)
 }
 
-func TestConnectPingsAndDisconnects(t *testing.T) {
+func TestNewPingsAndDisconnects(t *testing.T) {
 	conn := connectContainer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -28,14 +28,17 @@ func TestConnectPingsAndDisconnects(t *testing.T) {
 	}
 }
 
-func TestConnectFailsLoudOnUnreachable(t *testing.T) {
+func TestPingFailsLoudOnUnreachable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	conn, err := client.Connect(ctx, "redis://127.0.0.1:1", client.PoolConfig{})
-	if err == nil {
+	conn, err := client.New("redis://127.0.0.1:1", client.PoolConfig{})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := conn.Ping(ctx); err == nil {
 		_ = conn.Disconnect(context.Background())
-		t.Fatal("Connect = nil error, want a failure against a closed port")
+		t.Fatal("Ping = nil error, want a failure against a closed port")
 	}
 }
 
@@ -44,9 +47,12 @@ func connectContainer(t *testing.T) *client.Client {
 	endpoint := support.Redis(t).Endpoint
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	conn, err := client.Connect(ctx, endpoint, client.PoolConfig{})
+	conn, err := client.New(endpoint, client.PoolConfig{})
 	if err != nil {
-		t.Fatalf("Connect: %v", err)
+		t.Fatalf("New: %v", err)
+	}
+	if err := conn.Ping(ctx); err != nil {
+		t.Fatalf("Ping: %v", err)
 	}
 	t.Cleanup(func() {
 		disCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

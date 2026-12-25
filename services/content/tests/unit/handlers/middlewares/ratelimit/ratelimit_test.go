@@ -92,3 +92,16 @@ func TestIdentityFallsBackToTheClientIP(t *testing.T) {
 		t.Errorf("forwarded and peer identities collided: %q", identity)
 	}
 }
+
+func TestRefusalErrorAndUnwrap(t *testing.T) {
+	refusal := &ratelimit.Refusal{Scope: ratelimit.ScopeCreate}
+	if refusal.Error() != "rate limit exceeded" {
+		t.Errorf("Error() = %q, want the rate limit message", refusal.Error())
+	}
+	if refusal.Unwrap() == nil || refusal.Unwrap().Error() != refusal.Error() {
+		t.Errorf("Unwrap() = %v, want the refusal's own message", refusal.Unwrap())
+	}
+	if !errors.Is(refusal, refusal.Unwrap()) {
+		t.Error("errors.Is(refusal, refusal.Unwrap()) = false, want true")
+	}
+}

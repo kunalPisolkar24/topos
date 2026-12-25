@@ -208,7 +208,7 @@ func (r *PostStore) list(ctx context.Context, filter bson.M, page, limit int) (p
 	if err != nil {
 		return postmodels.PostPage{}, utils.Wrap("posts", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 
 	posts := make([]postmodels.Post, 0, limit)
 	if err := cursor.All(ctx, &posts); err != nil {
@@ -242,7 +242,7 @@ func (r *PostStore) postsByIDs(ctx context.Context, ids []string) ([]postmodels.
 	if err != nil {
 		return nil, utils.Wrap("posts by ids", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 
 	posts := make([]postmodels.Post, 0, len(ids))
 	if err := cursor.All(ctx, &posts); err != nil {

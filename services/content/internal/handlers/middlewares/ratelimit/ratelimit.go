@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
 	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
@@ -53,18 +52,6 @@ func (r *RateLimiter) Check(ctx context.Context, scope Scope, identity string) e
 		return &Refusal{Scope: scope, Decision: decision}
 	}
 	return nil
-}
-
-func (r *RateLimiter) GinMiddleware(scope Scope) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		identity := Identity(c.Request.Context(), c.Request.Header, c.Request.RemoteAddr)
-		if err := r.Check(c.Request.Context(), scope, identity); err != nil {
-			WriteRefusal(c.Writer, err)
-			c.Abort()
-			return
-		}
-		c.Next()
-	}
 }
 
 func Identity(ctx context.Context, header http.Header, peerAddr string) string {

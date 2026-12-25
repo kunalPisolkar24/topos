@@ -133,6 +133,8 @@ func TestTheWiredServiceExportsTheFrozenInstruments(t *testing.T) {
 
 	tel.RecordRPC("Query.chat", observability.RPCStatusOK, 12*time.Millisecond)
 	tel.RecordRPC("Mutation.deleteChat", observability.RPCStatus("not_found"), 4*time.Millisecond)
+	tel.RecordRPC("/content.PostService/GetPost", observability.RPCStatusOK, time.Millisecond)
+	tel.RecordRPC("plainprocedure", observability.RPCStatusOK, time.Millisecond)
 	tel.RecordCacheOp(observability.CacheOperationChat, observability.CacheHit, time.Millisecond)
 	tel.RecordDatastoreOp(observability.DatastoreOperationChat, observability.DatastoreNotFound, 3*time.Millisecond)
 	tel.RecordRateLimitRefusal("create")
@@ -195,6 +197,12 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	end(observability.RPCStatusOK)
 	_, failed := tel.TrackRPC(context.Background(), "Mutation.deleteChat")
 	failed(observability.RPCStatus("not_found"))
+	_, slashEnd := tel.TrackRPC(context.Background(), "/content.PostService/GetPost")
+	slashEnd(observability.RPCStatusOK)
+	_, plainEnd := tel.TrackRPC(context.Background(), "HealthCheck")
+	plainEnd(observability.RPCStatusOK)
+	_, restEnd := tel.TrackRPC(context.Background(), "REST./api/v1/health")
+	restEnd(observability.RPCStatusOK)
 
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -203,14 +211,39 @@ func TestTheProcedureSpanCarriesTheRPCConventions(t *testing.T) {
 	}
 
 	spans := exportedSpans(t, receiver.payloads("/v1/traces"))
-	var served, failedSpan *spanRecord
+	var served, failedSpan, slashSpan, plainSpan, restSpan *spanRecord
 	for index := range spans {
 		switch spans[index].name {
 		case "Query.chat":
 			served = &spans[index]
 		case "Mutation.deleteChat":
 			failedSpan = &spans[index]
+		case "content.PostService/GetPost":
+			slashSpan = &spans[index]
+		case "HealthCheck":
+			plainSpan = &spans[index]
+		case "REST./api/v1/health":
+			restSpan = &spans[index]
 		}
+	}
+	if slashSpan == nil {
+		t.Fatal("the export carries no slash-shaped span")
+	}
+	if slashSpan.attributes["rpc.service"] != "content.PostService" || slashSpan.attributes["rpc.method"] != "GetPost" {
+		t.Errorf("slash span conventions = (%q, %q), want (content.PostService, GetPost)",
+			slashSpan.attributes["rpc.service"], slashSpan.attributes["rpc.method"])
+	}
+	if plainSpan == nil {
+		t.Fatal("the export carries no plain-procedure span")
+	}
+	if plainSpan.attributes["rpc.service"] != "" {
+		t.Errorf("plain span rpc.service = %q, want empty", plainSpan.attributes["rpc.service"])
+	}
+	if restSpan == nil {
+		t.Fatal("the export carries no REST span")
+	}
+	if restSpan.attributes["rpc.system"] != "rest" {
+		t.Errorf("REST span rpc.system = %q, want rest", restSpan.attributes["rpc.system"])
 	}
 	if served == nil {
 		t.Fatal("the export carries no GetChat span")

@@ -107,7 +107,7 @@ func (r *EventStore) claim(ctx context.Context, in ClaimInput) ([]eventmodels.Ou
 	if err != nil {
 		return nil, utils.Wrap("claim outbox events", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 	var candidates []eventmodels.OutboxEvent
 	if err := cursor.All(ctx, &candidates); err != nil {
 		return nil, utils.Wrap("claim outbox events", err)
