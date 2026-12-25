@@ -153,15 +153,15 @@ func TestWiredBootPushesAllSignals(t *testing.T) {
 		t.Fatalf("route status = %d", res.Code)
 	}
 
-	ctx, end := tel.TrackJob(context.Background(), "payment-sweep")
+	ctx, end := tel.TrackJob(context.Background(), "session-cleanup")
 	if ctx == nil || end == nil {
 		t.Fatal("TrackJob returned nils")
 	}
 	end()
-	tel.RecordJob("payment-sweep", observability.JobError, 12*time.Millisecond)
-	tel.RecordFailure("payment-sweep", observability.FailureAPICall)
+	tel.RecordJob("session-cleanup", observability.JobError, 12*time.Millisecond)
+	tel.RecordFailure("session-cleanup", observability.FailureAPICall)
 	logger.Info("the tee must carry this record to OTLP and stdout")
-	logger.With(zap.String("job", "payment-sweep")).Info("structured record")
+	logger.With(zap.String("job", "session-cleanup")).Info("structured record")
 
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -197,7 +197,7 @@ func TestWiredBootFallsBackToDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tel.Shutdown(context.Background()) })
-	_, end := tel.TrackJob(context.Background(), "payment-batch")
+	_, end := tel.TrackJob(context.Background(), "session-cleanup")
 	end()
 	drain, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

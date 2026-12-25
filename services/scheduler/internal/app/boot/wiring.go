@@ -1,4 +1,3 @@
-// Package boot assembles and runs the scheduler service.
 package boot
 
 import (
@@ -17,14 +16,12 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
-// Core is the dependency set both entrypoints share; there is no datastore or queue.
 type Core struct {
 	Runner *runner.Runner
 	Obs    observability.Telemetry
 	Logger *zap.Logger
 }
 
-// newCore is the single composition point for the dev and Lambda entrypoints.
 func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Lifecycle) (*Core, error) {
 	obs, logger, err := BootObservability(cfg, flick, lifecycle)
 	if err != nil {
@@ -36,31 +33,22 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 		Telemetry: obs,
 	})
 	params := jobs.Parameters{
-		SweepEnvironment:          cfg.PaddleEnvironment,
-		SessionCleanupBatchLimit:  cfg.SessionCleanupBatchLimit,
-		PaymentSweepBatchLimit:    cfg.PaymentSweepBatchLimit,
-		PaymentEventsCleanupLimit: cfg.PaymentEventsCleanupLimit,
-		PaymentEventsOlderThan:    cfg.PaymentEventsOlderThan,
-		PaymentBatchLimit:         cfg.PaymentBatchLimit,
-		PaymentBatchLease:         cfg.PaymentBatchLease,
+		SessionCleanupBatchLimit: cfg.SessionCleanupBatchLimit,
 	}
 	return &Core{
 		Runner: runner.New(runner.Dependencies{
-			Client:       client,
-			Registry:     jobs.NewRegistry(),
-			Params:       params,
-			Telemetry:    obs,
-			Logger:       logger,
-			JobTimeout:   cfg.JobTimeout,
-			BatchTimeout: cfg.PaymentBatchTimeout,
+			Client:     client,
+			Registry:   jobs.NewRegistry(),
+			Params:     params,
+			Telemetry:  obs,
+			Logger:     logger,
+			JobTimeout: cfg.JobTimeout,
 		}),
 		Obs:    obs,
 		Logger: logger,
 	}, nil
 }
 
-// BootObservability boots telemetry and the service logger together, and
-// registers the drain.
 func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
 	obs, logger, err := otel.Boot(otel.Config{
 		Endpoint:       cfg.OTelEndpoint,
@@ -79,7 +67,6 @@ func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (o
 	return obs, logger, nil
 }
 
-// NewHTTPServer binds the dev probe surface.
 func NewHTTPServer(cfg config.Config, handler http.Handler) *http.Server {
 	return &http.Server{
 		Addr:    ":" + strconv.Itoa(cfg.Port),

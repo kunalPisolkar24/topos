@@ -10,11 +10,10 @@ import (
 )
 
 type Dependencies struct {
-	Client       jobs.Poster
-	Registry     *jobs.Registry
-	Params       jobs.Parameters
-	Telemetry    observability.Telemetry
-	Logger       *zap.Logger
-	JobTimeout   time.Duration
-	BatchTimeout time.Duration
+	Client     jobs.Poster
+	Registry   *jobs.Registry
+	Params     jobs.Parameters
+	Telemetry  observability.Telemetry
+	Logger     *zap.Logger
+	JobTimeout time.Duration
 }

@@ -57,13 +57,7 @@ func captureLogs(t *testing.T) (*zap.Logger, *observer.ObservedLogs) {
 
 func newRunner(url string, obs observability.Telemetry, logger *zap.Logger) *runner.Runner {
 	params := jobs.Parameters{
-		SweepEnvironment:          "sandbox",
-		SessionCleanupBatchLimit:  1000,
-		PaymentSweepBatchLimit:    1000,
-		PaymentEventsCleanupLimit: 1000,
-		PaymentEventsOlderThan:    168 * time.Hour,
-		PaymentBatchLimit:         100,
-		PaymentBatchLease:         120 * time.Second,
+		SessionCleanupBatchLimit: 1000,
 	}
 	return runner.New(runner.Dependencies{
 		Client: usersclient.New(usersclient.Dependencies{
@@ -71,12 +65,11 @@ func newRunner(url string, obs observability.Telemetry, logger *zap.Logger) *run
 			APIKey:    "local-dev-api-key-16-chars",
 			Telemetry: observability.NullTelemetry{},
 		}),
-		Registry:     jobs.NewRegistry(),
-		Params:       params,
-		Telemetry:    obs,
-		Logger:       logger,
-		JobTimeout:   time.Second,
-		BatchTimeout: 20 * time.Millisecond,
+		Registry:   jobs.NewRegistry(),
+		Params:     params,
+		Telemetry:  obs,
+		Logger:     logger,
+		JobTimeout: time.Second,
 	})
 }
 
@@ -88,7 +81,7 @@ func TestRunnerSuccessAndTelemetry(t *testing.T) {
 	logger, logs := captureLogs(t)
 	obs := &fakeTelemetry{}
 	run := newRunner(server.URL, obs, logger)
-	if names := run.Names(); len(names) != 4 {
+	if names := run.Names(); len(names) != 1 {
 		t.Fatalf("unexpected registered names: %v", names)
 	}
 	result, err := run.Run(context.Background(), jobs.SessionCleanupName)
@@ -134,7 +127,7 @@ func TestRunnerRecordsFailure(t *testing.T) {
 	defer server.Close()
 	logger, logs := captureLogs(t)
 	obs := &fakeTelemetry{}
-	if _, err := newRunner(server.URL, obs, logger).Run(context.Background(), jobs.PaymentSweepName); err == nil {
+	if _, err := newRunner(server.URL, obs, logger).Run(context.Background(), jobs.SessionCleanupName); err == nil {
 		t.Fatal("expected a failure")
 	}
 	if obs.failures != 1 || obs.lastState != observability.JobError {
@@ -145,8 +138,8 @@ func TestRunnerRecordsFailure(t *testing.T) {
 		t.Fatalf("failure records = %v, want one error record", failed.All())
 	}
 	fields := failed.All()[0].ContextMap()
-	if fields["job"] != "payment-sweep" || fields["status"] != "error" {
-		t.Fatalf("failure fields = %v, want payment-sweep/error", fields)
+	if fields["job"] != "session-cleanup" || fields["status"] != "error" {
+		t.Fatalf("failure fields = %v, want session-cleanup/error", fields)
 	}
 }
 
@@ -160,13 +153,10 @@ func TestRunnerTimeouts(t *testing.T) {
 	}))
 	defer server.Close()
 	run := newRunner(server.URL, &fakeTelemetry{}, nil)
-	if got := run.Timeout(jobs.PaymentBatchName); got != 20*time.Millisecond {
-		t.Fatalf("batch timeout: %v", got)
-	}
-	if got := run.Timeout(jobs.SessionCleanupName); got != time.Second {
+	if got := run.Timeout(); got != time.Second {
 		t.Fatalf("job timeout: %v", got)
 	}
-	for _, name := range []string{jobs.SessionCleanupName, jobs.PaymentBatchName} {
+	for _, name := range []string{jobs.SessionCleanupName} {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		_, err := run.Run(ctx, name)
 		cancel()

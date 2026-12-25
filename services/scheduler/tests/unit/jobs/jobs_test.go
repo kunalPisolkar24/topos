@@ -3,33 +3,26 @@ package jobs_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
 func params() jobs.Parameters {
 	return jobs.Parameters{
-		SweepEnvironment:          "sandbox",
-		SessionCleanupBatchLimit:  1000,
-		PaymentSweepBatchLimit:    2000,
-		PaymentEventsCleanupLimit: 3000,
-		PaymentEventsOlderThan:    168 * time.Hour,
-		PaymentBatchLimit:         100,
-		PaymentBatchLease:         120 * time.Second,
+		SessionCleanupBatchLimit: 1000,
 	}
 }
 
 func TestRegistry(t *testing.T) {
 	registry := jobs.NewRegistry()
 	names := registry.Names()
-	if len(names) != 4 || names[0] != jobs.PaymentEventsCleanupName || names[1] != jobs.PaymentBatchName {
+	if len(names) != 1 || names[0] != jobs.SessionCleanupName {
 		t.Fatalf("unexpected registry: %v", names)
 	}
 	for _, name := range names {
@@ -55,70 +48,15 @@ func TestJobsPostExpectedRequests(t *testing.T) {
 		{
 			name:     jobs.SessionCleanupName,
 			job:      jobs.SessionCleanup{},
-			path:     "/users.v1.UserService/Cleanup",
+			path:     "/api/v1/sessions/cleanup",
 			response: `{"deleted":7}`,
 			verify: func(t *testing.T, body map[string]any) {
-				if body["batchLimit"] != float64(1000) || len(body) != 1 {
+				if body["batch_limit"] != float64(1000) || len(body) != 1 {
 					t.Fatalf("unexpected body: %v", body)
 				}
 			},
 			result: func(t *testing.T, result jobs.Result) {
-				if result.Deleted != 7 || result.Canceled != 0 {
-					t.Fatalf("unexpected result: %+v", result)
-				}
-			},
-		},
-		{
-			name:     jobs.PaymentSweepName,
-			job:      jobs.PaymentSweep{},
-			path:     "/users.v1.PaymentWorkerService/Sweep",
-			response: `{"canceled":5}`,
-			verify: func(t *testing.T, body map[string]any) {
-				if body["environment"] != "sandbox" || body["batchLimit"] != float64(2000) || len(body) != 3 {
-					t.Fatalf("unexpected body: %v", body)
-				}
-				stamp, ok := body["sweepTime"].(string)
-				if !ok {
-					t.Fatalf("sweepTime is not a string: %v", body["sweepTime"])
-				}
-				if _, err := time.Parse(time.RFC3339Nano, stamp); err != nil {
-					t.Fatalf("sweepTime is not RFC3339: %v", err)
-				}
-			},
-			result: func(t *testing.T, result jobs.Result) {
-				if result.Canceled != 5 || result.Deleted != 0 {
-					t.Fatalf("unexpected result: %+v", result)
-				}
-			},
-		},
-		{
-			name:     jobs.PaymentEventsCleanupName,
-			job:      jobs.PaymentEventsCleanup{},
-			path:     "/users.v1.PaymentWorkerService/Cleanup",
-			response: `{"deleted":11}`,
-			verify: func(t *testing.T, body map[string]any) {
-				if body["olderThan"] != "604800s" || body["batchLimit"] != float64(3000) || len(body) != 2 {
-					t.Fatalf("unexpected body: %v", body)
-				}
-			},
-			result: func(t *testing.T, result jobs.Result) {
-				if result.Deleted != 11 {
-					t.Fatalf("unexpected result: %+v", result)
-				}
-			},
-		},
-		{
-			name:     jobs.PaymentBatchName,
-			job:      jobs.PaymentBatch{},
-			path:     "/users.v1.PaymentWorkerService/ProcessBatch",
-			response: `{"applied":1,"stale":2,"ignored":3,"retried":4,"orphaned":5}`,
-			verify: func(t *testing.T, body map[string]any) {
-				if body["batchLimit"] != float64(100) || body["lease"] != "120s" || len(body) != 2 {
-					t.Fatalf("unexpected body: %v", body)
-				}
-			},
-			result: func(t *testing.T, result jobs.Result) {
-				if result.Applied != 1 || result.Stale != 2 || result.Ignored != 3 || result.Retried != 4 || result.Orphaned != 5 {
+				if result.Deleted != 7 {
 					t.Fatalf("unexpected result: %+v", result)
 				}
 			},
@@ -161,11 +99,9 @@ func TestJobsPropagateFailures(t *testing.T) {
 	defer server.Close()
 	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{}})
 
-	all := []jobs.Job{jobs.SessionCleanup{}, jobs.PaymentSweep{}, jobs.PaymentEventsCleanup{}, jobs.PaymentBatch{}}
-	for _, job := range all {
-		if _, err := job.Run(context.Background(), client, params()); err == nil {
-			t.Fatalf("%s must propagate a non-2xx response", job.Name())
-		}
+	job := jobs.SessionCleanup{}
+	if _, err := job.Run(context.Background(), client, params()); err == nil {
+		t.Fatalf("%s must propagate a non-2xx response", job.Name())
 	}
 }
 
@@ -176,38 +112,8 @@ func TestJobsRejectMalformedResponses(t *testing.T) {
 	defer server.Close()
 	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{}})
 
-	all := []jobs.Job{jobs.SessionCleanup{}, jobs.PaymentSweep{}, jobs.PaymentEventsCleanup{}, jobs.PaymentBatch{}}
-	for _, job := range all {
-		if _, err := job.Run(context.Background(), client, params()); err == nil {
-			t.Fatalf("%s must reject a malformed response", job.Name())
-		}
-	}
-}
-
-func TestFractionalDurationRendering(t *testing.T) {
-	p := params()
-	p.PaymentEventsOlderThan = 1500 * time.Millisecond
-	var seen []any
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		var body map[string]any
-		if err := json.Unmarshal(raw, &body); err != nil {
-			t.Error(err)
-		}
-		seen = append(seen, body["olderThan"])
-		_, _ = io.WriteString(w, `{"deleted":0}`)
-	}))
-	defer server.Close()
-
-	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{}})
-	if _, err := (jobs.PaymentEventsCleanup{}).Run(context.Background(), client, p); err != nil {
-		t.Fatal(err)
-	}
-	p.PaymentEventsOlderThan = 0
-	if _, err := (jobs.PaymentEventsCleanup{}).Run(context.Background(), client, p); err != nil {
-		t.Fatal(err)
-	}
-	if len(seen) != 2 || seen[0] != "1.5s" || seen[1] != "0s" {
-		t.Fatalf("unexpected durations: %v", seen)
+	job := jobs.SessionCleanup{}
+	if _, err := job.Run(context.Background(), client, params()); err == nil {
+		t.Fatalf("%s must reject a malformed response", job.Name())
 	}
 }

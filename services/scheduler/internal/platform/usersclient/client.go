@@ -1,4 +1,3 @@
-// Package usersclient posts the scheduler's job requests to the users service.
 package usersclient
 
 import (
@@ -14,8 +13,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 )
 
-// Client is the single outbound seam; it carries the shared credential and
-// reuses connections across invocations.
 type Client struct {
 	baseURL   string
 	apiKey    string
@@ -41,7 +38,6 @@ func procedureOf(path string) string {
 	return path
 }
 
-// Post sends one Connect-protocol JSON request and returns the response body.
 func (c *Client) Post(ctx context.Context, path string, body any) ([]byte, error) {
 	started := time.Now()
 	code := observability.DownstreamOK
@@ -62,7 +58,6 @@ func (c *Client) Post(ctx context.Context, path string, body any) ([]byte, error
 		return nil, fmt.Errorf("users: build %s request: %w", path, err)
 	}
 	req.Header.Set("Content-Type", contentTypeJSON)
-	req.Header.Set(protocolHeader, protocolVersion)
 	req.Header.Set(apiKeyHeader, c.apiKey)
 
 	response, err := c.http.Do(req)

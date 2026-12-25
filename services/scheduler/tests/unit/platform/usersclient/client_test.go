@@ -14,16 +14,16 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
-func TestPostSendsConnectHeadersAndBody(t *testing.T) {
+func TestPostSendsAPIKeyHeaderAndBody(t *testing.T) {
 	var seen map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/users.v1.PaymentWorkerService/Sweep" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/sessions/cleanup" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		if got := r.Header.Get("x-api-key"); got != "local-dev-api-key-16-chars" {
 			t.Errorf("unexpected API key header: %q", got)
 		}
-		if got := r.Header.Get("Connect-Protocol-Version"); got != "1" {
+		if got := r.Header.Get("Connect-Protocol-Version"); got != "" {
 			t.Errorf("unexpected protocol header: %q", got)
 		}
 		if got := r.Header.Get("Content-Type"); got != "application/json" {
@@ -36,16 +36,16 @@ func TestPostSendsConnectHeadersAndBody(t *testing.T) {
 		if err := json.Unmarshal(body, &seen); err != nil {
 			t.Error(err)
 		}
-		_, _ = io.WriteString(w, `{"canceled":3}`)
+		_, _ = io.WriteString(w, `{"deleted":3}`)
 	}))
 	defer server.Close()
 
 	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{}})
-	raw, err := client.Post(context.Background(), "/users.v1.PaymentWorkerService/Sweep", map[string]any{"batchLimit": 10})
+	raw, err := client.Post(context.Background(), "/api/v1/sessions/cleanup", map[string]any{"batch_limit": 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(raw) != `{"canceled":3}` || seen["batchLimit"] != float64(10) {
+	if string(raw) != `{"deleted":3}` || seen["batch_limit"] != float64(10) {
 		t.Fatalf("unexpected exchange: %s / %v", raw, seen)
 	}
 }
@@ -58,7 +58,7 @@ func TestPostReportsNonSuccessWithoutSecrets(t *testing.T) {
 	defer server.Close()
 
 	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "super-secret-key-value", Telemetry: observability.NullTelemetry{}})
-	_, err := client.Post(context.Background(), "/users.v1.UserService/Cleanup", struct{}{})
+	_, err := client.Post(context.Background(), "/api/v1/sessions/cleanup", struct{}{})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -126,11 +126,13 @@ func (r *recordingTelemetry) RecordDownstream(procedure string, code observabili
 }
 
 func TestPostRecordsDownstream(t *testing.T) {
+	var calls int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/users.v1.PaymentWorkerService/Sweep":
-			_, _ = io.WriteString(w, `{"canceled":1}`)
-		case "/users.v1.PaymentWorkerService/ProcessBatch":
+		calls++
+		switch calls {
+		case 1:
+			_, _ = io.WriteString(w, `{"deleted":1}`)
+		case 2:
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = io.WriteString(w, `{"code":"unavailable","message":"down"}`)
 		default:
@@ -144,20 +146,20 @@ func TestPostRecordsDownstream(t *testing.T) {
 	client := usersclient.New(usersclient.Dependencies{BaseURL: server.URL, APIKey: "local-dev-api-key-16-chars", Telemetry: recorder})
 	ctx := context.Background()
 
-	if _, err := client.Post(ctx, "/users.v1.PaymentWorkerService/Sweep", struct{}{}); err != nil {
-		t.Fatalf("Sweep: %v", err)
+	if _, err := client.Post(ctx, "/api/v1/sessions/cleanup", struct{}{}); err != nil {
+		t.Fatalf("Cleanup: %v", err)
 	}
-	if _, err := client.Post(ctx, "/users.v1.PaymentWorkerService/ProcessBatch", struct{}{}); err == nil {
-		t.Fatal("expected ProcessBatch error")
+	if _, err := client.Post(ctx, "/api/v1/sessions/cleanup", struct{}{}); err == nil {
+		t.Fatal("expected unavailable error")
 	}
-	if _, err := client.Post(ctx, "/users.v1.UserService/Cleanup", struct{}{}); err == nil {
+	if _, err := client.Post(ctx, "/api/v1/sessions/cleanup", struct{}{}); err == nil {
 		t.Fatal("expected Cleanup error")
 	}
 
 	want := []downstreamCall{
-		{procedure: "Sweep", code: observability.DownstreamOK},
-		{procedure: "ProcessBatch", code: observability.DownstreamUnavailable},
-		{procedure: "Cleanup", code: observability.DownstreamError},
+		{procedure: "cleanup", code: observability.DownstreamOK},
+		{procedure: "cleanup", code: observability.DownstreamUnavailable},
+		{procedure: "cleanup", code: observability.DownstreamError},
 	}
 	if len(recorder.downstream) != len(want) {
 		t.Fatalf("downstream = %+v, want %+v", recorder.downstream, want)

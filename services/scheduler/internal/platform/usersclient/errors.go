@@ -7,7 +7,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 )
 
-// Error is a non-2xx users response carrying its Connect code.
 type Error struct {
 	Path       string
 	Status     string

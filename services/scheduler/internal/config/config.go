@@ -1,4 +1,3 @@
-// Package config resolves the boot config per deployment plane.
 package config
 
 import (
@@ -10,52 +9,32 @@ import (
 	"time"
 )
 
-// Config is the typed boot contract; plane keys without a field are ignored.
 type Config struct {
-	Port                      int
-	DrainTimeout              time.Duration
-	UsersBaseURL              string
-	UsersAPIKey               string
-	PaddleEnvironment         string
-	JobTimeout                time.Duration
-	PaymentBatchTimeout       time.Duration
-	SessionCleanupBatchLimit  int
-	PaymentSweepBatchLimit    int
-	PaymentEventsCleanupLimit int
-	PaymentEventsOlderThan    time.Duration
-	PaymentBatchLimit         int
-	PaymentBatchLease         time.Duration
-	SessionCleanupSpec        string
-	PaymentSweepSpec          string
-	PaymentEventsCleanupSpec  string
-	PaymentBatchSpec          string
-	OTelEndpoint              string
-	NewRelicKey               string
-	OTelName                  string
-	OTelVersion               string
-	OTelSampleRatio           float64
-	LogLevel                  string
+	Port                     int
+	DrainTimeout             time.Duration
+	UsersBaseURL             string
+	UsersAPIKey              string
+	JobTimeout               time.Duration
+	SessionCleanupBatchLimit int
+	SessionCleanupSpec       string
+	OTelEndpoint             string
+	NewRelicKey              string
+	OTelName                 string
+	OTelVersion              string
+	OTelSampleRatio          float64
+	LogLevel                 string
 }
 
-// Resolve reads one plane source: the URL, API key, and malformed durations
-// fail the boot, out-of-range batch limits fall back, and a set OTel endpoint
-// requires the ingest license key.
 func Resolve(source Source) (Config, error) {
 	cfg := Config{
-		Port:                      defaultPort,
-		DrainTimeout:              defaultDrain,
-		JobTimeout:                defaultJobTimeout,
-		PaymentBatchTimeout:       defaultPaymentBatchTimeout,
-		SessionCleanupBatchLimit:  defaultBatchLimit,
-		PaymentSweepBatchLimit:    defaultBatchLimit,
-		PaymentEventsCleanupLimit: defaultBatchLimit,
-		PaymentEventsOlderThan:    defaultPaymentEventsOlderThan,
-		PaymentBatchLimit:         defaultPaymentBatchLimit,
-		PaymentBatchLease:         defaultPaymentBatchLease,
-		OTelName:                  defaultOTelName,
-		OTelVersion:               defaultOTelVersion,
-		OTelSampleRatio:           defaultSampleRatio,
-		LogLevel:                  defaultLogLevel,
+		Port:                     defaultPort,
+		DrainTimeout:             defaultDrain,
+		JobTimeout:               defaultJobTimeout,
+		SessionCleanupBatchLimit: defaultBatchLimit,
+		OTelName:                 defaultOTelName,
+		OTelVersion:              defaultOTelVersion,
+		OTelSampleRatio:          defaultSampleRatio,
+		LogLevel:                 defaultLogLevel,
 	}
 	if raw, ok := source.Get("PORT"); ok {
 		port, err := strconv.Atoi(strings.TrimSpace(raw))
@@ -77,47 +56,12 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	cfg.UsersAPIKey = apiKey
-	cfg.PaddleEnvironment = "sandbox"
-	if raw, ok := source.Get("PADDLE_ENVIRONMENT"); ok {
-		environment := strings.TrimSpace(raw)
-		if environment != "" {
-			if environment != "sandbox" && environment != "production" {
-				return Config{}, fmt.Errorf("config: PADDLE_ENVIRONMENT must be sandbox or production; got %q", raw)
-			}
-			cfg.PaddleEnvironment = environment
-		}
-	}
 	if err := resolveDuration(source, "JOB_TIMEOUT", &cfg.JobTimeout); err != nil {
 		return Config{}, err
 	}
-	if err := resolveDuration(source, "PAYMENT_BATCH_TIMEOUT", &cfg.PaymentBatchTimeout); err != nil {
-		return Config{}, err
-	}
-	if err := resolveDuration(source, "PAYMENT_EVENTS_OLDER_THAN", &cfg.PaymentEventsOlderThan); err != nil {
-		return Config{}, err
-	}
-	if err := resolveDuration(source, "PAYMENT_BATCH_LEASE", &cfg.PaymentBatchLease); err != nil {
-		return Config{}, err
-	}
-	if cfg.PaymentBatchTimeout >= cfg.PaymentBatchLease {
-		return Config{}, fmt.Errorf(
-			"config: PAYMENT_BATCH_TIMEOUT must be shorter than PAYMENT_BATCH_LEASE so claimed events are not reclaimed mid-call")
-	}
 	cfg.SessionCleanupBatchLimit = resolveBatchLimit(source, "SESSION_CLEANUP_BATCH_LIMIT", defaultBatchLimit)
-	cfg.PaymentSweepBatchLimit = resolveBatchLimit(source, "PAYMENT_SWEEP_BATCH_LIMIT", defaultBatchLimit)
-	cfg.PaymentEventsCleanupLimit = resolveBatchLimit(source, "PAYMENT_EVENTS_CLEANUP_BATCH_LIMIT", defaultBatchLimit)
-	cfg.PaymentBatchLimit = resolveBatchLimit(source, "PAYMENT_BATCH_LIMIT", defaultPaymentBatchLimit)
 	if raw, ok := source.Get("SESSION_CLEANUP_SPEC"); ok {
 		cfg.SessionCleanupSpec = strings.TrimSpace(raw)
-	}
-	if raw, ok := source.Get("PAYMENT_SWEEP_SPEC"); ok {
-		cfg.PaymentSweepSpec = strings.TrimSpace(raw)
-	}
-	if raw, ok := source.Get("PAYMENT_EVENTS_CLEANUP_SPEC"); ok {
-		cfg.PaymentEventsCleanupSpec = strings.TrimSpace(raw)
-	}
-	if raw, ok := source.Get("PAYMENT_BATCH_SPEC"); ok {
-		cfg.PaymentBatchSpec = strings.TrimSpace(raw)
 	}
 	if err := resolveObservability(source, &cfg); err != nil {
 		return Config{}, err
@@ -181,7 +125,6 @@ func resolveObservability(source Source, cfg *Config) error {
 	return nil
 }
 
-// usersURL accepts local and AWS endpoints alike; a missing or malformed URL fails the boot.
 func usersURL(source Source) (string, error) {
 	raw, _ := source.Get("USERS_BASE_URL")
 	parsed, err := url.Parse(strings.TrimSpace(raw))
@@ -191,7 +134,6 @@ func usersURL(source Source) (string, error) {
 	return strings.TrimSuffix(parsed.String(), "/"), nil
 }
 
-// credential reads one mandatory secret; failures never echo the attempted value.
 func credential(source Source, key, purpose string) (string, error) {
 	raw, _ := source.Get(key)
 	trimmed := strings.TrimSpace(raw)

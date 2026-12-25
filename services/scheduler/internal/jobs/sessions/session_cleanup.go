@@ -8,7 +8,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
 )
 
-// SessionCleanup deletes expired and long-revoked sessions in users.
 type SessionCleanup struct{}
 
 func (SessionCleanup) Name() string { return contracts.SessionCleanupName }

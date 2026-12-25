@@ -24,13 +24,7 @@ import (
 
 func testRunner(url string) *runner.Runner {
 	params := jobs.Parameters{
-		SweepEnvironment:          "sandbox",
-		SessionCleanupBatchLimit:  1000,
-		PaymentSweepBatchLimit:    1000,
-		PaymentEventsCleanupLimit: 1000,
-		PaymentEventsOlderThan:    168 * time.Hour,
-		PaymentBatchLimit:         100,
-		PaymentBatchLease:         120 * time.Second,
+		SessionCleanupBatchLimit: 1000,
 	}
 	return runner.New(runner.Dependencies{
 		Client: usersclient.New(usersclient.Dependencies{
@@ -38,11 +32,10 @@ func testRunner(url string) *runner.Runner {
 			APIKey:    "local-dev-api-key-16-chars",
 			Telemetry: observability.NullTelemetry{},
 		}),
-		Registry:     jobs.NewRegistry(),
-		Params:       params,
-		Telemetry:    observability.NullTelemetry{},
-		JobTimeout:   time.Second,
-		BatchTimeout: 2 * time.Second,
+		Registry:   jobs.NewRegistry(),
+		Params:     params,
+		Telemetry:  observability.NullTelemetry{},
+		JobTimeout: time.Second,
 	})
 }
 
@@ -82,7 +75,7 @@ func TestNewSchedulerRunsConfiguredJob(t *testing.T) {
 
 	select {
 	case path := <-calls:
-		if path != "/users.v1.UserService/Cleanup" {
+		if path != "/api/v1/sessions/cleanup" {
 			t.Fatalf("unexpected path: %s", path)
 		}
 	case <-time.After(5 * time.Second):

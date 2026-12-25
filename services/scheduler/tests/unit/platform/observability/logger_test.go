@@ -40,7 +40,7 @@ func TestNewLoggerEmitsJSONWithIdentityFields(t *testing.T) {
 	var out bytes.Buffer
 	logger := observability.NewLogger("info", "scheduler", "1.2.3", "prod", &out, nil)
 
-	logger.Info("batch completed", zap.String("consumer", "payments"), zap.Error(context.DeadlineExceeded))
+	logger.Info("batch completed", zap.String("consumer", "sessions"), zap.Error(context.DeadlineExceeded))
 	logger.Debug("below the configured level")
 
 	records := decodeLines(t, &out)
@@ -54,7 +54,7 @@ func TestNewLoggerEmitsJSONWithIdentityFields(t *testing.T) {
 		"service":     "scheduler",
 		"version":     "1.2.3",
 		"environment": "prod",
-		"consumer":    "payments",
+		"consumer":    "sessions",
 	} {
 		if record[key] != want {
 			t.Errorf("record[%q] = %v, want %v (record: %v)", key, record[key], want, record)

@@ -11,8 +11,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
 )
 
-// NewScheduler registers only jobs with a configured spec; unset specs leave
-// a job available to the runner without scheduling it.
 func NewScheduler(cfg config.Config, run *runner.Runner) (*cron.Cron, error) {
 	scheduler := cron.New()
 	entries := []struct {
@@ -20,9 +18,6 @@ func NewScheduler(cfg config.Config, run *runner.Runner) (*cron.Cron, error) {
 		spec string
 	}{
 		{jobs.SessionCleanupName, cfg.SessionCleanupSpec},
-		{jobs.PaymentSweepName, cfg.PaymentSweepSpec},
-		{jobs.PaymentEventsCleanupName, cfg.PaymentEventsCleanupSpec},
-		{jobs.PaymentBatchName, cfg.PaymentBatchSpec},
 	}
 	for _, entry := range entries {
 		if entry.spec == "" {
@@ -30,7 +25,7 @@ func NewScheduler(cfg config.Config, run *runner.Runner) (*cron.Cron, error) {
 		}
 		name := entry.name
 		if _, err := scheduler.AddFunc(entry.spec, func() {
-			ctx, cancel := context.WithTimeout(context.Background(), run.Timeout(name))
+			ctx, cancel := context.WithTimeout(context.Background(), run.Timeout())
 			defer cancel()
 			_, _ = run.Run(ctx, name)
 		}); err != nil {

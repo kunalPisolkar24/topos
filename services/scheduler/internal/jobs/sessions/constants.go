@@ -1,3 +1,3 @@
 package sessions
 
-const sessionCleanupPath = "/users.v1.UserService/Cleanup"
+const sessionCleanupPath = "/api/v1/sessions/cleanup"

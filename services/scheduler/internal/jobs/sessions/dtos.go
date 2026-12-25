@@ -1,7 +1,7 @@
 package sessions
 
 type cleanupRequest struct {
-	BatchLimit int `json:"batchLimit"`
+	BatchLimit int `json:"batch_limit"`
 }
 
 type cleanupResponse struct {
