@@ -73,7 +73,7 @@ func Mongo(t testing.TB) *MongoFixture {
 		ctx, cancel := context.WithTimeout(context.Background(), startBudget)
 		defer cancel()
 
-		container, err := tcmongo.Run(ctx, MongoImage)
+		container, err := tcmongo.Run(ctx, MongoImage, tcmongo.WithReplicaSet("rs0"))
 		if err != nil {
 			mongoErr = err
 			return
@@ -122,7 +122,7 @@ func Redis(t testing.TB) *RedisFixture {
 }
 
 func NewMongo(ctx context.Context) (*MongoFixture, error) {
-	container, err := tcmongo.Run(ctx, MongoImage)
+	container, err := tcmongo.Run(ctx, MongoImage, tcmongo.WithReplicaSet("rs0"))
 	if err != nil {
 		return nil, err
 	}

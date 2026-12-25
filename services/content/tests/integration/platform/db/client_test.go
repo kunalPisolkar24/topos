@@ -2,8 +2,11 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/tests/integration/support"
@@ -36,6 +39,46 @@ func TestConnectFailsLoudOnUnreachable(t *testing.T) {
 	if err == nil {
 		_ = client.Disconnect(context.Background())
 		t.Fatal("Connect = nil error, want a failure against a closed port")
+	}
+}
+
+func TestWithTransactionCommitsAndRollsBack(t *testing.T) {
+	client := connectContainer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	collection := client.Database().Collection("tx_probe")
+	if err := collection.Drop(ctx); err != nil {
+		t.Fatalf("Drop: %v", err)
+	}
+	t.Cleanup(func() { _ = collection.Drop(context.Background()) })
+
+	err := client.WithTransaction(ctx, func(txCtx context.Context) error {
+		_, err := collection.InsertOne(txCtx, bson.M{"_id": "committed"})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("WithTransaction(commit): %v", err)
+	}
+
+	boom := errors.New("boom")
+	err = client.WithTransaction(ctx, func(txCtx context.Context) error {
+		if _, err := collection.InsertOne(txCtx, bson.M{"_id": "aborted"}); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("WithTransaction(rollback) err = %v, want the callback error", err)
+	}
+
+	var committed bson.M
+	if err := collection.FindOne(ctx, bson.M{"_id": "committed"}).Decode(&committed); err != nil {
+		t.Fatalf("committed document missing: %v", err)
+	}
+	var aborted bson.M
+	if err := collection.FindOne(ctx, bson.M{"_id": "aborted"}).Decode(&aborted); err == nil {
+		t.Fatal("aborted document present, want the transaction rolled back")
 	}
 }
 

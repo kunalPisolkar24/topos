@@ -15,6 +15,7 @@ type Client struct {
 }
 
 var _ Database = (*Client)(nil)
+var _ Transactor = (*Client)(nil)
 
 // PoolConfig carries the mongo pool tuning resolved at boot. A zero field
 // leaves the driver default (or the URI's option) in place, so a caller
@@ -92,4 +93,24 @@ func (c *Client) Ping(ctx context.Context) error {
 
 func (c *Client) Disconnect(ctx context.Context) error {
 	return c.client.Disconnect(ctx)
+}
+
+// WithTransaction runs fn inside a multi-document transaction on a
+// fresh session and commits when fn returns nil. Returning an error
+// aborts, rolling back every write composed on the session context
+// fn receives. Requires a replica-set member or mongos.
+func (c *Client) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	session, err := c.client.StartSession()
+	if err != nil {
+		return fmt.Errorf("mongo: start session: %w", err)
+	}
+	defer session.EndSession(ctx)
+
+	_, err = session.WithTransaction(ctx, func(sessCtx context.Context) (any, error) {
+		return nil, fn(sessCtx)
+	})
+	if err != nil {
+		return fmt.Errorf("mongo: transaction: %w", err)
+	}
+	return nil
 }
