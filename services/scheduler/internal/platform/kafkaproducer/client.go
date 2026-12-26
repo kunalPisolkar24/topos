@@ -10,6 +10,7 @@ import (
 	"github.com/segmentio/kafka-go/compress"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer/utils"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 )
 
@@ -77,20 +78,9 @@ func (c *Client) Publish(ctx context.Context, msg contracts.Message) error {
 		return fmt.Errorf("kafka: ensure topics: %w", err)
 	}
 
-	headers := make([]kafka.Header, 0, len(msg.Headers))
-	for _, header := range msg.Headers {
-		headers = append(headers, kafka.Header{Key: header.Key, Value: header.Value})
-	}
-
-	publishCtx, cancel := context.WithTimeout(ctx, publishTimeout)
+	publishCtx, cancel := utils.WithTimeout(ctx, publishTimeout)
 	defer cancel()
-	if err := c.writer.WriteMessages(publishCtx, kafka.Message{
-		Topic:   msg.Topic,
-		Key:     msg.Key,
-		Value:   msg.Value,
-		Headers: headers,
-		Time:    time.Now(),
-	}); err != nil {
+	if err := c.writer.WriteMessages(publishCtx, utils.ToKafkaMessage(msg)); err != nil {
 		code = observability.DownstreamUnavailable
 		return fmt.Errorf("kafka: publish to %s: %w", msg.Topic, err)
 	}
@@ -103,7 +93,7 @@ func (c *Client) EnsureTopics(ctx context.Context) error {
 	if c.ensured {
 		return nil
 	}
-	ensureCtx, cancel := context.WithTimeout(ctx, ensureTimeout)
+	ensureCtx, cancel := utils.WithTimeout(ctx, ensureTimeout)
 	defer cancel()
 	if err := c.admin.Ensure(ensureCtx, c.topics); err != nil {
 		return err

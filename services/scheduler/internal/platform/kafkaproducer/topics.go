@@ -2,11 +2,12 @@ package kafkaproducer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/segmentio/kafka-go"
 	"go.uber.org/zap"
+
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer/utils"
 )
 
 type TopicSpec struct {
@@ -78,15 +79,8 @@ func (a *kafkaAdmin) Ensure(ctx context.Context, topics []TopicSpec) error {
 		return fmt.Errorf("kafka: create topics: %w", err)
 	}
 
-	var errs []error
-	for name, topicErr := range response.Errors {
-		if topicErr == nil || errors.Is(topicErr, kafka.TopicAlreadyExists) {
-			continue
-		}
-		errs = append(errs, fmt.Errorf("kafka: create topic %s: %w", name, topicErr))
-	}
-	if len(errs) > 0 {
-		return errors.Join(errs...)
+	if err := utils.TopicCreationErrors(response.Errors); err != nil {
+		return err
 	}
 
 	a.verifyPartitions(ctx, &client, topics)
@@ -113,10 +107,7 @@ func (a *kafkaAdmin) verifyPartitions(ctx context.Context, client *kafka.Client,
 		return
 	}
 
-	actual := make(map[string]int, len(response.Topics))
-	for _, topic := range response.Topics {
-		actual[topic.Name] = len(topic.Partitions)
-	}
+	actual := utils.PartitionCounts(response.Topics)
 	for _, topic := range topics {
 		if count, ok := actual[topic.Name]; ok && count != topic.Partitions && a.logger != nil {
 			a.logger.Warn("kafka: topic partition count differs from config",

@@ -74,7 +74,7 @@ services/scheduler/
 │   ├── jobs               registry, contracts; sessions/ and outbox/ job packages
 │   ├── platform/runner    the one execution seam (timeout, span, logs, metrics)
 │   ├── platform/clients    outbound seams to users/content (plain JSON POST); content/ and users/ extend the core client, utils/ helpers
-│   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted)
+│   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted); utils/ helpers
 │   ├── platform/observability  Telemetry seam; otel/ wired build, adapters/ providers
 │   └── config             typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
 ├── infra/                 compose/compose.yml, environments/ env templates
