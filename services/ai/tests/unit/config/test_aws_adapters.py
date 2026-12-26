@@ -9,7 +9,7 @@ from app.config.adapters.secrets_manager import SecretsManagerAdapter
 from app.config.errors import ConfigFetchError
 
 PAGE = {"Parameters": [
-    {"Name": "/topos/ai/MAX_PDF_PAGES", "Value": "1000", "Type": "String"},
+    {"Name": "/topos/ai/EXAMPLE_KNOB", "Value": "1000", "Type": "String"},
     {"Name": "/topos/ai/LOG_LEVEL", "Value": "INFO", "Type": "String"},
 ]}
 
@@ -73,12 +73,12 @@ def _ssm_error() -> ClientError:
 
 def test_parameters_are_fetched_over_paged_calls_and_prefix_stripped() -> None:
     client = FakeClient(pages=[PAGE, {"Parameters": [
-        {"Name": "/topos/ai/MAX_TEXT_LENGTH", "Value": "7", "Type": "String"},
+        {"Name": "/topos/ai/EXAMPLE_LIMIT", "Value": "7", "Type": "String"},
     ]}])
 
     values = ParameterStoreAdapter(client).fetch()
 
-    assert values == {"MAX_PDF_PAGES": "1000", "LOG_LEVEL": "INFO", "MAX_TEXT_LENGTH": "7"}
+    assert values == {"EXAMPLE_KNOB": "1000", "LOG_LEVEL": "INFO", "EXAMPLE_LIMIT": "7"}
     assert client.call_names() == ["get_paginator", "paginate"]
     paginate_kwargs = [kwargs for name, kwargs in client.calls() if name == "paginate"]
     assert paginate_kwargs == [{
@@ -97,7 +97,7 @@ def test_an_empty_ssm_path_is_an_empty_plane_not_an_error() -> None:
 def test_unread_keys_answer_default_not_error() -> None:
     adapter = ParameterStoreAdapter(FakeClient(pages=[PAGE]))
 
-    assert adapter.get("MAX_PDF_PAGES") == "1000"
+    assert adapter.get("EXAMPLE_KNOB") == "1000"
     assert adapter.get("MISSING") is None
     assert adapter.get("MISSING", "fallback") == "fallback"
 
@@ -106,10 +106,10 @@ def test_fetch_returns_a_copy_independent_of_the_cache() -> None:
     adapter = ParameterStoreAdapter(FakeClient(pages=[PAGE]))
 
     first = adapter.fetch()
-    first["MAX_PDF_PAGES"] = "poisoned"
+    first["EXAMPLE_KNOB"] = "poisoned"
     first["INJECTED"] = "poisoned"
 
-    assert adapter.fetch()["MAX_PDF_PAGES"] == "1000"
+    assert adapter.fetch()["EXAMPLE_KNOB"] == "1000"
     assert "INJECTED" not in adapter.fetch()
 
 

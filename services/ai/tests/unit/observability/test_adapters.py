@@ -47,7 +47,7 @@ class CountingLogExporter(MemoryLogExporter):
 
 @pytest.fixture(name="resource")
 def _resource() -> Resource:
-    return Resource.create({"service.name": "document-parser"})
+    return Resource.create({"service.name": "ai"})
 
 
 @pytest.fixture(name="app_log")

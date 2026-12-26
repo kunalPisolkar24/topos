@@ -1,10 +1,7 @@
 from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
-from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-
-from ..handlers.errors import TransportRejection
 
 
 class RequestTelemetryMiddleware(BaseHTTPMiddleware):
@@ -13,10 +10,4 @@ class RequestTelemetryMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         observability = request.app.state.observability
         with observability.track_request():
-            try:
-                return await call_next(request)
-            except TransportRejection as rejection:
-                observability.record_rejection(rejection.reason)
-                return JSONResponse(
-                    status_code=rejection.status_code, content={"detail": rejection.detail}
-                )
+            return await call_next(request)

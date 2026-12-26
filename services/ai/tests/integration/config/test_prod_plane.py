@@ -11,22 +11,6 @@ LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 PLANE_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
 
 _SECRET_NAMES = ("API_KEY", "NEW_RELIC_LICENSE_KEY")
-_INT_KNOBS = (
-    "UPLOAD_LIMIT_BYTES",
-    "MAX_PDF_PAGES",
-    "DOCX_MAX_UNCOMPRESSED_BYTES",
-    "OUTPUT_CHAR_LIMIT",
-    "REPETITION_MIN_PAGES",
-)
-_FLOAT_KNOBS = (
-    "PROCESSING_BUDGET_SECONDS",
-    "HEADER_REPETITION_RATIO",
-    "HEADER_EDGE_ZONE_RATIO",
-    "EDGE_ZONE_RATIO",
-    "EDGE_TOLERANCE_RATIO",
-    "FOLIO_MONOTONIC_RATIO",
-    "OTEL_TRACE_SAMPLE_RATIO",
-)
 _TEXT_KNOBS = ("OTEL_SERVICE_NAME",)
 _OPTIONAL_KNOBS = ("OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_VERSION")
 
@@ -49,14 +33,6 @@ def _plane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, region: str) -> None
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
 
 
-def _seeded_value(name: str, seeded: str) -> int | float | str:
-    if name in _INT_KNOBS:
-        return int(seeded)
-    if name in _FLOAT_KNOBS:
-        return float(seeded)
-    return seeded
-
-
 def test_the_prod_plane_reads_the_seeded_local_planes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -76,11 +52,11 @@ def test_the_prod_plane_reads_the_seeded_local_planes(
         elif resolved != seeded:
             pytest.fail(f"{name} did not come off the seeded secrets blob")
 
-    for name in (*_INT_KNOBS, *_FLOAT_KNOBS, *_TEXT_KNOBS):
+    for name in _TEXT_KNOBS:
         seeded = env.get(name, "")
         if seeded == "":
             continue
-        assert getattr(settings, name.lower()) == _seeded_value(name, seeded), (
+        assert getattr(settings, name.lower()) == seeded, (
             f"{name} did not come off the seeded SSM tree"
         )
 

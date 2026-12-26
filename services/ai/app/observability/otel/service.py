@@ -3,32 +3,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import structlog
-from opentelemetry.metrics import Counter as ApiCounter
-from opentelemetry.metrics import Histogram as ApiHistogram
 from opentelemetry.metrics import Meter, Observation
-from opentelemetry.trace import Tracer
 
-from ..inputs import (
-    ObservabilityDependencies,
-    RecordExtractionInput,
-    TrackExtractionInput,
-)
-from ..types import ExtractionOutcome, RejectionReason
-from .constants import (
-    ATTR_DOCUMENT_SIZE_BYTES,
-    ATTR_ERROR_TYPE,
-    ATTR_MIME_TYPE,
-    ATTR_REASON,
-    ATTR_STATUS,
-    EXTRACTION_SPAN_NAME,
-    INSTRUMENT_DURATION,
-    INSTRUMENT_FAILURES,
-    INSTRUMENT_IN_FLIGHT,
-    INSTRUMENT_PARSED,
-    INSTRUMENT_REJECTIONS,
-    INSTRUMENT_TIMEOUTS,
-    UNREADABLE_ERROR_TYPE,
-)
+from ..inputs import ObservabilityDependencies
+from .constants import INSTRUMENT_IN_FLIGHT
 
 logger = structlog.get_logger(__name__)
 
@@ -57,13 +35,7 @@ class ObservabilityService:
         self._metrics = deps.metrics
         self._logs = deps.logs
         self._in_flight = _InFlight()
-        self._tracer: Tracer = deps.traces.provider().get_tracer(__name__)
         meter: Meter = deps.metrics.meter()
-        self._rejections: ApiCounter = meter.create_counter(INSTRUMENT_REJECTIONS)
-        self._parsed: ApiCounter = meter.create_counter(INSTRUMENT_PARSED)
-        self._failures: ApiCounter = meter.create_counter(INSTRUMENT_FAILURES)
-        self._timeouts: ApiCounter = meter.create_counter(INSTRUMENT_TIMEOUTS)
-        self._duration: ApiHistogram = meter.create_histogram(INSTRUMENT_DURATION, unit="s")
         meter.create_observable_gauge(INSTRUMENT_IN_FLIGHT, callbacks=[self._in_flight_value])
 
     def _in_flight_value(self, _options: object) -> Iterator[Observation]:
@@ -76,32 +48,6 @@ class ObservabilityService:
             yield
         finally:
             self._in_flight.end()
-
-    @contextmanager
-    def track_extraction(self, track: TrackExtractionInput) -> Iterator[None]:
-        with self._tracer.start_as_current_span(
-            EXTRACTION_SPAN_NAME,
-            attributes={
-                ATTR_MIME_TYPE: track.mime_type,
-                ATTR_DOCUMENT_SIZE_BYTES: track.document_size_bytes,
-            },
-        ):
-            yield
-
-    def record_rejection(self, reason: RejectionReason) -> None:
-        self._rejections.add(1, {ATTR_REASON: str(reason)})
-
-    def record_extraction(self, record: RecordExtractionInput) -> None:
-        verdict = {ATTR_MIME_TYPE: record.mime_type, ATTR_STATUS: str(record.outcome)}
-        if record.outcome in (ExtractionOutcome.OK, ExtractionOutcome.TRUNCATED):
-            self._parsed.add(1, verdict)
-        elif record.outcome == ExtractionOutcome.TIMEOUT:
-            self._timeouts.add(1, {ATTR_MIME_TYPE: record.mime_type})
-        elif record.outcome == ExtractionOutcome.UNREADABLE:
-            self._failures.add(
-                1, {ATTR_MIME_TYPE: record.mime_type, ATTR_ERROR_TYPE: UNREADABLE_ERROR_TYPE}
-            )
-        self._duration.record(record.duration_seconds, verdict)
 
     def shutdown(self) -> None:
         for adapter in (self._traces, self._metrics, self._logs):

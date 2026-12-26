@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from ..config import deployment_flick
 from ..observability import BuildObservabilityInput, build_observability_service
 from ..observability.logger import configure_logging
-from .wiring import build_processing, resolve_settings
+from .wiring import resolve_settings
 
 logger = structlog.get_logger(__name__)
 
@@ -29,11 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
         app.state.observability = obs
-        app.state.document_processing_service = build_processing(settings, obs)
         logger.info("config plane", plane=str(flick))
         logger.info("observability", realization=type(obs).__name__)
         yield
     finally:
         if obs is not None:
-            logger.info("document parser shutdown complete")
+            logger.info("shutdown complete")
             obs.shutdown()

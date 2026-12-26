@@ -12,9 +12,6 @@ uvicorn = "0.54.0"
 pydantic = "^2.14.1"
 python-dotenv = "^1.2.4"
 boto3 = "^1.43.118"
-python-multipart = "^0.0.32"
-pypdf = "^6.21.2"
-pymupdf = "^2.0"
 opentelemetry-sdk = "^1.45.1"
 opentelemetry-exporter-otlp-proto-http = "^1.45.1"
 opentelemetry-instrumentation-fastapi = "^0.66b1"
@@ -46,6 +43,7 @@ fail_under = 95
 show_missing = true
 
 [tool.basedpyright]
+include = ["app", "tests"]
 reportAny = false
 reportExplicitAny = false
 reportUnannotatedClassAttribute = false

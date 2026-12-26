@@ -50,10 +50,10 @@ def test_dev_plane_get_answers_none_when_the_key_is_seeded_nowhere(tmp_path: Pat
 
 
 def test_prod_plane_answers_from_both_aws_planes() -> None:
-    provider = ProdConfig(FakeAdapter({"MAX_PDF_PAGES": "1000"}), FakeAdapter({"API_KEY": "prod-key-16-chars"}))
+    provider = ProdConfig(FakeAdapter({"EXAMPLE_KNOB": "1000"}), FakeAdapter({"API_KEY": "prod-key-16-chars"}))
 
     assert provider.get("API_KEY") == "prod-key-16-chars"
-    assert provider.get("MAX_PDF_PAGES") == "1000"
+    assert provider.get("EXAMPLE_KNOB") == "1000"
 
 
 def test_prod_plane_overlap_fails_loud_regardless_of_case() -> None:

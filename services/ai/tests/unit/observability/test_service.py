@@ -6,13 +6,8 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 
 from app.observability.adapters import LogsAdapter, MetricsAdapter, TracesAdapter
-from app.observability.inputs import (
-    ObservabilityDependencies,
-    RecordExtractionInput,
-    TrackExtractionInput,
-)
+from app.observability.inputs import ObservabilityDependencies
 from app.observability.otel.service import ObservabilityService
-from app.observability.types import ExtractionOutcome, RejectionReason
 from tests.unit.observability.memory import (
     MemoryLogExporter,
     MemoryMetricExporter,
@@ -68,7 +63,7 @@ def _pipeline() -> _Pipeline:
     traces = TracesAdapter(span_exporter, sample_ratio=1.0)
     metrics = MetricsAdapter(metric_exporter, export_interval_millis=3600_000)
     logs = LogsAdapter(log_exporter)
-    resource = Resource.create({"service.name": "document-parser"})
+    resource = Resource.create({"service.name": "ai"})
     traces.start(resource)
     metrics.start(resource)
     logs.start(resource)
@@ -91,59 +86,6 @@ def _metric_points(exporter: MemoryMetricExporter) -> dict[str, list[tuple[dict[
     return points
 
 
-def _typed(entries: list[tuple[dict[str, object], Any]]) -> dict[tuple[Any, ...], Any]:
-    return {tuple(sorted(attributes.items())): point for attributes, point in entries}
-
-
-def test_record_extraction_folds_the_four_outcomes(pipeline) -> None:
-    service, (_, metric_exporter, _) = pipeline
-
-    service.record_extraction(RecordExtractionInput("application/pdf", ExtractionOutcome.OK, 0.5))
-    service.record_extraction(
-        RecordExtractionInput("application/pdf", ExtractionOutcome.TRUNCATED, 1.0)
-    )
-    service.record_extraction(
-        RecordExtractionInput("application/pdf", ExtractionOutcome.TIMEOUT, 2.0)
-    )
-    service.record_extraction(
-        RecordExtractionInput("application/vnd.ms-word", ExtractionOutcome.UNREADABLE, 3.0)
-    )
-    service.shutdown()
-
-    points = _metric_points(metric_exporter)
-    assert points.keys() == {
-        "parsed_documents_total",
-        "extraction_timeouts_total",
-        "extraction_failures_total",
-        "extraction_duration_seconds",
-        "in_flight_requests",
-    }
-    parsed = _typed(points["parsed_documents_total"])
-    assert parsed[(("mime_type", "application/pdf"), ("status", "ok"))].value == 1
-    assert parsed[(("mime_type", "application/pdf"), ("status", "truncated"))].value == 1
-    (timed,) = points["extraction_timeouts_total"]
-    assert timed[0] == {"mime_type": "application/pdf"} and timed[1].value == 1
-    (failed,) = points["extraction_failures_total"]
-    assert failed[0] == {
-        "mime_type": "application/vnd.ms-word",
-        "error_type": "unreadable_document",
-    } and failed[1].value == 1
-    durations = _typed(points["extraction_duration_seconds"])
-    assert sorted(point.sum for point in durations.values()) == [0.5, 1.0, 2.0, 3.0]
-
-
-def test_rejections_carry_the_reason(pipeline) -> None:
-    service, (_, metric_exporter, _) = pipeline
-
-    service.record_rejection(RejectionReason.TOO_LARGE)
-    service.record_rejection(RejectionReason.CORRUPT)
-    service.shutdown()
-
-    rejected = _typed(_metric_points(metric_exporter)["rejected_uploads_total"])
-    assert rejected[(("reason", "corrupt"),)].value == 1
-    assert rejected[(("reason", "too_large"),)].value == 1
-
-
 def test_the_request_bracket_feeds_the_gauge_while_open(pipeline) -> None:
     service, (_, metric_exporter, _) = pipeline
 
@@ -152,38 +94,6 @@ def test_the_request_bracket_feeds_the_gauge_while_open(pipeline) -> None:
 
     gauge = _metric_points(metric_exporter)["in_flight_requests"]
     assert gauge[0][1].value == 2
-
-
-def test_the_extraction_span_carries_the_mime_and_size(pipeline) -> None:
-    service, (span_exporter, _, _) = pipeline
-
-    with service.track_extraction(TrackExtractionInput("application/pdf", 1_048_576)):
-        pass
-    service.shutdown()
-
-    assert [span.name for span in span_exporter.finished_spans] == ["extraction"]
-    assert span_exporter.finished_spans[0].attributes == {
-        "mime_type": "application/pdf",
-        "document_size_bytes": 1_048_576,
-    }
-
-
-def test_the_extraction_span_still_closes_on_a_raise(pipeline) -> None:
-    service, (span_exporter, _, _) = pipeline
-
-    with (
-        pytest.raises(RuntimeError, match="the parse died"),
-        service.track_extraction(TrackExtractionInput("text/plain", 37)),
-    ):
-        raise RuntimeError("the parse died")
-    service.shutdown()
-
-    (span,) = span_exporter.finished_spans
-    assert span.attributes == {
-        "mime_type": "text/plain",
-        "document_size_bytes": 37,
-    }
-    assert span.status.status_code.name == "ERROR"
 
 
 def test_the_drain_runs_spans_first_then_metrics_then_logs() -> None:

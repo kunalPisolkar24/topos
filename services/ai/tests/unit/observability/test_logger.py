@@ -48,7 +48,7 @@ def _records(stream: io.StringIO) -> list[dict[str, Any]]:
 def test_emits_json_with_identity_fields() -> None:
     stream = io.StringIO()
     configure_logging(
-        "info", service="document-parser", version="1.2.3", environment="prod", stream=stream
+        "info", service="ai", version="1.2.3", environment="prod", stream=stream
     )
 
     structlog.get_logger("app.test.subject").info("payload ready", attempt=3)
@@ -58,14 +58,14 @@ def test_emits_json_with_identity_fields() -> None:
     assert structured["msg"] == "payload ready"
     assert structured["level"] == "info"
     assert structured["logger"] == "app.test.subject"
-    assert structured["service"] == "document-parser"
+    assert structured["service"] == "ai"
     assert structured["version"] == "1.2.3"
     assert structured["environment"] == "prod"
     assert structured["attempt"] == 3
     assert "time" in structured
     assert foreign["msg"] == "hello world"
     assert foreign["logger"] == "app.test.foreign"
-    assert foreign["service"] == "document-parser"
+    assert foreign["service"] == "ai"
 
 
 def test_blank_identity_is_omitted() -> None:
@@ -166,7 +166,7 @@ def test_the_otel_handler_unwraps_structlog_records() -> None:
     configure_logging(stream=io.StringIO())
     exporter = MemoryLogExporter()
     adapter = LogsAdapter(exporter)
-    adapter.start(Resource.create({"service.name": "document-parser"}))
+    adapter.start(Resource.create({"service.name": "ai"}))
     try:
         structlog.get_logger("app.test.subject").info("payload ready", attempt=3)
     finally:
@@ -184,7 +184,7 @@ def test_the_otel_handler_carries_a_structlog_exception_as_a_stacktrace() -> Non
     configure_logging(stream=io.StringIO())
     exporter = MemoryLogExporter()
     adapter = LogsAdapter(exporter)
-    adapter.start(Resource.create({"service.name": "document-parser"}))
+    adapter.start(Resource.create({"service.name": "ai"}))
     try:
         try:
             raise ValueError("boom")

@@ -1,30 +1,13 @@
-import math
 import os
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    ValidationInfo,
     field_validator,
     model_validator,
 )
 
-from ..processing.extraction.constants import (
-    DEFAULT_EDGE_TOLERANCE_RATIO,
-    DEFAULT_EDGE_ZONE_RATIO,
-    DEFAULT_FOLIO_MONOTONIC_RATIO,
-    DEFAULT_HEADER_EDGE_ZONE_RATIO,
-    DEFAULT_HEADER_REPETITION_RATIO,
-    DEFAULT_OUTPUT_CHAR_LIMIT,
-    DEFAULT_PROCESSING_BUDGET_SECONDS,
-    DEFAULT_REPETITION_MIN_PAGES,
-)
-from ..processing.validation.constants import (
-    DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES,
-    DEFAULT_MAX_PDF_PAGES,
-    DEFAULT_UPLOAD_LIMIT_BYTES,
-)
 from .constants import (
     API_KEY_MIN_LENGTH,
     DEFAULT_LOG_LEVEL,
@@ -41,52 +24,10 @@ def deployment_flick() -> DeploymentEnvironment:
     return DeploymentEnvironment.DEV
 
 
-def _positive_int_or_default(value: object, default: int) -> int:
-    if isinstance(value, bool):
-        return default
-    if isinstance(value, int):
-        return value if value > 0 else default
-    if isinstance(value, str):
-        try:
-            parsed = int(value.strip())
-        except ValueError:
-            return default
-        return parsed if parsed > 0 else default
-    return default
-
-
-def _positive_float_or_default(value: object, default: float) -> float:
-    if isinstance(value, bool):
-        return default
-    if isinstance(value, str):
-        try:
-            parsed = float(value.strip())
-        except ValueError:
-            return default
-    elif isinstance(value, (int, float)):
-        parsed = float(value)
-    else:
-        return default
-    return parsed if math.isfinite(parsed) and parsed > 0 else default
-
-
 class Settings(BaseModel):
     model_config = ConfigDict(validate_default=True)
 
     api_key: str = Field(default="", min_length=API_KEY_MIN_LENGTH)
-
-    upload_limit_bytes: int = DEFAULT_UPLOAD_LIMIT_BYTES
-    max_pdf_pages: int = DEFAULT_MAX_PDF_PAGES
-    docx_max_uncompressed_bytes: int = DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES
-    processing_budget_seconds: float = DEFAULT_PROCESSING_BUDGET_SECONDS
-    output_char_limit: int = DEFAULT_OUTPUT_CHAR_LIMIT
-
-    header_repetition_ratio: float = DEFAULT_HEADER_REPETITION_RATIO
-    repetition_min_pages: int = DEFAULT_REPETITION_MIN_PAGES
-    header_edge_zone_ratio: float = DEFAULT_HEADER_EDGE_ZONE_RATIO
-    edge_zone_ratio: float = DEFAULT_EDGE_ZONE_RATIO
-    edge_tolerance_ratio: float = DEFAULT_EDGE_TOLERANCE_RATIO
-    folio_monotonic_ratio: float = DEFAULT_FOLIO_MONOTONIC_RATIO
 
     otel_exporter_otlp_endpoint: str | None = None
     new_relic_license_key: str | None = None
@@ -95,51 +36,6 @@ class Settings(BaseModel):
     otel_trace_sample_ratio: float = 1.0
 
     log_level: str = DEFAULT_LOG_LEVEL
-
-    @field_validator(
-        "upload_limit_bytes",
-        "max_pdf_pages",
-        "docx_max_uncompressed_bytes",
-        "output_char_limit",
-        mode="before",
-    )
-    @classmethod
-    def _fail_closed_bound(cls, value: object, info: ValidationInfo) -> int:
-        field_name = info.field_name
-        if field_name is None:
-            raise ValueError("the fail-closed bound validator requires a field name")
-        return _positive_int_or_default(value, default=cls.model_fields[field_name].default)
-
-    @field_validator("processing_budget_seconds", mode="before")
-    @classmethod
-    def _fail_closed_budget(cls, value: object, info: ValidationInfo) -> float:
-        field_name = info.field_name
-        if field_name is None:
-            raise ValueError("the fail-closed budget validator requires a field name")
-        return _positive_float_or_default(value, default=cls.model_fields[field_name].default)
-
-    @field_validator(
-        "header_repetition_ratio", "edge_tolerance_ratio", "folio_monotonic_ratio"
-    )
-    @classmethod
-    def _ratio_inside_the_unit_interval(cls, value: float) -> float:
-        if not 0.0 < value < 1.0:
-            raise ValueError("the ratio must be strictly between 0 and 1 (cleaning.md)")
-        return value
-
-    @field_validator("header_edge_zone_ratio", "edge_zone_ratio")
-    @classmethod
-    def _zone_stays_off_half_the_page(cls, value: float) -> float:
-        if not 0.0 < value < 0.5:
-            raise ValueError("the edge zone must be strictly between 0 and 1/2 (cleaning.md)")
-        return value
-
-    @field_validator("repetition_min_pages")
-    @classmethod
-    def _repetition_needs_a_few_pages(cls, value: int) -> int:
-        if value < 2:
-            raise ValueError("the repetition floor must be at least 2 pages (cleaning.md)")
-        return value
 
     @model_validator(mode="after")
     def _gate_observability(self) -> "Settings":
