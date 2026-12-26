@@ -9,6 +9,7 @@ from ...models.generation import (
     TagsRequest,
     TagsResponse,
 )
+from ...platform.llm.constants import MAX_POST_ATTEMPTS, MAX_TAG_ATTEMPTS
 from ...platform.llm.errors import LLMOutputError
 from ...platform.llm.prompts import (
     POST_PROMPT,
@@ -16,14 +17,8 @@ from ...platform.llm.prompts import (
     TAGS_PROMPT,
     styled_post_user_prompt,
 )
-from ...platform.llm.text import clean_html
-from ...platform.llm.verify import (
-    MAX_POST_ATTEMPTS,
-    MAX_TAG_ATTEMPTS,
-    repair_user_prompt,
-    spec_for_length,
-    verify_post,
-)
+from ...platform.llm.utils import clean_html
+from ...platform.llm.verify import repair_user_prompt, spec_for_length, verify_post
 from ..utils.provider import llm_provider
 from .constants import POST_MAX_TOKENS, SUMMARY_MAX_TOKENS, TAGS_MAX_TOKENS
 from .errors import empty_content, unusable_output

@@ -4,8 +4,7 @@ from pydantic import ValidationError
 
 from ...models.generation import PostGenerationResponse
 from ...platform.llm.errors import LLMOutputError
-from ...platform.llm.sanitize import sanitize_post_html
-from ...platform.llm.text import extract_json
+from ...platform.llm.utils import extract_json, sanitize_post_html
 from .constants import MAX_TAGS
 
 

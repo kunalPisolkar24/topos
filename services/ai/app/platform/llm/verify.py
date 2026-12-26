@@ -1,18 +1,11 @@
 import re
 from dataclasses import dataclass
 
+from .constants import DEFAULT_LENGTH, EXPECTED_SECTIONS
+
 _HEADING_RE = re.compile(r"<h2\b[^>]*>", re.IGNORECASE)
 _FENCE_RE = re.compile(r"```")
 _FORBIDDEN_TAGS_RE = re.compile(r"<(html|head|body|h1)[\s>]", re.IGNORECASE)
-
-EXPECTED_SECTIONS = {
-    "QUICK": (2, 2),
-    "STANDARD": (3, 4),
-    "DEEP_DIVE": (5, 6),
-}
-DEFAULT_LENGTH = "STANDARD"
-MAX_POST_ATTEMPTS = 2
-MAX_TAG_ATTEMPTS = 2
 
 
 @dataclass(frozen=True)
