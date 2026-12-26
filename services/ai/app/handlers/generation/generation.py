@@ -9,8 +9,7 @@ from ...models.generation import (
     TagsRequest,
     TagsResponse,
 )
-from ...platform.llm.errors import LLMError, LLMOutputError
-from ...platform.llm.interfaces import LLMProvider
+from ...platform.llm.errors import LLMOutputError
 from ...platform.llm.prompts import (
     POST_PROMPT,
     SUMMARY_PROMPT,
@@ -25,33 +24,13 @@ from ...platform.llm.verify import (
     spec_for_length,
     verify_post,
 )
+from ..utils.provider import llm_provider
 from .constants import POST_MAX_TOKENS, SUMMARY_MAX_TOKENS, TAGS_MAX_TOKENS
-from .errors import empty_content, to_http_error, unusable_output
+from .errors import empty_content, unusable_output
 from .parse import parse_post, parse_tags
+from .utils.complete import llm_complete
 
 logger = structlog.get_logger(__name__)
-
-
-def _provider(http_request: Request) -> LLMProvider:
-    return http_request.app.state.llm
-
-
-def _complete(
-    llm: LLMProvider,
-    system: str,
-    user: str,
-    *,
-    max_tokens: int,
-    temperature: float,
-) -> str:
-    try:
-        return llm.complete(
-            system, user, max_tokens=max_tokens, temperature=temperature
-        )
-    except LLMOutputError:
-        raise
-    except LLMError as exc:
-        raise to_http_error(exc) from exc
 
 
 def create_summary(request: SummaryRequest, http_request: Request) -> SummaryResponse:
@@ -59,8 +38,8 @@ def create_summary(request: SummaryRequest, http_request: Request) -> SummaryRes
     if not text:
         raise empty_content("text")
     try:
-        summary = _complete(
-            _provider(http_request),
+        summary = llm_complete(
+            llm_provider(http_request),
             SUMMARY_PROMPT,
             text,
             max_tokens=SUMMARY_MAX_TOKENS,
@@ -75,12 +54,12 @@ def create_tags(request: TagsRequest, http_request: Request) -> TagsResponse:
     body = clean_html(request.body)
     if not body:
         raise empty_content("body")
-    llm = _provider(http_request)
+    llm = llm_provider(http_request)
     content = f"Title: {request.title}\nBody: {body}"
     user_prompt = content
     for attempt in range(1, MAX_TAG_ATTEMPTS + 1):
         try:
-            raw = _complete(
+            raw = llm_complete(
                 llm,
                 TAGS_PROMPT,
                 user_prompt,
@@ -102,7 +81,7 @@ def create_tags(request: TagsRequest, http_request: Request) -> TagsResponse:
 def generate_post(
     request: PostGenerationRequest, http_request: Request
 ) -> PostGenerationResponse:
-    llm = _provider(http_request)
+    llm = llm_provider(http_request)
     length_name = request.length.name if request.length is not None else ""
     spec = spec_for_length(length_name)
     original_prompt = styled_post_user_prompt(
@@ -119,7 +98,7 @@ def generate_post(
     issues: list[str] = []
     for attempt in range(1, MAX_POST_ATTEMPTS + 1):
         try:
-            raw = _complete(
+            raw = llm_complete(
                 llm,
                 POST_PROMPT,
                 user_prompt,
