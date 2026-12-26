@@ -6,7 +6,7 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from .constants import API_KEY_HEADER, PROTECTED_PATHS, REJECT_DETAIL
+from .constants import API_KEY_HEADER, PROTECTED_PREFIX, REJECT_DETAIL
 
 logger = structlog.get_logger(__name__)
 
@@ -25,7 +25,8 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.url.path in PROTECTED_PATHS:
+        path = request.url.path
+        if path == PROTECTED_PREFIX or path.startswith(f"{PROTECTED_PREFIX}/"):
             candidate = request.headers.get(API_KEY_HEADER)
             if not credential_matches(request.app.state.settings.api_key, candidate):
                 logger.warning(
