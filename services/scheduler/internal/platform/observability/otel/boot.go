@@ -16,12 +16,12 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability/adapters"
 )
 
-// Boot builds the telemetry pipeline and the service logger together: the
-// plain stdout JSON logger on the null boot, and the same logger tee'd
-// into the OTLP logs bridge on a wired boot.
-func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error) {
+func Boot(cfg Config) (observability.Telemetry, *zap.Logger, error) {
+	name := serviceName(cfg)
+	version := serviceVersion(cfg)
+	environment := environmentOf(cfg)
 	if cfg.Endpoint == "" {
-		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, cfg.ServiceName, cfg.ServiceVersion, flick, nil, nil), nil
+		return observability.NullTelemetry{}, observability.NewLogger(cfg.Level, name, version, environment, nil, nil), nil
 	}
 	ctx := context.Background()
 	headers := authHeaders(cfg.LicenseKey)
@@ -52,8 +52,8 @@ func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error
 		return nil, nil, fmt.Errorf("observability: logs exporter: %w", err)
 	}
 
-	res := buildResource(cfg.ServiceName, cfg.ServiceVersion, flick)
-	traces := adapters.NewTracesAdapter(traceExporter, cfg.SampleRatio)
+	res := buildResource(name, version, environment)
+	traces := adapters.NewTracesAdapter(traceExporter, sampleRatio(cfg))
 	if err := traces.Start(res); err != nil {
 		return nil, nil, err
 	}
@@ -65,21 +65,44 @@ func Boot(cfg Config, flick string) (observability.Telemetry, *zap.Logger, error
 	if err := logs.Start(res); err != nil {
 		return nil, nil, err
 	}
-	// The SDK's global propagator is a no-op until one is registered, and
-	// otelgin reads it when the middleware is built: without this the inbound
-	// traceparent is dropped and every request starts an orphan trace. The
-	// global tracer follows it so anything reaching for otel.Tracer lands in
-	// this pipeline rather than in a second one.
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	otel.SetTracerProvider(traces.Provider())
-	otelCore := otelzap.NewCore(cfg.ServiceName, otelzap.WithLoggerProvider(logs.Provider()))
-	logger := observability.NewLogger(cfg.Level, cfg.ServiceName, cfg.ServiceVersion, flick, nil, otelCore)
-	plain := observability.NewLogger(cfg.Level, cfg.ServiceName, cfg.ServiceVersion, flick, nil, nil)
+	otelCore := otelzap.NewCore(name, otelzap.WithLoggerProvider(logs.Provider()))
+	logger := observability.NewLogger(cfg.Level, name, version, environment, nil, otelCore)
+	plain := observability.NewLogger(cfg.Level, name, version, environment, nil, nil)
 	zap.ReplaceGlobals(logger)
 
-	service, err := newTelemetryService(cfg.ServiceName, traces, metrics, logs, plain)
+	service, err := newTelemetryService(name, traces, metrics, logs, plain)
 	if err != nil {
 		return nil, nil, err
 	}
 	return service, logger, nil
+}
+
+func serviceName(cfg Config) string {
+	if cfg.ServiceName == "" {
+		return defaultServiceName
+	}
+	return cfg.ServiceName
+}
+
+func serviceVersion(cfg Config) string {
+	if cfg.ServiceVersion == "" {
+		return defaultServiceVersion
+	}
+	return cfg.ServiceVersion
+}
+
+func environmentOf(cfg Config) string {
+	if cfg.Environment == "" {
+		return defaultEnvironment
+	}
+	return cfg.Environment
+}
+
+func sampleRatio(cfg Config) float64 {
+	if cfg.SampleRatio <= 0 {
+		return defaultSampleRatio
+	}
+	return cfg.SampleRatio
 }

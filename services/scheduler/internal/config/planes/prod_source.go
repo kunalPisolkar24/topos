@@ -6,12 +6,10 @@ import (
 	"strings"
 )
 
-// ProdSource merges the Secrets Manager blob with the SSM tree; the process env never reaches it.
 type ProdSource struct {
 	values map[string]string
 }
 
-// NewProdSource fetches both planes once — secrets first — and merges them.
 func NewProdSource(parameters, secrets Plane) (*ProdSource, error) {
 	blob, err := secrets.Fetch()
 	if err != nil {

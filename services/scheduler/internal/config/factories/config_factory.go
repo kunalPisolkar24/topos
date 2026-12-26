@@ -1,4 +1,3 @@
-// Package factories selects and wires the config plane sources.
 package factories
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config/planes"
 )
 
-// ConfigFactory assembles the plane source for the selected environment.
 type ConfigFactory struct{}
 
 func (ConfigFactory) Create(flick string) (planes.Source, error) {

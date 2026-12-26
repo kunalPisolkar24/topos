@@ -88,9 +88,10 @@ func boot(cfg config.Config, flick string) (observability.Telemetry, *zap.Logger
 		LicenseKey:     cfg.NewRelicKey,
 		ServiceName:    cfg.OTelName,
 		ServiceVersion: cfg.OTelVersion,
+		Environment:    flick,
 		SampleRatio:    cfg.OTelSampleRatio,
 		Level:          cfg.LogLevel,
-	}, flick)
+	})
 }
 
 func TestNullBootLeavesTheEngineUntouched(t *testing.T) {

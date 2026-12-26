@@ -12,25 +12,18 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 )
 
-// Event is the constant input EventBridge Scheduler sends for one rule.
 type Event struct {
 	Job string `json:"job"`
 }
 
-// LambdaHandler builds the dependencies once at cold start and returns the
-// per-invocation function; no cron loop or HTTP server runs in this plane.
 func LambdaHandler() func(context.Context, Event) error {
-	flick, err := config.DeploymentFlick()
-	if err != nil {
-		return failedHandler(fmt.Errorf("boot: deployment flick: %w", err))
-	}
-	early := observability.NewLogger("info", "", "", flick, nil, nil)
+	early := observability.NewLogger("info", "", "", "", nil, nil)
 	zap.ReplaceGlobals(early)
 	cfg, err := config.Load()
 	if err != nil {
 		return failedHandler(fmt.Errorf("boot: load config: %w", err))
 	}
-	core, err := newCore(context.Background(), cfg, flick, nil)
+	core, err := newCore(context.Background(), cfg, nil)
 	if err != nil {
 		return failedHandler(err)
 	}

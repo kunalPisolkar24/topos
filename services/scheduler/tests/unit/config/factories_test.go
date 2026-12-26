@@ -95,7 +95,7 @@ func TestLoadSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.UsersBaseURL != "http://localhost:8090" || cfg.Port != 8095 {
+	if cfg.UsersBaseURL != "http://localhost:8090" || cfg.Port != 8095 || cfg.DeploymentEnvironment != "dev" {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 }

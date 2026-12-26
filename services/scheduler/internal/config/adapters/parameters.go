@@ -10,7 +10,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 )
 
-// ParameterStoreAdapter reads the service's SSM tree: paged, prefix-stripped, plain strings.
 type ParameterStoreAdapter struct {
 	client ParametersClient
 }
@@ -19,7 +18,6 @@ func NewParameterStoreAdapter(client ParametersClient) *ParameterStoreAdapter {
 	return &ParameterStoreAdapter{client: client}
 }
 
-// Fetch returns the plane's key/value map; treat it as read-only.
 func (a *ParameterStoreAdapter) Fetch() (map[string]string, error) {
 	values := make(map[string]string)
 	input := &ssm.GetParametersByPathInput{

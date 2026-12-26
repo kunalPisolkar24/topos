@@ -54,8 +54,11 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.KafkaAuth != "plain" {
 		t.Fatalf("unexpected kafka auth default: %q", cfg.KafkaAuth)
 	}
-	if cfg.OTelName != "scheduler" || cfg.OTelSampleRatio != 1.0 {
+	if cfg.OTelName != "" || cfg.OTelVersion != "" || cfg.OTelSampleRatio != 0 {
 		t.Fatalf("unexpected telemetry defaults: %+v", cfg)
+	}
+	if cfg.DeploymentEnvironment != "" {
+		t.Fatalf("Resolve must not stamp the deployment environment: %q", cfg.DeploymentEnvironment)
 	}
 	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" {
 		t.Fatal("unset specs must not be scheduled")
@@ -175,31 +178,52 @@ func TestResolveCustomValues(t *testing.T) {
 }
 
 func TestResolveOptionalBranches(t *testing.T) {
+	for _, key := range []string{"JOB_TIMEOUT", "OUTBOX_CLAIM_LEASE"} {
+		input := valid()
+		input[key] = "not-a-duration"
+		if _, err := config.Resolve(input); err == nil {
+			t.Fatalf("%s: a malformed duration must fail the resolve", key)
+		}
+	}
+
+	for _, tc := range []struct {
+		key   string
+		value string
+	}{
+		{"SESSION_CLEANUP_BATCH_LIMIT", "not-a-number"},
+		{"OUTBOX_BATCH_LIMIT", "not-a-number"},
+		{"KAFKA_POSTS_TOPIC_PARTITIONS", "not-a-number"},
+		{"KAFKA_USER_INTERACTED_TOPIC_PARTITIONS", "0"},
+		{"SESSION_CLEANUP_BATCH_LIMIT", "10001"},
+		{"OUTBOX_BATCH_LIMIT", "-1"},
+		{"KAFKA_POSTS_TOPIC_PARTITIONS", "10001"},
+	} {
+		input := valid()
+		input[tc.key] = tc.value
+		if _, err := config.Resolve(input); err == nil {
+			t.Fatalf("%s=%q must fail the resolve", tc.key, tc.value)
+		}
+	}
+
 	input := valid()
 	input["DRAIN_TIMEOUT"] = "not-a-duration"
-	input["JOB_TIMEOUT"] = "not-a-duration"
-	input["OUTBOX_CLAIM_LEASE"] = "not-a-duration"
-	input["SESSION_CLEANUP_BATCH_LIMIT"] = "not-a-number"
-	input["OUTBOX_BATCH_LIMIT"] = "not-a-number"
-	input["KAFKA_POSTS_TOPIC_PARTITIONS"] = "not-a-number"
-	input["KAFKA_USER_INTERACTED_TOPIC_PARTITIONS"] = "0"
+	input["JOB_TIMEOUT"] = "  "
+	input["OUTBOX_CLAIM_LEASE"] = ""
+	input["SESSION_CLEANUP_BATCH_LIMIT"] = " "
+	input["OUTBOX_BATCH_LIMIT"] = ""
+	input["KAFKA_POSTS_TOPIC_PARTITIONS"] = "  "
+	input["KAFKA_USER_INTERACTED_TOPIC_PARTITIONS"] = ""
 	input["OTEL_SERVICE_NAME"] = "   "
 	input["OTEL_SERVICE_VERSION"] = "   "
 	input["SESSION_CLEANUP_SPEC"] = "   "
-	if _, err := config.Resolve(input); err == nil {
-		t.Fatal("a malformed duration must fail the resolve")
-	}
-
-	for _, key := range []string{"DRAIN_TIMEOUT", "JOB_TIMEOUT", "OUTBOX_CLAIM_LEASE"} {
-		delete(input, key)
-	}
 	cfg, err := config.Resolve(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute ||
+	if cfg.DrainTimeout != 5*time.Second || cfg.JobTimeout != 30*time.Second ||
+		cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute ||
 		cfg.KafkaPostsPartitions != 2 || cfg.KafkaUserInteractedPartitions != 4 ||
-		cfg.SessionCleanupSpec != "" || cfg.OTelName != "scheduler" {
+		cfg.SessionCleanupSpec != "" || cfg.OTelName != "" {
 		t.Fatalf("unexpected fallbacks: %+v", cfg)
 	}
 }

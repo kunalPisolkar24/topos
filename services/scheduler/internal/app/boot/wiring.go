@@ -25,8 +25,8 @@ type Core struct {
 	Logger *zap.Logger
 }
 
-func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Lifecycle) (*Core, error) {
-	obs, logger, err := BootObservability(cfg, flick, lifecycle)
+func newCore(ctx context.Context, cfg config.Config, lifecycle *Lifecycle) (*Core, error) {
+	obs, logger, err := BootObservability(cfg, lifecycle)
 	if err != nil {
 		return nil, fmt.Errorf("boot: observability: %w", err)
 	}
@@ -90,15 +90,16 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 	}, nil
 }
 
-func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
+func BootObservability(cfg config.Config, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
 	obs, logger, err := otel.Boot(otel.Config{
 		Endpoint:       cfg.OTelEndpoint,
 		LicenseKey:     cfg.NewRelicKey,
 		ServiceName:    cfg.OTelName,
 		ServiceVersion: cfg.OTelVersion,
+		Environment:    cfg.DeploymentEnvironment,
 		SampleRatio:    cfg.OTelSampleRatio,
 		Level:          cfg.LogLevel,
-	}, flick)
+	})
 	if err != nil {
 		return nil, nil, err
 	}

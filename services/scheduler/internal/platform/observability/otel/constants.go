@@ -1,6 +1,5 @@
 package otel
 
-// Instrument names are frozen; a rename is a dashboard/alert migration, not an edit.
 const (
 	InstrumentJobs               = "scheduler_jobs_total"
 	InstrumentDuration           = "scheduler_job_duration_seconds"
@@ -9,8 +8,13 @@ const (
 	InstrumentDownstreamDuration = "scheduler_downstream_duration_seconds"
 )
 
-// New Relic's OTLP shaping: the ingest license key rides the api-key header,
-// never a user key.
+const (
+	defaultServiceName    = "scheduler"
+	defaultServiceVersion = "dev"
+	defaultEnvironment    = "dev"
+	defaultSampleRatio    = 1.0
+)
+
 const (
 	tracesSignal  = "/v1/traces"
 	metricsSignal = "/v1/metrics"

@@ -1,4 +1,3 @@
-// Package config resolves the boot config per deployment plane.
 package config
 
 import (
@@ -21,10 +20,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, &ConfigError{cause: err}
 	}
+	cfg.DeploymentEnvironment = flick
 	return cfg, nil
 }
 
-// DeploymentFlick defaults the unset flick to dev; only exact dev or prod serve.
 func DeploymentFlick() (string, error) {
 	flick := os.Getenv("ENV_TYPE")
 	if flick == "" {

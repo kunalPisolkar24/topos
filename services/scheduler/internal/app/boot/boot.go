@@ -13,19 +13,12 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/router"
 )
 
-// IsLambdaEnvironment reports whether the Lambda runtime injected its
-// Runtime API endpoint — present only inside a Lambda execution environment.
 func IsLambdaEnvironment() bool {
 	return os.Getenv("AWS_LAMBDA_RUNTIME_API") != ""
 }
 
-// Run boots the persistent dev scheduler and its probe surface.
 func Run() error {
-	flick, err := config.DeploymentFlick()
-	if err != nil {
-		return fmt.Errorf("boot: deployment flick: %w", err)
-	}
-	early := observability.NewLogger("info", "", "", flick, nil, nil)
+	early := observability.NewLogger("info", "", "", "", nil, nil)
 	zap.ReplaceGlobals(early)
 	cfg, err := config.Load()
 	if err != nil {
@@ -38,7 +31,7 @@ func Run() error {
 	bootCtx, cancel := context.WithTimeout(context.Background(), bootBudget)
 	defer cancel()
 
-	core, err := newCore(bootCtx, cfg, flick, lifecycle)
+	core, err := newCore(bootCtx, cfg, lifecycle)
 	if err != nil {
 		return err
 	}
