@@ -29,6 +29,8 @@ type fakeEvents struct {
 	failedBy     string
 	failedCause  error
 	failedErr    error
+	replayID     string
+	replayErr    error
 }
 
 var _ eventsrepo.EventRepository = (*fakeEvents)(nil)
@@ -64,7 +66,10 @@ func (f *fakeEvents) MarkFailed(_ context.Context, id, claimedBy string, cause e
 	return f.failedErr
 }
 
-func (f *fakeEvents) ResetForReplay(_ context.Context, _ string) error { return nil }
+func (f *fakeEvents) ResetForReplay(_ context.Context, id string) error {
+	f.replayID = id
+	return f.replayErr
+}
 
 func newServer(t *testing.T, repo eventsrepo.EventRepository) *httptest.Server {
 	t.Helper()
@@ -73,6 +78,7 @@ func newServer(t *testing.T, repo eventsrepo.EventRepository) *httptest.Server {
 	r.POST("/api/v1/outbox/claim", rest.Claim)
 	r.POST("/api/v1/outbox/:id/mark-published", rest.MarkPublished)
 	r.POST("/api/v1/outbox/:id/mark-failed", rest.MarkFailed)
+	r.POST("/api/v1/outbox/:id/replay", rest.Replay)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv
@@ -261,6 +267,67 @@ func TestMarkFailedCapturesCause(t *testing.T) {
 	}
 }
 
+func TestReplayDeadEventNeedsNoBody(t *testing.T) {
+	fake := &fakeEvents{}
+	srv := newServer(t, fake)
+
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/outbox/evt-9/replay", nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var body bytes.Buffer
+	if _, err := body.ReadFrom(resp.Body); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", resp.StatusCode, body.String())
+	}
+	var replayed struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(body.Bytes(), &replayed); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if replayed.ID != "evt-9" || replayed.Status != "PENDING" {
+		t.Fatalf("unexpected replay response: %+v", replayed)
+	}
+	if fake.replayID != "evt-9" {
+		t.Fatalf("replay id = %q, want evt-9", fake.replayID)
+	}
+}
+
+func TestReplayNotDeadIsPreconditionFailed(t *testing.T) {
+	fake := &fakeEvents{replayErr: fmt.Errorf("%w: outbox event evt-9 is PENDING, not DEAD", models.ErrConflict)}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/evt-9/replay", map[string]any{})
+	if status != http.StatusPreconditionFailed {
+		t.Fatalf("status = %d, want 412: %s", status, raw)
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.Code != "FAILED_PRECONDITION" {
+		t.Fatalf("code = %q err = %v, want FAILED_PRECONDITION", body.Code, err)
+	}
+}
+
+func TestReplayMissingIsNotFound(t *testing.T) {
+	fake := &fakeEvents{replayErr: fmt.Errorf("%w: outbox event", models.ErrNotFound)}
+	srv := newServer(t, fake)
+
+	status, raw := postJSON(t, srv.URL+"/api/v1/outbox/missing/replay", map[string]any{})
+	if status != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404: %s", status, raw)
+	}
+}
+
 func TestNilRepositoryIsUnimplemented(t *testing.T) {
 	srv := newServer(t, nil)
 
@@ -269,5 +336,10 @@ func TestNilRepositoryIsUnimplemented(t *testing.T) {
 	})
 	if status != http.StatusNotImplemented {
 		t.Fatalf("status = %d, want 501", status)
+	}
+
+	status, _ = postJSON(t, srv.URL+"/api/v1/outbox/evt-9/replay", map[string]any{})
+	if status != http.StatusNotImplemented {
+		t.Fatalf("replay status = %d, want 501", status)
 	}
 }

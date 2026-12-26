@@ -74,6 +74,18 @@ func (r *REST) MarkFailed(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "status": "failed_recorded"})
 }
 
+func (r *REST) Replay(c *gin.Context) {
+	if r.events == nil {
+		apierrors.WriteREST(c.Writer, apierrors.ErrUnimplemented)
+		return
+	}
+	if err := r.events.ResetForReplay(c.Request.Context(), c.Param("id")); err != nil {
+		apierrors.WriteREST(c.Writer, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "status": string(eventmodels.OutboxStatusPending)})
+}
+
 func (r *REST) bindMark(c *gin.Context) (markRequest, bool) {
 	if r.events == nil {
 		apierrors.WriteREST(c.Writer, apierrors.ErrUnimplemented)

@@ -32,6 +32,7 @@ func New(deps Dependencies) *gin.Engine {
 		internal.POST("/outbox/claim", outbox.Claim)
 		internal.POST("/outbox/:id/mark-published", outbox.MarkPublished)
 		internal.POST("/outbox/:id/mark-failed", outbox.MarkFailed)
+		internal.POST("/outbox/:id/replay", outbox.Replay)
 	}
 
 	if deps.GraphQL != nil {

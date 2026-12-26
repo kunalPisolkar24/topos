@@ -20,6 +20,7 @@ import (
 type fakeOutboxRepo struct {
 	publishedID string
 	publishedBy string
+	replayID    string
 }
 
 var _ eventsrepo.EventRepository = (*fakeOutboxRepo)(nil)
@@ -60,7 +61,10 @@ func (f *fakeOutboxRepo) MarkFailed(_ context.Context, _ string, _ string, _ err
 	return nil
 }
 
-func (f *fakeOutboxRepo) ResetForReplay(_ context.Context, _ string) error { return nil }
+func (f *fakeOutboxRepo) ResetForReplay(_ context.Context, id string) error {
+	f.replayID = id
+	return nil
+}
 
 func outboxServer(t *testing.T, repo *fakeOutboxRepo) *httptest.Server {
 	t.Helper()
@@ -142,5 +146,23 @@ func TestOutboxClaimAndMarkPublished(t *testing.T) {
 	}
 	if repo.publishedID != "evt-1" || repo.publishedBy != "scheduler" {
 		t.Fatalf("unexpected mark: %q by %q", repo.publishedID, repo.publishedBy)
+	}
+}
+
+func TestOutboxReplayRoute(t *testing.T) {
+	repo := &fakeOutboxRepo{}
+	srv := outboxServer(t, repo)
+
+	status, raw := postOutbox(t, srv.URL+"/api/v1/outbox/evt-9/replay", "", map[string]any{})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("no api key: status = %d, want 401: %s", status, raw)
+	}
+
+	status, raw = postOutbox(t, srv.URL+"/api/v1/outbox/evt-9/replay", testAPIKey, map[string]any{})
+	if status != http.StatusOK {
+		t.Fatalf("replay status = %d, want 200: %s", status, raw)
+	}
+	if repo.replayID != "evt-9" {
+		t.Fatalf("replay id = %q, want evt-9", repo.replayID)
 	}
 }
