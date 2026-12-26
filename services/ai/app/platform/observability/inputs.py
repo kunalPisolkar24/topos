@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-    from ..config.settings import Settings
-    from ..config.types import DeploymentEnvironment
+    from ...config.settings import Settings
+    from ...config.types import DeploymentEnvironment
     from .adapters import LogsAdapter, MetricsAdapter, TracesAdapter
 
 

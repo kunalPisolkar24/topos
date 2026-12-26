@@ -10,9 +10,9 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 
-from app.observability.adapters import LogsAdapter
-from app.observability.logger import configure_logging
-from tests.unit.observability.memory import MemoryLogExporter
+from app.platform.observability.adapters import LogsAdapter
+from app.platform.observability.logger import configure_logging
+from tests.unit.platform.observability.memory import MemoryLogExporter
 
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 

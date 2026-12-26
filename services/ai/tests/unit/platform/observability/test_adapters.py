@@ -5,13 +5,13 @@ from typing import Any, cast
 import pytest
 from opentelemetry.sdk.resources import Resource
 
-from app.observability.adapters import (
+from app.platform.observability.adapters import (
     LogsAdapter,
     MetricsAdapter,
     TracesAdapter,
 )
-from app.observability.adapters.logs import _UVICORN_LOGGERS
-from tests.unit.observability.memory import (
+from app.platform.observability.adapters.logs import _UVICORN_LOGGERS
+from tests.unit.platform.observability.memory import (
     MemoryLogExporter,
     MemoryMetricExporter,
     MemorySpanExporter,

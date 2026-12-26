@@ -10,7 +10,7 @@ from app.config import ConfigFactory, ProdConfig
 from app.config.errors import ConfigFetchError
 from app.config.factories.aws_client_factory import AWSClientFactory
 from app.config.provider import DevConfig
-from app.observability.logger import configure_logging
+from app.platform.observability.logger import configure_logging
 
 
 def test_prod_wiring_builds_both_aws_planes_secrets_first(monkeypatch: pytest.MonkeyPatch) -> None:

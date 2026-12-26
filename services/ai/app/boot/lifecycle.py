@@ -5,8 +5,11 @@ import structlog
 from fastapi import FastAPI
 
 from ..config import deployment_flick
-from ..observability import BuildObservabilityInput, build_observability_service
-from ..observability.logger import configure_logging
+from ..platform.observability import (
+    BuildObservabilityInput,
+    build_observability_service,
+)
+from ..platform.observability.logger import configure_logging
 from .wiring import build_llm, resolve_settings
 
 logger = structlog.get_logger(__name__)

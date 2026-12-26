@@ -2,8 +2,8 @@ from botocore.config import Config
 
 from ..config import AWSClientFactory, ConfigFactory, Settings
 from ..config.types import DeploymentEnvironment
-from ..llm import BedrockLLM
-from ..llm.interfaces import LLMProvider
+from ..platform.llm import BedrockLLM
+from ..platform.llm.interfaces import LLMProvider
 
 
 def resolve_settings(flick: DeploymentEnvironment) -> Settings:

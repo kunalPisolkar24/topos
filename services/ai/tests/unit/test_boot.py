@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from app.boot import lifecycle as boot
 from app.boot import wiring
 from app.config import DeploymentEnvironment, Settings
-from app.observability import NullObservability
+from app.platform.observability import NullObservability
 
 
 class StubProvider:

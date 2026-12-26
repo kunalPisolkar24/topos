@@ -4,8 +4,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import api_router
-from app.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
-from app.observability import NullObservability
+from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from app.platform.observability import NullObservability
 
 
 def _app() -> FastAPI:

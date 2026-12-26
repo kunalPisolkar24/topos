@@ -1,4 +1,9 @@
-from app.observability.otel.otlp import headers, logs_url, metrics_url, traces_url
+from app.platform.observability.otel.otlp import (
+    headers,
+    logs_url,
+    metrics_url,
+    traces_url,
+)
 
 
 def test_urls_join_the_endpoint_to_its_signal_path() -> None:

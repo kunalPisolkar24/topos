@@ -1,6 +1,6 @@
-from app.llm.sanitize import sanitize_post_html
-from app.llm.text import clean_html, extract_json
-from app.llm.verify import repair_user_prompt, spec_for_length, verify_post
+from app.platform.llm.sanitize import sanitize_post_html
+from app.platform.llm.text import clean_html, extract_json
+from app.platform.llm.verify import repair_user_prompt, spec_for_length, verify_post
 
 
 def test_clean_html_strips_markup_and_hidden_blocks() -> None:

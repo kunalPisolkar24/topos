@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
 
-from app.llm.bedrock import BedrockLLM
-from app.llm.errors import (
+from app.platform.llm.bedrock import BedrockLLM
+from app.platform.llm.errors import (
     ContentFilteredError,
     LLMOutputError,
     LLMRejectedError,

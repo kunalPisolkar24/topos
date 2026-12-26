@@ -5,10 +5,14 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 
-from app.observability.adapters import LogsAdapter, MetricsAdapter, TracesAdapter
-from app.observability.inputs import ObservabilityDependencies
-from app.observability.otel.service import ObservabilityService
-from tests.unit.observability.memory import (
+from app.platform.observability.adapters import (
+    LogsAdapter,
+    MetricsAdapter,
+    TracesAdapter,
+)
+from app.platform.observability.inputs import ObservabilityDependencies
+from app.platform.observability.otel.service import ObservabilityService
+from tests.unit.platform.observability.memory import (
     MemoryLogExporter,
     MemoryMetricExporter,
     MemorySpanExporter,

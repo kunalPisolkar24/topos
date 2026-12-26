@@ -1,4 +1,4 @@
-from app.middlewares.auth import credential_matches
+from app.handlers.middlewares.auth import credential_matches
 
 _KEY = "unit-test-key-000001"
 

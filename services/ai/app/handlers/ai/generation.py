@@ -4,23 +4,23 @@ import structlog
 from fastapi import HTTPException, Request
 from pydantic import ValidationError
 
-from ...llm.errors import (
+from ...platform.llm.errors import (
     ContentFilteredError,
     LLMError,
     LLMOutputError,
     LLMTimeoutError,
     LLMUnavailableError,
 )
-from ...llm.interfaces import LLMProvider
-from ...llm.prompts import (
+from ...platform.llm.interfaces import LLMProvider
+from ...platform.llm.prompts import (
     POST_PROMPT,
     SUMMARY_PROMPT,
     TAGS_PROMPT,
     styled_post_user_prompt,
 )
-from ...llm.sanitize import sanitize_post_html
-from ...llm.text import clean_html, extract_json
-from ...llm.verify import (
+from ...platform.llm.sanitize import sanitize_post_html
+from ...platform.llm.text import clean_html, extract_json
+from ...platform.llm.verify import (
     MAX_POST_ATTEMPTS,
     MAX_TAG_ATTEMPTS,
     repair_user_prompt,

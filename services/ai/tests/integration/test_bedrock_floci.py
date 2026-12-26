@@ -5,7 +5,7 @@ import boto3
 import pytest
 from botocore.config import Config
 
-from app.llm.bedrock import BedrockLLM
+from app.platform.llm.bedrock import BedrockLLM
 
 LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 

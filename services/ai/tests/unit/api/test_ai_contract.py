@@ -5,9 +5,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import api_router
-from app.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
-from app.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
-from app.observability import NullObservability
+from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
+from app.platform.observability import NullObservability
 
 _KEY = "unit-test-key-000001"
 _HEADERS = {"x-api-key": _KEY}

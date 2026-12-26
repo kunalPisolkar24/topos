@@ -9,7 +9,7 @@ from opentelemetry.sdk.metrics import Counter, Histogram
 from opentelemetry.sdk.metrics.export import AggregationTemporality
 
 from app.config import DeploymentEnvironment, Settings
-from app.observability import (
+from app.platform.observability import (
     BuildObservabilityInput,
     NullObservability,
     Observability,
