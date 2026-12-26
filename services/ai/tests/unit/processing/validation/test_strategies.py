@@ -1,13 +1,3 @@
-"""The three admission strategies against bare bytes.
-
-Each table pins both halves of the contract: the outcome for recognized
-bytes and None for the neighbours that must fall through to the next
-strategy — PDF magic, zip header, and utf-8 decodability (the seam: the
-classification is deterministic, never a vote). The strategies open
-containers, so admitted rows use built documents and the bound/corrupt
-rows use crafted inputs against injected small limits.
-"""
-
 import io
 import zipfile
 

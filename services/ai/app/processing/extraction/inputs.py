@@ -1,5 +1,3 @@
-"""Grouped construction inputs for the extraction service and its factory."""
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 

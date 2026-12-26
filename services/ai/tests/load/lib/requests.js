@@ -12,8 +12,8 @@ function toUploadData(data) {
   return new Uint8Array(data).buffer;
 }
 
-// The key guard sits in front of every extract call, so a configured key
-// rides on each request; an empty key omits the header entirely.
+
+
 function withApiKey(headers, apiKey) {
   if (apiKey) {
     headers["x-api-key"] = apiKey;
@@ -77,9 +77,9 @@ export function postExtract({ baseUrl, apiKey, fixture, timeout, metrics, scenar
 
 export function postNegative({ baseUrl, apiKey, payload, timeout, metrics, scenario }) {
   const tags = { scenario, case: payload.case };
-  // A per-case key overrides the configured one: the 401 cases present
-  // nothing (`""`) or a deliberately wrong value. A raw body carries its own
-  // content type when the case names one.
+  
+  
+  
   const key = payload.apiKey !== undefined ? payload.apiKey : apiKey;
   const headers = payload.contentType ? { "Content-Type": payload.contentType } : {};
   withApiKey(headers, key);

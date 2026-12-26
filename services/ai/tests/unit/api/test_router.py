@@ -1,5 +1,3 @@
-"""The route surface stays declarative: guard and telemetry live at the edge."""
-
 from types import SimpleNamespace
 
 from fastapi import FastAPI

@@ -1,6 +1,3 @@
-"""The JSON stdout logger: structlog shape, identity, gating, trace join,
-and the OTel handler's unwrap of structlog records — all on a StringIO sink."""
-
 import io
 import json
 import logging

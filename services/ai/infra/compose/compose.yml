@@ -1,9 +1,9 @@
-name: document-parser
+name: ai
 
 services:
-  document-parser:
-    image: detectai-document-parser:latest
-    container_name: detectai-document-parser
+  ai:
+    image: topos-ai:latest
+    container_name: topos-ai
     build:
       context: ../..
       dockerfile: Dockerfile

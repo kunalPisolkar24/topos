@@ -1,6 +1,3 @@
-"""The extraction vocabulary: defaults pinned, the verdicts typed, the
-deadline clocked."""
-
 import pytest
 
 from app.processing.extraction import types as models

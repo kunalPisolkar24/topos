@@ -1,6 +1,3 @@
-"""In-memory exporters: the adapter and service tests' seam — nothing
-reaches a network. Each exporter records exactly what the SDK hands it."""
-
 from typing import Any
 
 from opentelemetry.sdk._logs._internal.export import LogRecordExportResult
@@ -38,7 +35,6 @@ class MemoryMetricExporter(MetricExporter):
         return True
 
     def shutdown(self, timeout_millis: float = 30_000, **kwargs: Any) -> None:
-        # The periodic reader times out the exporter's shutdown call itself.
         return None
 
 

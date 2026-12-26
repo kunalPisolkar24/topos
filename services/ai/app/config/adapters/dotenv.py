@@ -1,5 +1,3 @@
-"""The dotenv plane reader: one in-memory parse, nothing ever written to os.environ."""
-
 import os
 from pathlib import Path
 
@@ -11,13 +9,10 @@ from .constants import DOTENV_FETCH_FIX, DOTENV_PATH_VAR
 
 logger = structlog.get_logger(__name__)
 
-# Anchored to the package, never the CWD, so uvicorn and pytest find the same plane.
 _DEFAULT_DOTENV_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
 
 
 class DotEnvAdapter:
-    """A missing explicit path fails loudly; the absent default is an empty plane."""
-
     def __init__(self, path: str | Path | None = None) -> None:
         explicit: str | None = str(path) if path is not None else None
         if explicit is None:

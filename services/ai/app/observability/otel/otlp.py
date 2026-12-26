@@ -1,5 +1,3 @@
-"""New Relic's OTLP shaping: region-prefixed endpoints, api-key auth, pure on purpose."""
-
 from .constants import LOGS_PATH, METRICS_PATH, TRACES_PATH
 
 
@@ -20,5 +18,4 @@ def logs_url(endpoint: str) -> str:
 
 
 def headers(license_key: str) -> dict[str, str]:
-    """api-key auth — the SDK's default authorization header is off on purpose."""
     return {"api-key": license_key}

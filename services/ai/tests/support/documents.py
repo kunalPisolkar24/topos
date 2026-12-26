@@ -1,15 +1,3 @@
-"""In-memory document builders for both test trees.
-
-The strategies now open containers, so tests need *real* documents, not
-magic-prefix bytes: one blank-page pdf via pypdf's writer, hand-built
-positioned-text pdfs for the coordinate rules (singletons and merged
-multi-line blocks deliberately), zip-assembled docx bodies (bare,
-paragraphed, or raw-XML crafted), and a zip impostor that deliberately
-does not. Sizes stay tiny on purpose — the strategies accept bounds as
-parameters, so oversized behavior is tested through injected small
-limits rather than materialized gigabytes.
-"""
-
 import io
 import zipfile
 from collections.abc import Sequence
@@ -25,10 +13,6 @@ _DOCUMENT_XML = (
 
 
 def minimal_pdf_bytes(pages: int = 1) -> bytes:
-    """A structurally valid pdf of `pages` blank pages — the shape whose
-    extraction verdict is the scanned-422 case. The 612x792 canvas
-    matches positioned-pdf pages, so the rel-zone maths read the same.
-    """
     writer = PdfWriter()
     for _ in range(pages):
         writer.add_blank_page(width=612, height=792)
@@ -38,15 +22,6 @@ def minimal_pdf_bytes(pages: int = 1) -> bytes:
 
 
 def positioned_pdf_bytes(pages: Sequence[Sequence[tuple[float, str]]]) -> bytes:
-    """A structurally valid pdf with positioned text: one drawn line per
-    (baseline, text) pair, the baseline measured from the page's bottom
-    edge (PDF coordinates, a 612x792 page). Each `BT...ET` op becomes
-    its own drawn block unless two ops sit within one line height of
-    each other — the merger is deliberate: it exercises the strategy's
-    single-line gate. Zero dependencies: containers and xref offsets
-    are computed by hand, so the fixtures double as byte-stable probes
-    of pymupdf's block grouping.
-    """
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         f"<< /Type /Pages /Kids [{' '.join(f'{3 + 2 * item} 0 R' for item in range(len(pages)))}] "
@@ -81,33 +56,24 @@ def positioned_pdf_bytes(pages: Sequence[Sequence[tuple[float, str]]]) -> bytes:
 
 
 def _pdf_literal(text: str) -> str:
-    """Escape a fixture string for a pdf literal: the backslash and the
-    parentheses are the Tj string's metacharacters."""
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
 def minimal_docx_bytes(parts: dict[str, bytes] | None = None) -> bytes:
-    """A structurally valid docx: its body part, plus any extra members."""
     return _zip_of({"word/document.xml": _DOCUMENT_XML, **(parts or {})})
 
 
 def docx_body_bytes(inner: str) -> bytes:
-    """A docx whose body part carries `inner` as the body's children —
-    raw XML, so tests can craft paragraphs, tabs, breaks, and fields
-    exactly, including malformed input."""
     body = _DOCUMENT_XML.replace("<w:body/>", f"<w:body>{inner}</w:body>")
     return _zip_of({"word/document.xml": body})
 
 
 def paragraphed_docx_bytes(paragraphs: Sequence[str]) -> bytes:
-    """A docx with one plain-text paragraph per given string."""
     runs = "".join(f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>" for text in paragraphs)
     return docx_body_bytes(runs)
 
 
 def surrogate_zip_bytes(names: list[str], payload: bytes = b"x") -> bytes:
-    """A zip archive that carries none of the docx body parts, for cases
-    where PK-headered bytes must not pass for a document."""
     return _zip_of({name: payload for name in names})
 
 

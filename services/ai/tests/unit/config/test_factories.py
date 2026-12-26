@@ -1,9 +1,3 @@
-"""Factory wiring against fakes only: the flick composes the right plane,
-prod wiring builds the secret plane before SSM is even constructed, and the
-bootstrap environment read decides region. No network, no boot — credentials
-ride boto3's default chain, injected by the deployment, never the app.
-"""
-
 import io
 import json
 import sys
@@ -40,7 +34,7 @@ def test_prod_wiring_builds_both_aws_planes_secrets_first(monkeypatch: pytest.Mo
     provider = ConfigFactory.create("prod")
 
     assert isinstance(provider, ProdConfig)
-    assert built == ["secretsmanager", "ssm"]  # the secret plane fails before SSM is even built
+    assert built == ["secretsmanager", "ssm"]
     assert provider.get("API_KEY") == "k" * 20
 
 
@@ -58,7 +52,6 @@ def test_a_garbage_flick_warns_and_boots_the_dev_plane(
 ) -> None:
     import logging
 
-    # structlog rides stdlib transport only once configured, as main.py does at import.
     configure_logging(stream=io.StringIO())
     with caplog.at_level(logging.WARNING):
         ConfigFactory.create("staging")

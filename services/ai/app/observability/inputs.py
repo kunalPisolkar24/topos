@@ -1,5 +1,3 @@
-"""Grouped inputs for the observability seam, its service, and its factory."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

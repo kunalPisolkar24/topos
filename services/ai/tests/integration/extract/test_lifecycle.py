@@ -1,13 +1,3 @@
-"""The extraction stage through the production route: budget and cap.
-
-test_input drives the real lifespan's spec-default pipeline; these two
-rows need runtime knob positions the real boot never serves — a spent
-budget and a pinched output cap — so they bolt a hand-built service onto
-a throwaway app and drive the same route through it (http.md's request
-lifecycle: 200 inside the budget, 504 over it, a cap hit flagging in the
-200 body).
-"""
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -32,9 +22,6 @@ _BUDGET_504 = {"detail": "the processing budget was exceeded"}
 
 
 def _client_with(service: DocumentExtractionService) -> TestClient:
-    """A throwaway front for the same route: the state the lifespan would
-    install, minus the lifespan — the boot's config boot is not what these
-    rows vary."""
     throwaway = FastAPI()
     throwaway.add_middleware(RequestTelemetryMiddleware)
     throwaway.add_middleware(APIKeyMiddleware)
@@ -52,9 +39,6 @@ def _client_with(service: DocumentExtractionService) -> TestClient:
 
 
 def test_a_spent_budget_answers_the_generic_504() -> None:
-    # A zero budget expires before the first page — the widest overshoot
-    # any placement gives — and the wire stays generic because the caller
-    # cannot learn which page crossed the deadline.
     client = _client_with(
         build_default_extraction_service(BuildExtractionServiceInput(processing_budget_seconds=0.0))
     )
@@ -78,8 +62,6 @@ def test_a_pinched_output_cap_truncates_and_flags_the_200() -> None:
     )
 
     assert response.status_code == 200
-    # The cap lands mid-token with no marker: `truncated` is the whole
-    # honesty channel (http.md decision 6).
     assert response.json() == {
         "filename": "cap.txt",
         "content_type": "text/plain",

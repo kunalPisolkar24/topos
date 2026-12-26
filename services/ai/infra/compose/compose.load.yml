@@ -1,11 +1,11 @@
-name: document-parser-load
+name: ai-load
 
 include:
   - compose.yml
   - compose.k6.yml
 
 services:
-  document-parser:
+  ai:
     restart: "no"
     env_file: !override
       - ../environments/.env.load
@@ -21,7 +21,7 @@ services:
 
   k6:
     depends_on:
-      document-parser:
+      ai:
         condition: service_healthy
 
 networks:

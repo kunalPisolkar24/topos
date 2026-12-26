@@ -1,5 +1,3 @@
-"""The config plane: typed contract plus adapters, split across submodules."""
-
 from .adapters.dotenv import DotEnvAdapter
 from .adapters.parameters import ParameterStoreAdapter
 from .adapters.secrets_manager import SecretsManagerAdapter

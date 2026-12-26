@@ -1,5 +1,3 @@
-"""DOCX extraction: the zip's single body part, streamed, not loaded."""
-
 import io
 import zipfile
 from collections.abc import Iterator
@@ -15,8 +13,6 @@ _FIELD_RESULT = "result"
 
 
 class DocxExtractionStrategy:
-    """Only the body part is ever read; legacy field runs drop instructions, keep results."""
-
     def extract(self, data: bytes, deadline: Deadline) -> RawLines:
         try:
             with (
@@ -29,7 +25,6 @@ class DocxExtractionStrategy:
         return RawLines(lines, partial=False)
 
     def _body_lines(self, body: IO[bytes], deadline: Deadline) -> Iterator[str]:
-        """The tree is held one paragraph deep; clear() frees each as it leaves."""
         for _, paragraph in ElementTree.iterparse(body, events=("end",)):
             if _localname(paragraph) != "p":
                 continue
@@ -56,7 +51,6 @@ def _paragraph_text(paragraph: ElementTree.Element) -> str:
 
 
 def _after_field_char(node: ElementTree.Element) -> str | None:
-    """Unrecognized kinds fall into instruction state — safe silence."""
     kind = _attr(node, "fldCharType")
     if kind == "separate":
         return _FIELD_RESULT

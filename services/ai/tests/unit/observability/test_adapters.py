@@ -1,6 +1,3 @@
-"""The three signal adapters: start-once guard, idempotent shutdown, and the
-data they hand their injected exporter — all without a network."""
-
 import logging
 from collections.abc import Iterator
 from typing import Any, cast
@@ -22,8 +19,6 @@ from tests.unit.observability.memory import (
 
 
 class CountingSpanExporter(MemorySpanExporter):
-    """The memory exporter plus a shutdown counter — the teardown's receipt."""
-
     def __init__(self) -> None:
         super().__init__()
         self.shutdowns = 0
@@ -57,8 +52,6 @@ def _resource() -> Resource:
 
 @pytest.fixture(name="app_log")
 def _app_log() -> Iterator[logging.Logger]:
-    # The logger the app logs to; in prod configure_logging(level=INFO) is
-    # the root gate, so the test logger carries the equivalent level.
     logger = logging.getLogger("app.test.subject")
     logger.setLevel(logging.INFO)
     yield logger
@@ -182,7 +175,6 @@ def test_logs_adapter_flushes_its_records_on_shutdown(
 def test_logs_adapter_carries_the_code_attributes(
     resource: Resource, app_log: logging.Logger
 ) -> None:
-    """The handler drops them unless they are asked for: the wire shape must not move."""
     exporter = MemoryLogExporter()
     adapter = LogsAdapter(exporter)
 

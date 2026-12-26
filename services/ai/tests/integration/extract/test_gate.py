@@ -1,10 +1,3 @@
-"""The x-api-key gate, end to end, through the production app.
-
-Every case runs against app.main's real extract route and probes: real
-lifespan config boot, real routing, real guard. The unit suite pins the
-comparison semantics; this suite pins what a caller actually gets.
-"""
-
 import logging
 import os
 
@@ -74,5 +67,4 @@ def test_probe_routes_stay_open_through_the_live_app(client: TestClient) -> None
     assert unauthenticated.json() == {"status": "ok"}
     assert bogus_key.status_code == 200
     assert bogus_key.json() == {"status": "ready"}
-    # a stray host export must not flip the flick the boot pinned
     assert os.environ.get("ENV_TYPE") == "dev"

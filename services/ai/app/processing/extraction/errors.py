@@ -1,13 +1,10 @@
-"""The typed extraction failure vocabulary; the route maps it onto HTTP."""
-
-
 class ExtractionError(Exception):
-    """Base of the extraction verdicts."""
+    pass
 
 
 class BudgetExhaustedError(ExtractionError):
-    """504 stays generic: the wire cannot say which page."""
+    pass
 
 
 class UnreadableDocumentError(ExtractionError):
-    """Content failing after admission; the 422 stays generic — nothing to brand."""
+    pass

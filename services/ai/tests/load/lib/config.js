@@ -1,8 +1,8 @@
-// Environment knobs with a single resolution step: each reader names its
-// env key and its built-in default — a scenario runs with no configuration
-// at all while .env.load retunes it. The file is the only override path;
-// empty values count as unset: compose interpolates ${VAR:-} into empty
-// entries rather than dropping them.
+
+
+
+
+
 
 const DURATION_UNITS_MS = {
   ms: 1,
@@ -11,7 +11,7 @@ const DURATION_UNITS_MS = {
   h: 60 * 60 * 1000,
 };
 
-// The first non-empty setting across the given env names, as { name, raw }.
+
 function firstSetting(names) {
   for (const name of Array.isArray(names) ? names : [names]) {
     const raw = (__ENV[name] || "").trim();
@@ -107,9 +107,9 @@ export function parseDurationMs(value, name = "duration") {
   return Math.round(totalMs);
 }
 
-// The default mix: both small non-text formats plus the text spread over the
-// tiers (short serves, mid sustains load, long stresses the cap and output
-// limit). Oversize rows stay opt-in — they answer 413 at the default limits.
+
+
+
 const DEFAULT_PROFILES = ["short.txt", "mid.txt", "long.txt", "short.pdf", "short.docx"];
 
 let cachedRuntimeConfig;
@@ -118,9 +118,9 @@ export function getRuntimeConfig() {
   if (!cachedRuntimeConfig) {
     const requestTimeout = readDuration("DOCPARSER_LOAD_REQUEST_TIMEOUT", "35s");
     cachedRuntimeConfig = {
-      baseUrl: (__ENV.API_URL || "http://document-parser:8000").replace(/\/$/, ""),
-      // The shared key as x-api-key; empty means the header is not sent and
-      // every guarded route answers 401 (the harness fails loud).
+      baseUrl: (__ENV.API_URL || "http://ai:8000").replace(/\/$/, ""),
+      
+      
       apiKey: (__ENV.API_KEY || "").trim(),
       profiles: readList("DOCPARSER_LOAD_PROFILES", DEFAULT_PROFILES),
       requestTimeout,

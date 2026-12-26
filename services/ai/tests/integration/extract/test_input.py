@@ -1,16 +1,3 @@
-"""The input boundary through the production app: what a caller gets for
-each verdict, admission through extraction, with real routing, the real
-lifespan config boot, and both registries behind the route.
-
-http.md settles the wire: an admitted upload answers 200 with the pipeline
-body — the filename is echoed metadata, the sniffed mime is what
-`content_type` says; 413 names the bound; 415 names the sniffed MIME while
-the declared Content-Type is metadata only; and the generic 422 covers a
-missing `file` field, a malformed multipart body, and content that dies
-after admission alike — unit tables pin the registries, this suite pins
-what a caller actually gets.
-"""
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -27,11 +14,9 @@ from .conftest import KEY
 _GENERIC_422 = {"detail": "corrupt or unsupported upload"}
 
 _PDF_TEXT = "doc parser probe pdf line"
-_PDF = positioned_pdf_bytes([[(400.0, _PDF_TEXT)]])  # mid-page: no edge-zone rules may fire
-_DOCX = minimal_docx_bytes()  # a body part with no paragraphs extracts empty
+_PDF = positioned_pdf_bytes([[(400.0, _PDF_TEXT)]])
+_DOCX = minimal_docx_bytes()
 
-# The exact 200 bodies: filename echoed, content_type the sniff, the
-# pipeline's cleaned text with its length, and the cap's flag.
 _ADMITTED = [
     (
         "a.pdf",
@@ -65,8 +50,6 @@ def test_supported_types_answer_with_their_extraction_200_bodies(
 
 
 def test_a_file_part_without_a_filename_echoes_unknown(client: TestClient) -> None:
-    # A crafted part carries filename="" — metadata nobody gave; the wire
-    # answers with http.md's default rather than an empty string.
     boundary = "x"
     body = (
         f"--{boundary}\r\n"
@@ -101,7 +84,6 @@ def test_the_declared_type_never_wins_over_the_sniff(client: TestClient) -> None
 
     assert impostor.status_code == 415
     assert impostor.json() == {"detail": "unsupported document type: image/png"}
-    # The txt-declared body still extracts as a pdf — and the 200 says pdf.
     assert guest.status_code == 200
     assert guest.json() == {
         "filename": "fake.txt",
@@ -147,10 +129,6 @@ def test_a_malformed_multipart_body_shares_the_generic_422(client: TestClient) -
 
 
 def test_content_failing_after_admission_shares_the_generic_422(client: TestClient) -> None:
-    # Both bodies pass admission — the blank pdf is a structurally valid
-    # container, the malformed docx xml hides inside a sound zip — so the
-    # pipeline is what brands them, and its generic 422 reads like the
-    # admission one (a failing file cannot be branded, http.md).
     scanned = minimal_pdf_bytes(1)
     broken_xml = docx_body_bytes("<w:p><w:r><w:t>unclosed")
     responses = [

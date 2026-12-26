@@ -1,5 +1,3 @@
-"""The concrete admission strategies."""
-
 from ..interfaces import DocumentValidationStrategy
 from .docx import DocxValidationStrategy
 from .pdf import PdfValidationStrategy

@@ -1,5 +1,3 @@
-"""Resolve settings once and wire the processing pipeline from them."""
-
 from ..config import ConfigFactory, Settings
 from ..config.types import DeploymentEnvironment
 from ..observability.interfaces import Observability

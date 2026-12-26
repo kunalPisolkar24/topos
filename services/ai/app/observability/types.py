@@ -1,5 +1,3 @@
-"""The metric attribution vocabularies; a value here lands in the inventory it feeds."""
-
 from enum import StrEnum
 
 

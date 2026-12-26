@@ -16,7 +16,7 @@ in the error text.
 | Command | What it does |
 |---|---|
 | `make load-test` | Provisions the container rig (`infra/compose/compose.load.yml`: parser + k6 on an isolated network, no host ports) and runs the scenario against it |
-| `make load-e2e` | Runs the k6 container only (`run --rm --no-deps`) against whatever `infra/environments/.env.load`'s `API_URL` names — `make run`, a docker stack, a Lambda function URL, prod |
+| `make load-e2e` | Runs the k6 container only (`run --rm --no-deps`) against whatever `infra/environments/.env.load`'s `API_URL` names — `make run`, a docker stack, or an external deployment |
 | `make load-down` | Removes the rig and any e2e-run leftovers |
 | `make load-fixtures` | Builds the corpus under `assets/` once per tree (`mk/load.mk`) |
 

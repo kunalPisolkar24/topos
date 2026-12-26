@@ -1,12 +1,3 @@
-"""The registry contract and its orchestration, pinned end to end.
-
-build_default_service is the production composition: PDF, DOCX, then TXT —
-text last, because a decodable body would otherwise claim the
-classification ahead of the magic-prefixed types. Orchestration gets its
-own table: first outcome wins, a full decline names the junk, and the
-strategy contract stays a Protocol — it cannot be instantiated directly.
-"""
-
 import pytest
 
 from app.processing.types import DocumentMime
@@ -50,9 +41,6 @@ def test_a_service_runs_whatever_registry_it_is_handed() -> None:
 
 
 def test_the_strategy_contract_cannot_be_skipped() -> None:
-    # The contract is enforced at construction; routing through a plain
-    # type keeps that check runtime-only (a Protocol cannot be
-    # constructed directly).
     contract: type = DocumentValidationStrategy
     with pytest.raises(TypeError):
         contract()
@@ -117,8 +105,6 @@ def test_a_typed_rejection_rides_the_registry_and_halts_the_pass(rejection: Exce
 
 
 class RejectingStrategy:
-    """Raises the typed rejection it was constructed with, every time."""
-
     def __init__(self, error: Exception) -> None:
         self._error = error
 
@@ -127,8 +113,6 @@ class RejectingStrategy:
 
 
 class ClaimingStrategy:
-    """Claims any body handed to it; records the last one it saw."""
-
     def __init__(self) -> None:
         self.seen: bytes | None = None
 
@@ -138,8 +122,6 @@ class ClaimingStrategy:
 
 
 class AcknowledgingStrategy:
-    """Declines everything; records the body it was consulted with."""
-
     def __init__(self) -> None:
         self.seen: bytes | None = None
 

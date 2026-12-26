@@ -1,5 +1,3 @@
-"""The extraction vocabulary types."""
-
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -15,13 +13,10 @@ from .constants import (
 
 @dataclass(frozen=True, slots=True)
 class Deadline:
-    """A monotonic expiry checked between steps; overshoot is one step's work."""
-
     _expires_at: float
 
     @classmethod
     def from_budget(cls, seconds: float) -> "Deadline":
-        """A deadline `seconds` away on the monotonic clock."""
         return cls(_expires_at=perf_counter() + seconds)
 
     def expired(self) -> bool:
@@ -30,16 +25,12 @@ class Deadline:
 
 @dataclass(frozen=True, slots=True)
 class ExtractionResult:
-    """Cleaned text plus the cap's verdict; truncated is the one wire flag."""
-
     text: str
     truncated: bool
 
 
 @dataclass(frozen=True, slots=True)
 class RawLines:
-    """partial: some document was skipped unreadable (folded into truncated)."""
-
     lines: list[str]
     partial: bool
 

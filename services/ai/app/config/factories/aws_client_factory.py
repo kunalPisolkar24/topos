@@ -1,5 +1,3 @@
-"""Shared boto3 plumbing for the prod config plane."""
-
 import os
 from typing import Any
 
@@ -7,8 +5,6 @@ from ..errors import ConfigFetchError
 
 
 class AWSClientFactory:
-    """Credentials ride boto3's default chain; clients are injected — tests use plain fakes."""
-
     def __init__(self, region: str) -> None:
         self._region = region
 
@@ -22,6 +18,6 @@ class AWSClientFactory:
         return cls(region)
 
     def create_client(self, service: str) -> Any:
-        import boto3  # method-local: only a prod-plane boot pays for the import
+        import boto3
 
         return boto3.client(service, region_name=self._region)

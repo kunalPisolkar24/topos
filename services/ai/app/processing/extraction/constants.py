@@ -1,5 +1,3 @@
-"""Extraction defaults and cleaning thresholds, single-sourced."""
-
 DEFAULT_PROCESSING_BUDGET_SECONDS = 10.0
 DEFAULT_OUTPUT_CHAR_LIMIT = 1_000_000
 

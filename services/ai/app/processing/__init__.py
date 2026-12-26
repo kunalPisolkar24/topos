@@ -1,5 +1,3 @@
-"""The admitted pipeline: admission then extraction behind one service; a leaf package."""
-
 from .extraction.errors import BudgetExhaustedError, UnreadableDocumentError
 from .extraction.inputs import BuildExtractionServiceInput
 from .extraction.service import (

@@ -1,5 +1,3 @@
-"""The observability seam and its factory."""
-
 from .inputs import (
     BuildObservabilityInput,
     ObservabilityDependencies,

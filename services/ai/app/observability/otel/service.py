@@ -1,9 +1,3 @@
-"""The observability service itself: instruments, in-flight gauge, drain.
-
-Instruments build from the adapters' own providers, never OTel globals;
-the wired construction lives in boot.py.
-"""
-
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -40,8 +34,6 @@ logger = structlog.get_logger(__name__)
 
 
 class _InFlight:
-    """Lock-guarded: not an event-loop race, but a thawed Lambda may share nothing."""
-
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._count = 0
@@ -60,8 +52,6 @@ class _InFlight:
 
 
 class ObservabilityService:
-    """Instruments build from the adapters' own providers, never OTel globals."""
-
     def __init__(self, deps: ObservabilityDependencies) -> None:
         self._traces = deps.traces
         self._metrics = deps.metrics
@@ -81,7 +71,6 @@ class ObservabilityService:
 
     @contextmanager
     def track_request(self) -> Iterator[None]:
-        """Gauge bracket only — no span; FastAPI instrumentation owns the request span."""
         self._in_flight.begin()
         try:
             yield
@@ -103,7 +92,6 @@ class ObservabilityService:
         self._rejections.add(1, {ATTR_REASON: str(reason)})
 
     def record_extraction(self, record: RecordExtractionInput) -> None:
-        """Timeout is not also a failure, so sums of the counters never double count."""
         verdict = {ATTR_MIME_TYPE: record.mime_type, ATTR_STATUS: str(record.outcome)}
         if record.outcome in (ExtractionOutcome.OK, ExtractionOutcome.TRUNCATED):
             self._parsed.add(1, verdict)
@@ -116,7 +104,6 @@ class ObservabilityService:
         self._duration.record(record.duration_seconds, verdict)
 
     def shutdown(self) -> None:
-        """Spans -> metrics -> logs, per-adapter guarded and idempotent."""
         for adapter in (self._traces, self._metrics, self._logs):
             try:
                 adapter.shutdown()

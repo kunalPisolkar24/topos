@@ -1,5 +1,3 @@
-"""The boot: settings resolve once, the pipeline wires from them, shutdown flushes."""
-
 import asyncio
 from types import SimpleNamespace
 from typing import Any
@@ -157,7 +155,7 @@ def test_lifespan_configures_logging_from_the_settings(
 
     assert captured == {
         "level": "info",
-        "service": "document-parser",
+        "service": "ai",
         "version": "dev",
         "environment": "dev",
     }

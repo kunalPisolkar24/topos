@@ -1,11 +1,3 @@
-"""Parse-time rejections through the real app under shrunken bounds.
-
-A module-scoped client booted with tiny env bounds makes the 413 paths
-reachable with crafted bytes; the typed strategy rejections route exactly
-as http.md draws them — too-large names its limit, corrupt keeps the
-generic detail — and admitted rows extract through the same boot.
-"""
-
 from collections.abc import Iterator
 
 import pytest

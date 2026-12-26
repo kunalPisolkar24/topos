@@ -1,10 +1,3 @@
-"""The JSON logger: structlog over stdlib transport, JSON on stdout always.
-
-Installed twice at boot — blank identity at import, enriched from Settings
-in the lifespan. The OTel handler rides the same stdlib records on a wired
-boot; this module only owns the stdout sink.
-"""
-
 import json
 import logging
 import sys
@@ -115,8 +108,6 @@ def configure_logging(
                 candidate.removeHandler(existing)
     root.addHandler(handler)
     root.setLevel(parsed_level)
-    # Uvicorn's loggers render JSON on stdout like everyone else but stay
-    # off the OTel path: they never propagate past their own handler.
     for name in _UVICORN_LOGGERS:
         uvicorn_logger = logging.getLogger(name)
         for existing in list(uvicorn_logger.handlers):

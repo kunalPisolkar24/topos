@@ -1,5 +1,3 @@
-"""Upload admission: strategies, shared vocabulary, bound defaults; a leaf package."""
-
 from .constants import (
     DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES,
     DEFAULT_MAX_PDF_PAGES,

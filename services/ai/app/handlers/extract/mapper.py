@@ -1,5 +1,3 @@
-"""ProcessedDocument plus upload filename onto the wire DTO."""
-
 from ...processing.types import ProcessedDocument
 from .dtos import ExtractResponse
 

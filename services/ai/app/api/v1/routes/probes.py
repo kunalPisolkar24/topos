@@ -1,5 +1,3 @@
-"""The canned probe routes."""
-
 from fastapi import APIRouter
 
 from ....handlers.probes import health, ready

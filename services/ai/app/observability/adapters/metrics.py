@@ -1,5 +1,3 @@
-"""Metrics adapter: one MeterProvider against the shared Resource; delta temporality, 15 s cadence."""
-
 from opentelemetry.metrics import Meter
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import (
@@ -12,9 +10,6 @@ from .constants import FLUSH_TIMEOUT_MILLIS
 
 
 class MetricsAdapter:
-    """Starts once — the provider installs are global singletons, so a double
-    start is a wiring bug and fails the boot loudly."""
-
     _DEFAULT_INTERVAL_MILLIS = 15_000
 
     def __init__(
@@ -37,13 +32,11 @@ class MetricsAdapter:
         self._provider = MeterProvider(resource=resource, metric_readers=[reader])
 
     def meter(self) -> Meter:
-        """The facade builds instruments through this, never OTel module globals."""
         if self._provider is None:
             raise RuntimeError("MetricsAdapter has no meter; start() first")
         return self._provider.get_meter(__name__)
 
     def shutdown(self) -> None:
-        """The 5 s cap clamps the reader's 30 s default budget at a dead endpoint."""
         if self._provider is None:
             return
         provider = self._provider

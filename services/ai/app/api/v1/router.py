@@ -1,5 +1,3 @@
-"""Version 1 of the HTTP route surface."""
-
 from fastapi import APIRouter
 
 from .routes.extract import router as extract_router

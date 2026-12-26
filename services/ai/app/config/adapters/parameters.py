@@ -1,13 +1,9 @@
-"""The SSM plane: one paginated path fetch at construction, plain String entries only."""
-
 from ..errors import ConfigFetchError
 from .constants import PLANE_FETCH_FIX, SSM_PREFIX
 from .interfaces import SSMClient
 
 
 class ParameterStoreAdapter:
-    """One fetch at construction (injected client); plain non-secret parameters only."""
-
     def __init__(self, client: SSMClient, *, ssm_prefix: str = SSM_PREFIX) -> None:
         self._client = client
         self._ssm_prefix = ssm_prefix
@@ -20,7 +16,6 @@ class ParameterStoreAdapter:
         return self._values.get(key, default)
 
     def _fetch(self) -> dict[str, str]:
-        # Import-local: only a boot that actually reads this plane pays for botocore.
         from botocore.exceptions import BotoCoreError, ClientError
 
         try:

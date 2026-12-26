@@ -1,7 +1,3 @@
-"""The extraction composition: one strategy per sniffed MIME, keys that
-match the gate verbatim, the seam held abstract, and the pipeline
-mechanics — deadline, cleaning, cap — driven by fakes."""
-
 import pytest
 
 from app.processing.extraction import (
@@ -54,8 +50,6 @@ def test_the_default_pdf_strategy_carries_the_resolved_cleaning_knobs() -> None:
 
 
 def test_the_registry_keys_exactly_what_the_gate_sniffs() -> None:
-    # The gate's sniffed MIME is the registry key (extraction.md); real
-    # documents prove the spine verbatim, the empty body included.
     gate = build_default_service(BuildValidationServiceInput())
     extraction_service = build_default_extraction_service(BuildExtractionServiceInput())
 
@@ -66,9 +60,6 @@ def test_the_registry_keys_exactly_what_the_gate_sniffs() -> None:
 
 
 def test_the_strategy_contract_cannot_be_skipped() -> None:
-    # The contract is enforced at construction; routing through a plain
-    # type keeps that check runtime-only (a Protocol cannot be
-    # constructed directly).
     contract: type = DocumentExtractionStrategy
     with pytest.raises(TypeError):
         contract()
@@ -137,8 +128,6 @@ def test_the_cap_flags_the_first_char_beyond(
 
 
 def test_a_spent_budget_abandons_as_exhausted() -> None:
-    # from_budget(0.0) expires the moment the fake looks at it: the spin
-    # exits at its first check and the raise is the pipeline's shaped 504.
     service = DocumentExtractionService(
         ExtractionDependencies(
             strategies={DocumentMime.TEXT: BusyUntilExpiredStrategy()},
@@ -152,9 +141,6 @@ def test_a_spent_budget_abandons_as_exhausted() -> None:
 
 
 class YieldingStrategy:
-    """Returns the raw lines it was built with, feeding the pipeline's
-    back half."""
-
     def __init__(self, lines: list[str]) -> None:
         self._lines = lines
 
@@ -163,8 +149,6 @@ class YieldingStrategy:
 
 
 class BusyUntilExpiredStrategy:
-    """Spins on the deadline, then abandons; proves the budget travels."""
-
     def extract(self, data: bytes, deadline: Deadline) -> RawLines:
         while not deadline.expired():
             pass

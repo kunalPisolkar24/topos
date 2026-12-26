@@ -1,9 +1,3 @@
-"""DotEnvAdapter against tmp-path planes: parsing quirks, path resolution
-(explicit paths fail loud, the untouched default may be absent), and
-dict-like lookups — the behaviors python-dotenv guarantees and the adapter
-adds (parse-once, typed errors, copy safety).
-"""
-
 from pathlib import Path
 
 import pytest
@@ -73,7 +67,7 @@ def test_default_resolution_ignores_the_working_directory(tmp_path: Path, monkey
     monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"]))
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    monkeypatch.chdir(elsewhere)  # no plane at the CWD; the anchored path must still answer
+    monkeypatch.chdir(elsewhere)
 
     assert DotEnvAdapter().get("A") == "1"
 
@@ -113,7 +107,7 @@ def test_blank_env_override_falls_back_to_the_default(tmp_path: Path, monkeypatc
     grounded = tmp_path / "grounded"
     grounded.mkdir()
     monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"]))
-    monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, "   ")  # blank is not a path
+    monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, "   ")
 
     assert DotEnvAdapter().get("A") == "1"
 

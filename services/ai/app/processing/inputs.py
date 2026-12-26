@@ -1,5 +1,3 @@
-"""Grouped construction inputs for the admitted pipeline."""
-
 from dataclasses import dataclass
 
 from ..observability.interfaces import Observability

@@ -1,5 +1,3 @@
-"""The deployment environment vocabulary."""
-
 from enum import StrEnum
 
 

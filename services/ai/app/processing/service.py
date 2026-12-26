@@ -1,5 +1,3 @@
-"""The admitted pipeline in one call: admission, extraction, verdict recordings."""
-
 import time
 
 from ..observability.inputs import RecordExtractionInput, TrackExtractionInput
@@ -11,15 +9,12 @@ from .validation.errors import CorruptDocumentError, TooLargeError, UnsupportedT
 
 
 class DocumentProcessingService:
-    """Runs admission then extraction for one upload, folding each verdict onto the seam."""
-
     def __init__(self, deps: ProcessingDependencies) -> None:
         self._validation = deps.validation
         self._extraction = deps.extraction
         self._observability = deps.observability
 
     def process(self, document: bytes) -> ProcessedDocument:
-        """A typed verdict both folds onto the seam and stops the pipeline; the route maps it onto HTTP."""
         mime = self._admit(document)
         started = time.perf_counter()
         with self._observability.track_extraction(

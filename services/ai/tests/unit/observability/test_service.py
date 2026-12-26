@@ -1,6 +1,3 @@
-"""The facade over in-memory exporters: instrument names, the verdict folds,
-the two brackets, and the drain — no network anywhere."""
-
 from typing import Any, cast
 
 import pytest
@@ -29,9 +26,6 @@ _Pipeline = tuple[
 
 
 class _StubAdapter:
-    """Duck-typed for the drain tests: the service contract is the uniform
-    shutdown shape, plus the provider/meter reads its constructor pulls."""
-
     def __init__(self, name: str, order: list[str], *, fail: bool = False) -> None:
         self._name = name
         self._order = order
@@ -68,8 +62,6 @@ def _stub_pipeline(order: list[str], *, traces_fail: bool = False) -> Observabil
 
 @pytest.fixture(name="pipeline")
 def _pipeline() -> _Pipeline:
-    """The wired facade over three memory exporters; nothing is exported
-    until a shutdown drain, which is how the tests read it back."""
     span_exporter = MemorySpanExporter()
     metric_exporter = MemoryMetricExporter()
     log_exporter = MemoryLogExporter()
@@ -119,7 +111,6 @@ def test_record_extraction_folds_the_four_outcomes(pipeline) -> None:
     service.shutdown()
 
     points = _metric_points(metric_exporter)
-    # the gauge rides every final collection, so the fold owns four names
     assert points.keys() == {
         "parsed_documents_total",
         "extraction_timeouts_total",
@@ -156,7 +147,6 @@ def test_rejections_carry_the_reason(pipeline) -> None:
 def test_the_request_bracket_feeds_the_gauge_while_open(pipeline) -> None:
     service, (_, metric_exporter, _) = pipeline
 
-    # one caller may nest another: two brackets, gauge reads 2
     with service.track_request(), service.track_request():
         service.shutdown()
 

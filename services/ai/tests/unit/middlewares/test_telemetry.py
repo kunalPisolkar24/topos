@@ -1,5 +1,3 @@
-"""The telemetry middleware brackets requests and settles transport refusals."""
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 

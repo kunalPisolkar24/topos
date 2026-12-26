@@ -1,5 +1,3 @@
-"""The typed boot contract, resolved once from a config plane."""
-
 import math
 import os
 
@@ -38,7 +36,6 @@ from .types import DeploymentEnvironment
 
 
 def deployment_flick() -> DeploymentEnvironment:
-    """Fail closed: only an exact prod in ENV_TYPE is prod; never read from a file or AWS."""
     if os.environ.get("ENV_TYPE", "").strip().lower() == "prod":
         return DeploymentEnvironment.PROD
     return DeploymentEnvironment.DEV
@@ -76,19 +73,14 @@ def _positive_float_or_default(value: object, default: float) -> float:
 class Settings(BaseModel):
     model_config = ConfigDict(validate_default=True)
 
-    # Empty default + default validation: missing and bad keys share one
-    # min_length failure path (requirements.md) instead of "field required".
     api_key: str = Field(default="", min_length=API_KEY_MIN_LENGTH)
 
-    # Bounds fail closed: unreadable or non-positive -> safe default. Only
-    # the credential may stop the boot; before-validators own the coercion.
     upload_limit_bytes: int = DEFAULT_UPLOAD_LIMIT_BYTES
     max_pdf_pages: int = DEFAULT_MAX_PDF_PAGES
     docx_max_uncompressed_bytes: int = DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES
     processing_budget_seconds: float = DEFAULT_PROCESSING_BUDGET_SECONDS
     output_char_limit: int = DEFAULT_OUTPUT_CHAR_LIMIT
 
-    # cleaning.md knobs fail boot on range: a deletion rule is never silently loosened.
     header_repetition_ratio: float = DEFAULT_HEADER_REPETITION_RATIO
     repetition_min_pages: int = DEFAULT_REPETITION_MIN_PAGES
     header_edge_zone_ratio: float = DEFAULT_HEADER_EDGE_ZONE_RATIO
@@ -96,16 +88,12 @@ class Settings(BaseModel):
     edge_tolerance_ratio: float = DEFAULT_EDGE_TOLERANCE_RATIO
     folio_monotonic_ratio: float = DEFAULT_FOLIO_MONOTONIC_RATIO
 
-    # NFR-5: the endpoint is the gate — unset is a legitimate disabled boot, so
-    # these fields must never trip a credential-style min_length in any plane.
     otel_exporter_otlp_endpoint: str | None = None
     new_relic_license_key: str | None = None
     otel_service_name: str = DEFAULT_OTEL_SERVICE_NAME
     otel_service_version: str | None = None
     otel_trace_sample_ratio: float = 1.0
 
-    # LOG_LEVEL gates every log sink; an unknown level fails the boot rather
-    # than silently logging at the wrong verbosity.
     log_level: str = DEFAULT_LOG_LEVEL
 
     @field_validator(
@@ -155,7 +143,6 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def _gate_observability(self) -> "Settings":
-        """A blank endpoint is an unset one: normalized here, so this field alone is the gate."""
         endpoint = (self.otel_exporter_otlp_endpoint or "").strip()
         if not endpoint:
             self.otel_exporter_otlp_endpoint = None
@@ -202,12 +189,9 @@ class Settings(BaseModel):
 
     @classmethod
     def from_provider(cls, provider: ConfigProvider) -> "Settings":
-        """Consume-first: a seeded key without a matching field is ignored."""
         values: dict[str, str] = {}
         for name in cls.model_fields:
             value = provider.get(name.upper())
             if value is not None:
                 values[name] = value
-        # model_validate, not __init__: string-typed plane values must enter
-        # through validation, where the before-validators own the coercion.
         return cls.model_validate(values)

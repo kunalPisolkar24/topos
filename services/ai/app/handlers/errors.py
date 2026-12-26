@@ -1,5 +1,3 @@
-"""Transport-level refusals raised by controllers and settled at the edge."""
-
 from ..observability.types import RejectionReason
 
 

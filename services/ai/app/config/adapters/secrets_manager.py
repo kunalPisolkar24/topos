@@ -1,5 +1,3 @@
-"""The secrets blob plane: one fetch at construction, a JSON object of env-named keys."""
-
 import json
 
 from ..errors import ConfigFetchError
@@ -8,8 +6,6 @@ from .interfaces import SecretsManagerClient
 
 
 class SecretsManagerAdapter:
-    """One fetch at construction (injected client); secrets only, never the parameter tree."""
-
     def __init__(self, client: SecretsManagerClient, *, secret_name: str = SECRET_NAME) -> None:
         self._client = client
         self._secret_name = secret_name
@@ -22,7 +18,6 @@ class SecretsManagerAdapter:
         return self._values.get(key, default)
 
     def _fetch(self) -> dict[str, str]:
-        # Import-local: only a boot that actually reads this plane pays for botocore.
         from botocore.exceptions import BotoCoreError, ClientError
 
         try:

@@ -1,5 +1,3 @@
-"""The extract controller: bound, delegate, shape."""
-
 from fastapi import Request
 
 from .body import file_part_bytes, read_bounded, too_large_body

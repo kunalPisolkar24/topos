@@ -1,5 +1,3 @@
-"""The admission service: first strategy outcome wins, a full decline names the junk."""
-
 from .diagnosis import classify_unknown
 from .errors import UnsupportedTypeError
 from .inputs import BuildValidationServiceInput
@@ -18,7 +16,6 @@ class DocumentValidationService:
 
     @property
     def strategies(self) -> tuple[DocumentValidationStrategy, ...]:
-        """The ordered registry; order is load-bearing, so it is observable."""
         return self._strategies
 
     def validate(self, data: bytes) -> ValidationOutcome:

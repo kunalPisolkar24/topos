@@ -1,8 +1,3 @@
-"""The processing facade with every real strategy and a recording stub on
-the seam: one call answers the sniffed MIME plus the extract, folds each
-verdict row where the mime and duration are known, and re-raises so the
-route maps statuses. Unit tree: no app boot."""
-
 import pytest
 
 from app.processing import (
@@ -48,7 +43,6 @@ def _service(
     processing_budget_seconds: float = DEFAULT_PROCESSING_BUDGET_SECONDS,
     output_char_limit: int = DEFAULT_OUTPUT_CHAR_LIMIT,
 ) -> DocumentProcessingService:
-    """The production composition with the recording stub standing in for the seam."""
     return DocumentProcessingService(
         ProcessingDependencies(
             validation=build_default_service(

@@ -1,5 +1,3 @@
-"""The extraction registry and pipeline: budget, format, cleaning, cap — once each."""
-
 from collections.abc import Mapping
 
 from ..types import DocumentMime
@@ -16,8 +14,6 @@ from .types import CleaningKnobs, Deadline, ExtractionResult
 
 
 class DocumentExtractionService:
-    """Runs the pipeline for one admitted body, keyed on the sniffed MIME."""
-
     def __init__(self, deps: ExtractionDependencies) -> None:
         self._strategies = deps.strategies
         self._processing_budget_seconds = deps.processing_budget_seconds
@@ -28,7 +24,6 @@ class DocumentExtractionService:
         return self._strategies
 
     def extract(self, data: bytes, mime: DocumentMime) -> ExtractionResult:
-        """A mime with no strategy is UnreadableDocumentError: gate and registry disagreeing."""
         deadline = Deadline.from_budget(self._processing_budget_seconds)
         strategy = self._strategies.get(mime)
         if strategy is None:

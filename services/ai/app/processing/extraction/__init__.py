@@ -1,5 +1,3 @@
-"""Admitted bytes to cleaned, capped text; a framework-free leaf package."""
-
 from .constants import (
     DEFAULT_EDGE_TOLERANCE_RATIO,
     DEFAULT_EDGE_ZONE_RATIO,

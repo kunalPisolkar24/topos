@@ -1,10 +1,3 @@
-"""The unknown-content diagnosis: accurate-enough names for rejected bytes.
-
-The table runs only after the registry declines, so nothing here can
-shadow an admitted type — a full decline means undecodable, non-PDF,
-non-zip bytes at the default registry.
-"""
-
 import pytest
 
 from app.processing.validation.diagnosis import classify_unknown

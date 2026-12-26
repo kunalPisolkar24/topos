@@ -1,9 +1,3 @@
-"""Best-effort MIME naming for unrecognized uploads; diagnostic only, never admission.
-
-Two-character signatures are safe: decodable bytes never reach a registry
-decline — the text strategy claims them first.
-"""
-
 _UNKNOWN_MIME = "application/octet-stream"
 
 _MAGICS: tuple[tuple[bytes, str], ...] = (
@@ -27,7 +21,6 @@ _MAGICS: tuple[tuple[bytes, str], ...] = (
 
 
 def classify_unknown(data: bytes) -> str:
-    """Name what the bytes probably are; the error body is the only consumer."""
     for signature, mime in _MAGICS:
         if data.startswith(signature):
             return mime

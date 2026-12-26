@@ -1,11 +1,3 @@
-"""A recording realization of the observability seam for route-level tests.
-
-The route depends only on the contract protocol, so a test swaps
-app.state.observability for this stub and sees exactly what the route
-records — while the facade's own tests assert what each recording lands
-on (in-memory exporters there, captured calls here).
-"""
-
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import NamedTuple
@@ -21,8 +13,6 @@ class ExtractionCall(NamedTuple):
 
 
 class RecordingObservability:
-    """Same five-method shape as Observability; every call lands in a list."""
-
     def __init__(self) -> None:
         self.rejections: list[RejectionReason] = []
         self.extractions: list[ExtractionCall] = []

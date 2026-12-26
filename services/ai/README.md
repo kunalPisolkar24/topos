@@ -1,4 +1,4 @@
-# Document Parser
+# AI
 
 Stateless FastAPI service: PDF, DOCX, or TXT upload in, extracted text (JSON) out. No database, queue, or cache.
 
@@ -18,7 +18,7 @@ Edit `API_KEY` in `infra/environments/.env` (minimum 16 characters), then:
 make run   # uvicorn --reload on :8000
 ```
 
-The dev plane reads `infra/environments/.env` by default (`DOTENV_PATH` overrides it). Docker passes the same file as container env. See [Configuration](docs/getting-started/configuration.md).
+The dev plane reads `infra/environments/.env` by default (`DOTENV_PATH` overrides it). Docker passes the same file as container env.
 
 ```sh
 curl http://localhost:8000/api/v1/health   # {"status":"ok"}
@@ -49,7 +49,7 @@ make load-e2e    # k6 only, against API_URL in .env.load
 make load-down
 ```
 
-`make help` prints the full command index. Load scenarios, corpus, and thresholds: [tests/load/README.md](tests/load/README.md) and [Testing](docs/guides/testing.md).
+`make help` prints the full command index. Load scenarios, corpus, and thresholds: [tests/load/README.md](tests/load/README.md).
 
 ## Request path
 
@@ -72,28 +72,10 @@ graph LR
 
 Config resolves once at boot. Observability only emits signals. The key guard runs before the telemetry bracket, so 401s are not recorded.
 
-## Docs
-
-| Doc | Read it for |
-|-----|-------------|
-| [Quick Start](docs/getting-started/quickstart.md) | install → run → first request |
-| [Configuration](docs/getting-started/configuration.md) | config planes, every env key, defaults, fail-fast rules |
-| [Architecture](docs/concepts/architecture.md) | module map, request lifecycle, boot model |
-| [Validation](docs/concepts/validation.md) | admission gate: sniffing, container checks, bounds |
-| [Extraction](docs/concepts/extraction.md) | strategies, deadline, cleaning, output cap |
-| [Observability](docs/concepts/observability.md) | OTel gate, signals, metric inventory |
-| [HTTP API](docs/reference/http-api.md) | endpoints, payloads, status codes |
-| [Make Commands](docs/reference/make.md) | every make target |
-| [Testing](docs/guides/testing.md) | unit, integration, and k6 load suites |
-| [Secrets](docs/guides/secrets.md) | where `API_KEY` lives, resolves, and is checked |
-| [Infrastructure](docs/guides/infrastructure.md) | provisioning the AWS secrets/SSM planes via Orbit |
-
-Design history: [specification/](specification/).
-
 ## Project structure
 
 ```text
-services/document-parser/
+services/ai/
 ├── app/                    the service
 │   ├── main.py             FastAPI app: mounts the versioned router
 │   ├── boot/               lifespan + wiring: config, pipeline, shutdown flush
@@ -104,7 +86,6 @@ services/document-parser/
 │   ├── config/             config planes, typed settings, factories
 │   └── observability/      OTel facade: traces, metrics, logs
 ├── infra/                  env files (environments/) and compose files
-├── tests/                  unit + integration + load (k6)
-├── specification/          design history
-└── docs/                   this documentation
+├── mk/                     make command groups (local, docker, tests, load)
+└── tests/                  unit + integration + load (k6)
 ```

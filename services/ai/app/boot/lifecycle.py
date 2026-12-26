@@ -1,5 +1,3 @@
-"""The lifespan: resolve once, wire state, flush observability on the way out."""
-
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 

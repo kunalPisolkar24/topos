@@ -1,5 +1,3 @@
-"""Grouped factory inputs for the admission service."""
-
 from dataclasses import dataclass
 
 from .constants import DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES, DEFAULT_MAX_PDF_PAGES

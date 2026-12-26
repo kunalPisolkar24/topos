@@ -1,5 +1,3 @@
-"""The OTLP wire shaping: URLs per signal and the New Relic header scheme."""
-
 from app.observability.otel.otlp import headers, logs_url, metrics_url, traces_url
 
 

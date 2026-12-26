@@ -1,5 +1,3 @@
-"""TXT admission: decodability is the only credential."""
-
 from ...types import DocumentMime
 from ..types import ValidationOutcome
 

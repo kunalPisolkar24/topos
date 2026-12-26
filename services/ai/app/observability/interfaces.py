@@ -1,5 +1,3 @@
-"""The app-facing seam: protocol only, no OTel imports."""
-
 from contextlib import AbstractContextManager
 from typing import Protocol
 
@@ -8,10 +6,7 @@ from .types import RejectionReason
 
 
 class Observability(Protocol):
-    """Exception-safe context managers, not begin/end pairs: a raise still closes the bracket."""
-
     def track_request(self) -> AbstractContextManager[None]:
-        """Requests in flight, not successes."""
         ...
 
     def track_extraction(self, track: TrackExtractionInput) -> AbstractContextManager[None]: ...

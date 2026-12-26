@@ -1,8 +1,3 @@
-"""The ConfigProvider planes: dev answers from the process environment over
-the dotenv file, prod from the two AWS planes with the disjointness
-contract — lookups after construction never touch network or disk.
-"""
-
 from pathlib import Path
 
 import pytest
@@ -14,8 +9,6 @@ from app.config.provider import DevConfig, ProdConfig
 
 
 class FakeAdapter:
-    """Stands in for a constructed AWS adapter: ProdConfig only calls fetch()."""
-
     def __init__(self, values: dict[str, str]) -> None:
         self._values = values
 
@@ -64,13 +57,9 @@ def test_prod_plane_answers_from_both_aws_planes() -> None:
 
 
 def test_prod_plane_overlap_fails_loud_regardless_of_case() -> None:
-    # A lowercase SSM seed must collide with the upper-snake blob key: the
-    # case-folded check is what stops a re-seeded API_KEY from silently
-    # becoming config through the bridge.
     with pytest.raises(ConfigError, match="api_key") as excinfo:
         ProdConfig(FakeAdapter({"api_key": "d" * 20}), FakeAdapter({"API_KEY": "c" * 20}))
-    assert "orbit apply" in str(excinfo.value)
-    assert "document-parser-secrets" in str(excinfo.value)
+    assert "check the runtime role" in str(excinfo.value)
 
 
 def _plane(tmp_path: Path, lines: list[str]) -> Path:

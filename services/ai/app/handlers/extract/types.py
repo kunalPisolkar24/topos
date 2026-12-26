@@ -1,5 +1,3 @@
-"""The single-file upload part, named once it leaves the multipart parser."""
-
 from dataclasses import dataclass
 
 

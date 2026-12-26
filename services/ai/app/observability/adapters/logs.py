@@ -1,5 +1,3 @@
-"""Logs adapter: one LoggerProvider over the root logger; uvicorn's loggers stay off the OTel path."""
-
 import logging
 from typing import Any
 
@@ -18,12 +16,6 @@ _SKIPPED_EVENT_FIELDS = ("event", "level", "logger", "time")
 
 
 class _UnwrappingLoggingHandler(LoggingHandler):
-    """A structlog-wrapped record carries its event dict as ``msg``; the stock
-    handler would emit that dict's repr as the body and leak ``_logger`` /
-    ``_name`` as attributes. Unwrap it: event text is the body, the remaining
-    fields become log attributes, the exception becomes a stacktrace attribute.
-    Plain stdlib records pass through untouched."""
-
     def _translate(self, record: logging.LogRecord) -> Any:
         if not isinstance(record.msg, dict):
             return super()._translate(record)
@@ -42,9 +34,6 @@ class _UnwrappingLoggingHandler(LoggingHandler):
 
 
 class LogsAdapter:
-    """Starts once — the provider installs are global singletons, so a double
-    start is a wiring bug and fails the boot loudly."""
-
     def __init__(self, log_exporter: LogRecordExporter) -> None:
         self._log_exporter = log_exporter
         self._provider: LoggerProvider | None = None
@@ -68,7 +57,6 @@ class LogsAdapter:
         self._handler = handler
 
     def shutdown(self) -> None:
-        """Detach the handler, flush, then stop the worker; idempotent."""
         if self._provider is None:
             return
         handler = self._handler

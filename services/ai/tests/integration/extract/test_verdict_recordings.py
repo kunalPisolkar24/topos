@@ -1,10 +1,3 @@
-"""The pipeline's verdict recordings against a recording stub of the seam:
-every row of observability.md's verdict table, folded inside the processing
-service and driven through the real route. The wire shapes double-check the
-statuses the recordings ride, and the 401 proves transport-level guards
-record nothing.
-"""
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -54,8 +47,6 @@ def _client(
     max_pdf_pages: int = DEFAULT_MAX_PDF_PAGES,
     extraction: DocumentExtractionService | None = None,
 ) -> TestClient:
-    """The state the lifespan would install, with the recorder standing in
-    for the wired service — what these rows vary is what the pipeline records."""
     throwaway = FastAPI()
     throwaway.add_middleware(RequestTelemetryMiddleware)
     throwaway.add_middleware(APIKeyMiddleware)
@@ -214,8 +205,8 @@ def test_a_sniff_the_registry_does_not_know_rejects_unsupported() -> None:
             {"other": ("x.txt", b"body", "text/plain")},
             None,
             None,
-        ),  # a field nobody wants
-        ({}, None, None),  # no parts at all: no multipart content-type to parse
+        ),
+        ({}, None, None),
         (None, "multipart/form-data; boundary=x", b"\x00\x01 not really multipart"),
     ],
 )

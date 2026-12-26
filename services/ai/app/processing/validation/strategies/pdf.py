@@ -1,5 +1,3 @@
-"""PDF admission: the signature to claim it, the container to trust it."""
-
 import io
 
 from pypdf import PdfReader

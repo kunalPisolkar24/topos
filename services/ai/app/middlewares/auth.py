@@ -1,5 +1,3 @@
-"""x-api-key guard at the HTTP edge: constant-time compare, generic refusal."""
-
 import secrets
 from collections.abc import Awaitable, Callable
 
@@ -14,7 +12,6 @@ logger = structlog.get_logger(__name__)
 
 
 def credential_matches(expected: str, candidate: str | None) -> bool:
-    """Constant-time compare on utf-8 bytes — a non-ASCII candidate is a mismatch, not a 500."""
     if candidate is None:
         return False
     try:

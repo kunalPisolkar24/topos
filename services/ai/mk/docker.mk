@@ -1,6 +1,6 @@
 ENV_FILE := $(if $(wildcard infra/environments/.env),infra/environments/.env,infra/environments/.env.example)
 COMPOSE := docker compose --env-file $(ENV_FILE) -f infra/compose/compose.yml
-PROJECT := detectai-document-parser
+PROJECT := topos-ai
 
 .PHONY: build up down logs ps help-docker
 
@@ -24,7 +24,7 @@ down:
 	$(COMPOSE) down --remove-orphans
 
 logs:
-	$(COMPOSE) logs -f document-parser
+	$(COMPOSE) logs -f ai
 
 ps:
 	$(COMPOSE) ps

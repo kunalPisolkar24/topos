@@ -1,5 +1,3 @@
-"""The extract wire DTO; field order is the response order."""
-
 from pydantic import BaseModel
 
 from ...processing.types import DocumentMime

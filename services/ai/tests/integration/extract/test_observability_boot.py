@@ -1,6 +1,3 @@
-"""The boot's observability shape on the real lifespan: a dev boot with no
-OTLP endpoint installs the null object — one state name, fully inert."""
-
 from fastapi.testclient import TestClient
 
 from app.observability import NullObservability

@@ -1,4 +1,4 @@
 services:
-  document-parser:
-    image: kunalpisolkar/detect-ai-file-processor:ci
+  ai:
+    image: kunalpisolkar/topos-ai:ci
     pull_policy: never

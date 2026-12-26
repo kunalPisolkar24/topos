@@ -1,6 +1,3 @@
-# Test suites. The two trees are a hard boundary: tests/unit holds pure logic
-# with fakes and no boot, tests/integration drives the production app with the
-# real lifespan-config boot. The pytest targets always scope to tests/.
 
 .PHONY: test typecheck test-unit test-integration test-cov test-cov-unit test-cov-html help-tests
 

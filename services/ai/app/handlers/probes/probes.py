@@ -1,6 +1,3 @@
-"""The canned probe bodies."""
-
-
 def health() -> dict[str, str]:
     return {"status": "ok"}
 

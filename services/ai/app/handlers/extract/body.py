@@ -1,5 +1,3 @@
-"""Bounded request reads and single-field multipart parsing."""
-
 from collections.abc import AsyncGenerator
 
 from fastapi import Request, status
@@ -29,7 +27,6 @@ def malformed_upload() -> TransportRejection:
 
 
 async def read_bounded(request: Request, cap: int) -> bytes:
-    """Reads cap+1 bytes: one past the bound proves the breach, the rest is abandoned."""
     buffer = bytearray()
     async for chunk in request.stream():
         buffer += chunk
@@ -39,9 +36,7 @@ async def read_bounded(request: Request, cap: int) -> bytes:
 
 
 async def file_part_bytes(request: Request, body: bytes, bound: int) -> FilePart:
-    """Single `file` field, parsed once from the capped body; malformed and missing share one failure."""
     if request.headers.get("content-type") is None:
-        # Starlette raises a bare KeyError on a missing Content-Type, not MultiPartException.
         raise malformed_upload()
 
     async def stream() -> AsyncGenerator[bytes, None]:

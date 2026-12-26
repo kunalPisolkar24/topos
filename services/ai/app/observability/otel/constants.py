@@ -1,5 +1,3 @@
-"""Frozen instrument names and attribute keys; dashboards query them by name."""
-
 INSTRUMENT_REJECTIONS = "rejected_uploads_total"
 INSTRUMENT_PARSED = "parsed_documents_total"
 INSTRUMENT_FAILURES = "extraction_failures_total"

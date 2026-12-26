@@ -1,8 +1,3 @@
-"""The NFR-5 gate from the factory side: the null build installs nothing,
-the wired build returns ready with the app instrumented. The wired tests
-post against a module-scoped local receiver so the real OTLP exporters
-they construct stay fast, quiet, and network-free."""
-
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +17,7 @@ from app.observability import (
     build_observability_service,
 )
 
-_FLICK = DeploymentEnvironment.DEV  # the boot's plane rides in as the parameter the factory builds from
+_FLICK = DeploymentEnvironment.DEV
 
 
 def _build(settings: Settings, app: FastAPI) -> Observability:
@@ -32,8 +27,6 @@ def _build(settings: Settings, app: FastAPI) -> Observability:
 
 
 class _AcceptAnyPost(BaseHTTPRequestHandler):
-    """Swallows OTLP payloads whole — the tests watch shapes, not bytes."""
-
     def do_POST(self) -> None:
         length = int(self.headers.get("content-length", "0") or 0)
         self.rfile.read(length)
@@ -42,7 +35,7 @@ class _AcceptAnyPost(BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self, format: str, *args: Any) -> None:
-        """Silence the access line; quietness is the fixture's point."""
+        pass
 
 
 @pytest.fixture(scope="module")
@@ -72,7 +65,6 @@ def test_an_endpoint_less_boot_installs_nothing() -> None:
     null_build = _build(_settings(otel_exporter_otlp_endpoint=""), app)
 
     assert isinstance(null_build, NullObservability)
-    # the app stays untouched: the disabled build is what the route rides
     assert app.user_middleware == []
 
 
@@ -82,26 +74,17 @@ def test_the_wired_build_is_ready_and_instruments_the_app(receiver: str) -> None
     wired = _build(_settings(otel_exporter_otlp_endpoint=receiver), app)
     try:
         assert isinstance(wired, ObservabilityService)
-        # the instrumentation wraps the middleware-stack builder, explicitly
         assert cast(Any, app)._is_instrumented_by_opentelemetry is True
         assert hasattr(app, "_original_build_middleware_stack")
-        # Starlette 1.9 builds the stack lazily on the first app call — the
-        # factory's own rebuild is what puts the span middleware on the
-        # serving path, so the stack must be built, not deferred
         assert app.middleware_stack is not None
-        # one resource feeds every provider; the flick names the environment
         attributes = cast(Any, wired)._traces.provider().resource.attributes
         assert attributes["deployment.environment.name"] == "dev"
-        assert attributes["service.name"] == "document-parser"
+        assert attributes["service.name"] == "ai"
     finally:
         wired.shutdown()
 
 
 def test_the_wired_exporter_declares_delta_temporality(receiver: str) -> None:
-    """Delta for counted and histogrammed instruments is the wire position
-    (observability.md's export shape). The periodic reader defers to the
-    exporter's preferred temporality — this pins that linkage where an SDK
-    upgrade could silently regenerate CUMULATIVE counters."""
     wired = _build(_settings(otel_exporter_otlp_endpoint=receiver), FastAPI())
     try:
         binding = cast(Any, wired)._metrics._metric_exporter._preferred_temporality

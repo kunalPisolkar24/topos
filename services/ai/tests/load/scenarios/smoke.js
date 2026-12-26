@@ -12,23 +12,23 @@ export const options = {
   vus: 1,
   iterations: 1,
   thresholds: {
-    // One pass ticks both families below; any unexpected answer ends the run.
+    
     checks: ["rate==1"],
   },
   tags: {
-    service: "document-parser",
+    service: "ai",
     test_type: "smoke",
   },
 };
 
-// The formats' admission is what varies, so the smoke posts one small row
-// per format; the configured mix's first row keeps a customized DOCPARSER_
-// LOAD_PROFILES line verified too.
+
+
+
 const SMOKE_PROFILES = ["short.txt", "short.pdf", "short.docx"];
 
-// The functional gate: a healthy deployment, a 200 extraction per format,
-// and the full rejection matrix with its exact statuses — every request of
-// this single pass is asserted, so any surprise fails the run.
+
+
+
 export default function () {
   const config = getRuntimeConfig();
 
@@ -51,7 +51,7 @@ export default function () {
     }
   }
 
-  // Deterministic round-robin still gets one slot for the configured mix.
+  
   const mixed = pickFixture(config.profiles);
   if (!SMOKE_PROFILES.includes(mixed.profile)) {
     const { passed, res } = postExtract({

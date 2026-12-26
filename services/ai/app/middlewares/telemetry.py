@@ -1,5 +1,3 @@
-"""Request bracket and transport refusal recording at the HTTP edge."""
-
 from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response

@@ -1,8 +1,3 @@
-"""The two AWS adapters against fake clients: fetch-once-and-cache, plain
-parameter extraction, the blob-shape contract, and loud failures that name
-the stack and the fix.
-"""
-
 import json
 from typing import Any
 
@@ -14,14 +9,12 @@ from app.config.adapters.secrets_manager import SecretsManagerAdapter
 from app.config.errors import ConfigFetchError
 
 PAGE = {"Parameters": [
-    {"Name": "/detectai/document-parser/MAX_PDF_PAGES", "Value": "1000", "Type": "String"},
-    {"Name": "/detectai/document-parser/LOG_LEVEL", "Value": "INFO", "Type": "String"},
+    {"Name": "/topos/ai/MAX_PDF_PAGES", "Value": "1000", "Type": "String"},
+    {"Name": "/topos/ai/LOG_LEVEL", "Value": "INFO", "Type": "String"},
 ]}
 
 
 class FakeClient:
-    """Answers both planes' calls and records every kwarg they pass."""
-
     def __init__(
         self,
         *,
@@ -80,7 +73,7 @@ def _ssm_error() -> ClientError:
 
 def test_parameters_are_fetched_over_paged_calls_and_prefix_stripped() -> None:
     client = FakeClient(pages=[PAGE, {"Parameters": [
-        {"Name": "/detectai/document-parser/MAX_TEXT_LENGTH", "Value": "7", "Type": "String"},
+        {"Name": "/topos/ai/MAX_TEXT_LENGTH", "Value": "7", "Type": "String"},
     ]}])
 
     values = ParameterStoreAdapter(client).fetch()
@@ -89,7 +82,7 @@ def test_parameters_are_fetched_over_paged_calls_and_prefix_stripped() -> None:
     assert client.call_names() == ["get_paginator", "paginate"]
     paginate_kwargs = [kwargs for name, kwargs in client.calls() if name == "paginate"]
     assert paginate_kwargs == [{
-        "Path": "/detectai/document-parser/",
+        "Path": "/topos/ai/",
         "Recursive": True,
         "WithDecryption": False,
     }]
@@ -122,7 +115,7 @@ def test_fetch_returns_a_copy_independent_of_the_cache() -> None:
 
 def test_a_securestring_on_the_config_plane_fails_loud() -> None:
     pages = [{"Parameters": [{
-        "Name": "/detectai/document-parser/API_KEY", "Value": "*", "Type": "SecureString",
+        "Name": "/topos/ai/API_KEY", "Value": "*", "Type": "SecureString",
     }]}]
 
     with pytest.raises(ConfigFetchError, match="SecureString"):
@@ -132,10 +125,9 @@ def test_a_securestring_on_the_config_plane_fails_loud() -> None:
 def test_an_ssm_failure_fails_loud_with_path_and_fix() -> None:
     client = FakeClient(ssm_error=_ssm_error())
 
-    with pytest.raises(ConfigFetchError, match="/detectai/document-parser/") as excinfo:
+    with pytest.raises(ConfigFetchError, match="/topos/ai/") as excinfo:
         ParameterStoreAdapter(client)
-    assert "orbit apply" in str(excinfo.value)
-    assert "document-parser-secrets" in str(excinfo.value)
+    assert "check the runtime role" in str(excinfo.value)
 
 
 def test_the_blob_is_fetched_once_exactly() -> None:
@@ -150,10 +142,9 @@ def test_the_blob_is_fetched_once_exactly() -> None:
 def test_a_missing_secret_fails_loud_with_the_fix() -> None:
     client = FakeClient(secret_error=_missing_secret())
 
-    with pytest.raises(ConfigFetchError, match="detectai/document-parser/secrets") as excinfo:
+    with pytest.raises(ConfigFetchError, match="topos/ai/secrets") as excinfo:
         SecretsManagerAdapter(client)
-    assert "orbit apply" in str(excinfo.value)
-    assert "document-parser-secrets" in str(excinfo.value)
+    assert "check the runtime role" in str(excinfo.value)
 
 
 def test_a_blob_without_secret_string_is_a_broken_contract() -> None:

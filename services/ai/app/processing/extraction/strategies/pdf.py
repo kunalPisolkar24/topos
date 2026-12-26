@@ -1,5 +1,3 @@
-"""PDF extraction: pymupdf v2's ordered blocks, rules (a)/(b) in the walk."""
-
 import itertools
 import re
 from dataclasses import dataclass
@@ -11,10 +9,8 @@ from ..errors import BudgetExhaustedError, UnreadableDocumentError
 from ..types import CleaningKnobs, Deadline, RawLines
 
 _TEXT_BLOCK = 0
-_FOLIO_MIN_CANDIDATES = 3  # fewer folios give rule (b) no aggregate evidence
+_FOLIO_MIN_CANDIDATES = 3
 
-# Folio shapes rule (b) deletes on: `- N -`, bare integer, roman numeral,
-# `Page N of M` (value = own numeral).
 _ARABIC = re.compile(r"^\d+$")
 _ROMAN = re.compile(r"^[ivxlcdm]+$", re.IGNORECASE)
 _PAGE_OF = re.compile(r"^page\s+(\d+)\s+of\s+\d+$", re.IGNORECASE)
@@ -26,8 +22,6 @@ _PLACEHOLDER = "#"
 
 @dataclass(frozen=True, slots=True)
 class _Line:
-    """y positions are fractions of page height; alone_in_block feeds rule (b)."""
-
     text: str
     y_top: float
     y_bottom: float
@@ -36,7 +30,6 @@ class _Line:
 
 @dataclass(frozen=True, slots=True)
 class _FolioCandidate:
-
     page_index: int
     line_index: int
     value: int
@@ -64,7 +57,6 @@ class PdfExtractionStrategy:
                 try:
                     pages.append(self._page_lines(page))
                 except Exception:  # noqa: BLE001 - unreadability is MuPDF- and proof-shaped
-                    # Skipped page = partial; zero text overall = UnreadableDocumentError.
                     partial = True
                     pages.append([])
             if not any(lines for lines in pages):
@@ -101,7 +93,6 @@ class PdfExtractionStrategy:
         return lines
 
     def _repeated_zone_lines(self, pages: list[list[_Line]]) -> set[tuple[int, int]]:
-        """Rule (a): all four cleaning.md conditions; placeholder-only keys go to rule (b)."""
         page_count = len(pages)
         if page_count < self._knobs.repetition_min_pages:
             return set()
@@ -129,7 +120,6 @@ class PdfExtractionStrategy:
         return deletions
 
     def _folio_zone_lines(self, pages: list[list[_Line]]) -> set[tuple[int, int]]:
-        """Rule (b): shape, position, and ordering must all agree; position alone never deletes."""
         zone = self._knobs.edge_zone_ratio
         candidates = [
             _FolioCandidate(page_index, position, value)
@@ -145,7 +135,6 @@ class PdfExtractionStrategy:
 def _monotonic_folios(
     candidates: list[_FolioCandidate], folio_monotonic_ratio: float
 ) -> set[tuple[int, int]]:
-    """All-or-none delete: orientation from the pair majority, compliance per run, restart at half."""
     if len(candidates) < _FOLIO_MIN_CANDIDATES:
         return set()
     values = [candidate.value for candidate in candidates]
@@ -177,17 +166,14 @@ def _inside_edge_zone(line: _Line, zone: float) -> bool:
 
 
 def _comparison_key(text: str) -> str:
-    """Matching only — the original line text is never touched."""
     return re.sub(r"\s+", " ", re.sub(r"\d", _PLACEHOLDER, text.casefold())).strip()
 
 
 def _placeholder_only(key: str) -> bool:
-    """Rule (a)'s exclusion: folios cannot bypass rule (b)'s monotonic check."""
     return bool(key) and set(key) == {_PLACEHOLDER}
 
 
 def _folio_value(text: str) -> int | None:
-    """None for unparseable shapes: only shaped lines are judged."""
     trimmed = text.strip()
     if match := _DASHED.match(trimmed):
         return int(match.group(1))

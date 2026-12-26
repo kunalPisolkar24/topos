@@ -1,5 +1,3 @@
-"""Pipeline verdicts become HTTP without changing what the pipeline recorded."""
-
 from fastapi import HTTPException, status
 
 from ...processing.extraction.errors import (

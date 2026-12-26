@@ -1,5 +1,3 @@
-"""The extract route."""
-
 from fastapi import APIRouter
 
 from ....handlers.extract import extract as extract_controller

@@ -1,5 +1,3 @@
-"""Config plane selection; anything not exactly prod boots the dev plane."""
-
 import structlog
 
 from ..adapters.dotenv import DotEnvAdapter
@@ -14,8 +12,6 @@ logger = structlog.get_logger(__name__)
 
 
 class ConfigFactory:
-    """Secrets adapter wires before SSM: a secrets failure lands before the SSM client exists."""
-
     @classmethod
     def create(cls, env_type: str | DeploymentEnvironment) -> ConfigProvider:
         if str(env_type).strip().lower() == "prod":

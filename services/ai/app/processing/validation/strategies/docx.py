@@ -1,5 +1,3 @@
-"""DOCX admission: a zip container under the uncompressed bound, body part required."""
-
 import io
 import zipfile
 
@@ -15,7 +13,6 @@ class DocxValidationStrategy:
         self._max_uncompressed_bytes = max_uncompressed_bytes
 
     def validate(self, data: bytes) -> ValidationOutcome | None:
-        """Zip-bomb bound read from member metadata before any content byte."""
         if not data.startswith(ZIP_LOCAL_FILE_HEADER):
             return None
         try:
