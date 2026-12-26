@@ -1,8 +1,5 @@
-import json
-
 import structlog
-from fastapi import HTTPException, Request
-from pydantic import ValidationError
+from fastapi import Request
 
 from ...models.generation import (
     PostGenerationRequest,
@@ -12,13 +9,7 @@ from ...models.generation import (
     TagsRequest,
     TagsResponse,
 )
-from ...platform.llm.errors import (
-    ContentFilteredError,
-    LLMError,
-    LLMOutputError,
-    LLMTimeoutError,
-    LLMUnavailableError,
-)
+from ...platform.llm.errors import LLMError, LLMOutputError
 from ...platform.llm.interfaces import LLMProvider
 from ...platform.llm.prompts import (
     POST_PROMPT,
@@ -26,8 +17,7 @@ from ...platform.llm.prompts import (
     TAGS_PROMPT,
     styled_post_user_prompt,
 )
-from ...platform.llm.sanitize import sanitize_post_html
-from ...platform.llm.text import clean_html, extract_json
+from ...platform.llm.text import clean_html
 from ...platform.llm.verify import (
     MAX_POST_ATTEMPTS,
     MAX_TAG_ATTEMPTS,
@@ -35,27 +25,15 @@ from ...platform.llm.verify import (
     spec_for_length,
     verify_post,
 )
+from .constants import POST_MAX_TOKENS, SUMMARY_MAX_TOKENS, TAGS_MAX_TOKENS
+from .errors import empty_content, to_http_error, unusable_output
+from .parse import parse_post, parse_tags
 
 logger = structlog.get_logger(__name__)
-
-_SUMMARY_MAX_TOKENS = 1024
-_TAGS_MAX_TOKENS = 512
-_POST_MAX_TOKENS = 4096
-_MAX_TAGS = 7
 
 
 def _provider(http_request: Request) -> LLMProvider:
     return http_request.app.state.llm
-
-
-def _http_error(exc: LLMError) -> HTTPException:
-    if isinstance(exc, ContentFilteredError):
-        return HTTPException(status_code=422, detail="content rejected by provider")
-    if isinstance(exc, LLMTimeoutError):
-        return HTTPException(status_code=504, detail="model timed out")
-    if isinstance(exc, LLMUnavailableError):
-        return HTTPException(status_code=503, detail="model unavailable")
-    return HTTPException(status_code=502, detail="model returned unusable output")
 
 
 def _complete(
@@ -73,77 +51,30 @@ def _complete(
     except LLMOutputError:
         raise
     except LLMError as exc:
-        raise _http_error(exc) from exc
-
-
-def _normalize_tags(value: object) -> list[str]:
-    if not isinstance(value, list):
-        return []
-    seen: set[str] = set()
-    tags: list[str] = []
-    for item in value:
-        if not isinstance(item, str):
-            continue
-        tag = item.strip()
-        key = tag.lower()
-        if not tag or key in seen:
-            continue
-        seen.add(key)
-        tags.append(tag)
-        if len(tags) >= _MAX_TAGS:
-            break
-    return tags
-
-
-def _parse_tags(raw: str) -> list[str]:
-    try:
-        data = json.loads(extract_json(raw))
-    except json.JSONDecodeError as exc:
-        raise LLMOutputError("tags output was not valid JSON") from exc
-    parsed = data.get("tags") if isinstance(data, dict) else data
-    tags = _normalize_tags(parsed)
-    if not tags:
-        raise LLMOutputError("tags output had no usable tags")
-    return tags
-
-
-def _parse_post(raw: str) -> PostGenerationResponse:
-    try:
-        parsed = PostGenerationResponse.model_validate_json(extract_json(raw))
-    except ValidationError as exc:
-        raise LLMOutputError("post output was not valid post JSON") from exc
-    title = parsed.title.strip()
-    summary = parsed.summary.strip()
-    body = sanitize_post_html(parsed.body)
-    tags = _normalize_tags(parsed.tags)
-    if not title or not summary or not body.strip() or not tags:
-        raise LLMOutputError("post output was incomplete")
-    return PostGenerationResponse(title=title, body=body, summary=summary, tags=tags)
+        raise to_http_error(exc) from exc
 
 
 def create_summary(request: SummaryRequest, http_request: Request) -> SummaryResponse:
     text = clean_html(request.text)
     if not text:
-        raise HTTPException(status_code=422, detail="text has no readable content")
+        raise empty_content("text")
     try:
         summary = _complete(
             _provider(http_request),
             SUMMARY_PROMPT,
             text,
-            max_tokens=_SUMMARY_MAX_TOKENS,
+            max_tokens=SUMMARY_MAX_TOKENS,
             temperature=0.2,
         )
     except LLMOutputError as exc:
-        raise HTTPException(
-            status_code=502, detail="model returned unusable output"
-        ) from exc
+        raise unusable_output() from exc
     return SummaryResponse(summary=summary.strip())
 
 
 def create_tags(request: TagsRequest, http_request: Request) -> TagsResponse:
     body = clean_html(request.body)
     if not body:
-        raise HTTPException(status_code=422, detail="body has no readable content")
+        raise empty_content("body")
     llm = _provider(http_request)
     content = f"Title: {request.title}\nBody: {body}"
     user_prompt = content
@@ -153,21 +84,19 @@ def create_tags(request: TagsRequest, http_request: Request) -> TagsResponse:
                 llm,
                 TAGS_PROMPT,
                 user_prompt,
-                max_tokens=_TAGS_MAX_TOKENS,
+                max_tokens=TAGS_MAX_TOKENS,
                 temperature=0.2,
             )
-            return TagsResponse(tags=_parse_tags(raw))
+            return TagsResponse(tags=parse_tags(raw))
         except LLMOutputError:
             if attempt >= MAX_TAG_ATTEMPTS:
-                raise HTTPException(
-                    status_code=502, detail="model returned unusable output"
-                )
+                raise unusable_output()
             user_prompt = (
                 f"{content}\n\n"
                 "Your previous answer was not a raw JSON array of strings. "
                 "Return ONLY a raw JSON array of strings, no explanation."
             )
-    raise HTTPException(status_code=502, detail="model returned unusable output")
+    raise unusable_output()
 
 
 def generate_post(
@@ -194,10 +123,10 @@ def generate_post(
                 llm,
                 POST_PROMPT,
                 user_prompt,
-                max_tokens=_POST_MAX_TOKENS,
+                max_tokens=POST_MAX_TOKENS,
                 temperature=0.7,
             )
-            candidate = _parse_post(raw)
+            candidate = parse_post(raw)
         except LLMOutputError:
             issues = ["previous output was truncated, empty, or not valid post JSON"]
         else:
@@ -215,4 +144,4 @@ def generate_post(
     if best is not None:
         logger.warning("generated post returned best-effort", issues=issues)
         return best
-    raise HTTPException(status_code=502, detail="model returned unusable output")
+    raise unusable_output()
