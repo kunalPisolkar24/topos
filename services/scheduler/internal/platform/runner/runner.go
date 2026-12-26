@@ -35,8 +35,6 @@ func New(deps Dependencies) *Runner {
 	}
 }
 
-func (r *Runner) Names() []string { return r.registry.Names() }
-
 func (r *Runner) Timeout() time.Duration {
 	return r.jobTimeout
 }

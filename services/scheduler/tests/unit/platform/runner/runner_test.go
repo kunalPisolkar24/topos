@@ -96,9 +96,6 @@ func TestRunnerSuccessAndTelemetry(t *testing.T) {
 	logger, logs := captureLogs(t)
 	obs := &fakeTelemetry{}
 	run := newRunner(server.URL, obs, logger)
-	if names := run.Names(); len(names) != 2 {
-		t.Fatalf("unexpected registered names: %v", names)
-	}
 	result, err := run.Run(context.Background(), jobs.SessionCleanupName)
 	if err != nil {
 		t.Fatal(err)

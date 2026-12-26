@@ -268,7 +268,7 @@ func TestNewIAMWithMechanismPublishes(t *testing.T) {
 		Writer:        writer,
 		Admin:         &fakeAdmin{},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	if err := client.Publish(context.Background(), sampleMessage()); err != nil {
 		t.Fatal(err)
@@ -283,7 +283,7 @@ func TestRealWriterUnreachableBrokerReturnsError(t *testing.T) {
 		Brokers: []string{"127.0.0.1:1"},
 		Admin:   &fakeAdmin{},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	if err := client.Publish(context.Background(), sampleMessage()); err == nil {
 		t.Fatal("expected dial error from the real writer, not a panic or success")

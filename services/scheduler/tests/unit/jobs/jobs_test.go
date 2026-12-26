@@ -124,11 +124,7 @@ const sampleBatch = `{"events":[` +
 
 func TestRegistry(t *testing.T) {
 	registry := jobs.NewRegistry()
-	names := registry.Names()
-	if len(names) != 2 || names[0] != jobs.OutboxRelayName || names[1] != jobs.SessionCleanupName {
-		t.Fatalf("unexpected registry: %v", names)
-	}
-	for _, name := range names {
+	for _, name := range []string{jobs.OutboxRelayName, jobs.SessionCleanupName} {
 		job, ok := registry.Lookup(name)
 		if !ok || job.Name() != name {
 			t.Fatalf("lookup failed for %q", name)

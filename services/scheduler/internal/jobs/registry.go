@@ -1,8 +1,6 @@
 package jobs
 
 import (
-	"sort"
-
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/outbox"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/sessions"
 )
@@ -25,13 +23,4 @@ func NewRegistry() *Registry {
 func (r *Registry) Lookup(name string) (Job, bool) {
 	job, ok := r.jobs[name]
 	return job, ok
-}
-
-func (r *Registry) Names() []string {
-	names := make([]string, 0, len(r.jobs))
-	for name := range r.jobs {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
 }

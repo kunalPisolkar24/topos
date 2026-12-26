@@ -40,7 +40,7 @@ func TestEnsureSuccessWithMismatchWarning(t *testing.T) {
 			}}, nil
 		},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	if err := client.EnsureTopics(context.Background()); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestEnsureCreateCallError(t *testing.T) {
 			return nil, errors.New("dial refused")
 		},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	err := client.EnsureTopics(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "dial refused") {
@@ -79,7 +79,7 @@ func TestEnsureTopicError(t *testing.T) {
 			}}, nil
 		},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	err := client.EnsureTopics(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "posts") {
@@ -99,7 +99,7 @@ func TestEnsureMetadataFailureIsNonFatal(t *testing.T) {
 			return nil, errors.New("metadata down")
 		},
 	})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	if err := client.EnsureTopics(context.Background()); err != nil {
 		t.Fatal(err)
