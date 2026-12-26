@@ -56,6 +56,10 @@ func captureLogs(t *testing.T) (*zap.Logger, *observer.ObservedLogs) {
 	return zap.New(core), logs
 }
 
+type fakePublisher struct{}
+
+func (*fakePublisher) Publish(context.Context, jobs.Message) error { return nil }
+
 func newRunner(url string, obs observability.Telemetry, logger *zap.Logger) *runner.Runner {
 	params := jobs.Parameters{
 		SessionCleanupBatchLimit: 1000,
@@ -74,6 +78,7 @@ func newRunner(url string, obs observability.Telemetry, logger *zap.Logger) *run
 				APIKey:    "local-dev-api-key-16-chars",
 				Telemetry: observability.NullTelemetry{},
 			}),
+			Publisher: &fakePublisher{},
 		},
 		Registry:   jobs.NewRegistry(),
 		Params:     params,

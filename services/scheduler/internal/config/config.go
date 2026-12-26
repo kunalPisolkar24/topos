@@ -10,38 +10,43 @@ import (
 )
 
 type Config struct {
-	Port                     int
-	DrainTimeout             time.Duration
-	UsersBaseURL             string
-	UsersAPIKey              string
-	ContentBaseURL           string
-	ContentAPIKey            string
-	JobTimeout               time.Duration
-	SessionCleanupBatchLimit int
-	OutboxBatchLimit         int
-	OutboxClaimLease         time.Duration
-	SessionCleanupSpec       string
-	OutboxRelaySpec          string
-	OTelEndpoint             string
-	NewRelicKey              string
-	OTelName                 string
-	OTelVersion              string
-	OTelSampleRatio          float64
-	LogLevel                 string
+	Port                          int
+	DrainTimeout                  time.Duration
+	UsersBaseURL                  string
+	UsersAPIKey                   string
+	ContentBaseURL                string
+	ContentAPIKey                 string
+	JobTimeout                    time.Duration
+	SessionCleanupBatchLimit      int
+	OutboxBatchLimit              int
+	OutboxClaimLease              time.Duration
+	KafkaBrokers                  []string
+	KafkaPostsPartitions          int
+	KafkaUserInteractedPartitions int
+	SessionCleanupSpec            string
+	OutboxRelaySpec               string
+	OTelEndpoint                  string
+	NewRelicKey                   string
+	OTelName                      string
+	OTelVersion                   string
+	OTelSampleRatio               float64
+	LogLevel                      string
 }
 
 func Resolve(source Source) (Config, error) {
 	cfg := Config{
-		Port:                     defaultPort,
-		DrainTimeout:             defaultDrain,
-		JobTimeout:               defaultJobTimeout,
-		SessionCleanupBatchLimit: defaultBatchLimit,
-		OutboxBatchLimit:         defaultOutboxBatchLimit,
-		OutboxClaimLease:         defaultOutboxClaimLease,
-		OTelName:                 defaultOTelName,
-		OTelVersion:              defaultOTelVersion,
-		OTelSampleRatio:          defaultSampleRatio,
-		LogLevel:                 defaultLogLevel,
+		Port:                          defaultPort,
+		DrainTimeout:                  defaultDrain,
+		JobTimeout:                    defaultJobTimeout,
+		SessionCleanupBatchLimit:      defaultBatchLimit,
+		OutboxBatchLimit:              defaultOutboxBatchLimit,
+		OutboxClaimLease:              defaultOutboxClaimLease,
+		KafkaPostsPartitions:          defaultPostsPartitions,
+		KafkaUserInteractedPartitions: defaultUserInteractedPartitions,
+		OTelName:                      defaultOTelName,
+		OTelVersion:                   defaultOTelVersion,
+		OTelSampleRatio:               defaultSampleRatio,
+		LogLevel:                      defaultLogLevel,
 	}
 	if raw, ok := source.Get("PORT"); ok {
 		port, err := strconv.Atoi(strings.TrimSpace(raw))
@@ -73,14 +78,21 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	cfg.ContentAPIKey = contentAPIKey
+	brokers, err := kafkaBrokers(source)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.KafkaBrokers = brokers
 	if err := resolveDuration(source, "JOB_TIMEOUT", &cfg.JobTimeout); err != nil {
 		return Config{}, err
 	}
 	if err := resolveDuration(source, "OUTBOX_CLAIM_LEASE", &cfg.OutboxClaimLease); err != nil {
 		return Config{}, err
 	}
-	cfg.SessionCleanupBatchLimit = resolveBatchLimit(source, "SESSION_CLEANUP_BATCH_LIMIT", defaultBatchLimit)
-	cfg.OutboxBatchLimit = resolveBatchLimit(source, "OUTBOX_BATCH_LIMIT", defaultOutboxBatchLimit)
+	cfg.SessionCleanupBatchLimit = resolveCappedLimit(source, "SESSION_CLEANUP_BATCH_LIMIT", defaultBatchLimit)
+	cfg.OutboxBatchLimit = resolveCappedLimit(source, "OUTBOX_BATCH_LIMIT", defaultOutboxBatchLimit)
+	cfg.KafkaPostsPartitions = resolveCappedLimit(source, "KAFKA_POSTS_TOPIC_PARTITIONS", defaultPostsPartitions)
+	cfg.KafkaUserInteractedPartitions = resolveCappedLimit(source, "KAFKA_USER_INTERACTED_TOPIC_PARTITIONS", defaultUserInteractedPartitions)
 	if raw, ok := source.Get("SESSION_CLEANUP_SPEC"); ok {
 		cfg.SessionCleanupSpec = strings.TrimSpace(raw)
 	}
@@ -183,7 +195,21 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	return nil
 }
 
-func resolveBatchLimit(source Source, key string, fallback int) int {
+func kafkaBrokers(source Source) ([]string, error) {
+	raw, _ := source.Get("KAFKA_BROKERS")
+	var brokers []string
+	for _, broker := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(broker); trimmed != "" {
+			brokers = append(brokers, trimmed)
+		}
+	}
+	if len(brokers) == 0 {
+		return nil, fmt.Errorf("config: KAFKA_BROKERS is mandatory in every plane; export the kafka brokers before the boot")
+	}
+	return brokers, nil
+}
+
+func resolveCappedLimit(source Source, key string, fallback int) int {
 	raw, ok := source.Get(key)
 	if !ok || strings.TrimSpace(raw) == "" {
 		return fallback

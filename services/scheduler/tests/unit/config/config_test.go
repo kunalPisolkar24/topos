@@ -21,6 +21,7 @@ func valid() source {
 		"USERS_API_KEY":    "local-dev-api-key-16-chars",
 		"CONTENT_BASE_URL": "http://localhost:8091/",
 		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
+		"KAFKA_BROKERS":    "localhost:9092",
 	}
 }
 
@@ -41,8 +42,14 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.ContentBaseURL != "http://localhost:8091" {
 		t.Fatalf("content trailing slash not trimmed: %q", cfg.ContentBaseURL)
 	}
-	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 30*time.Second {
+	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute {
 		t.Fatalf("unexpected job defaults: %+v", cfg)
+	}
+	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" {
+		t.Fatalf("unexpected kafka brokers: %v", cfg.KafkaBrokers)
+	}
+	if cfg.KafkaPostsPartitions != 2 || cfg.KafkaUserInteractedPartitions != 4 {
+		t.Fatalf("unexpected kafka partitions: %d/%d", cfg.KafkaPostsPartitions, cfg.KafkaUserInteractedPartitions)
 	}
 	if cfg.OTelName != "scheduler" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected telemetry defaults: %+v", cfg)
@@ -81,15 +88,17 @@ func TestResolveRejectsBadMandatoryValues(t *testing.T) {
 			"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "local-dev-api-key-16-chars",
 			"CONTENT_BASE_URL": "http://localhost:8091",
 		},
-		"bad content scheme":   validWith("CONTENT_BASE_URL", "ftp://localhost:8091"),
-		"short api key":        {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "short"},
-		"bad port":             validWith("PORT", "not-a-port"),
-		"port out of range":    validWith("PORT", "70000"),
-		"bad duration":         validWith("JOB_TIMEOUT", "later"),
-		"negative duration":    validWith("JOB_TIMEOUT", "-1s"),
-		"otlp without license": validWith("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318"),
-		"bad sample ratio":     validWith("OTEL_TRACE_SAMPLE_RATIO", "NaN"),
-		"bad log level":        validWith("LOG_LEVEL", "verbose"),
+		"bad content scheme":    validWith("CONTENT_BASE_URL", "ftp://localhost:8091"),
+		"short api key":         {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "short"},
+		"bad port":              validWith("PORT", "not-a-port"),
+		"port out of range":     validWith("PORT", "70000"),
+		"bad duration":          validWith("JOB_TIMEOUT", "later"),
+		"negative duration":     validWith("JOB_TIMEOUT", "-1s"),
+		"otlp without license":  validWith("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318"),
+		"bad sample ratio":      validWith("OTEL_TRACE_SAMPLE_RATIO", "NaN"),
+		"bad log level":         validWith("LOG_LEVEL", "verbose"),
+		"missing kafka brokers": {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "local-dev-api-key-16-chars", "CONTENT_BASE_URL": "http://localhost:8091", "CONTENT_API_KEY": "local-dev-api-key-16-chars"},
+		"blank kafka brokers":   validWith("KAFKA_BROKERS", " , ,"),
 	}
 	for name, input := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -118,6 +127,9 @@ func TestResolveCustomValues(t *testing.T) {
 	input["SESSION_CLEANUP_BATCH_LIMIT"] = "2500"
 	input["OUTBOX_BATCH_LIMIT"] = "250"
 	input["OUTBOX_CLAIM_LEASE"] = "45s"
+	input["KAFKA_BROKERS"] = " kafka-1:9092, kafka-2:9092 ,"
+	input["KAFKA_POSTS_TOPIC_PARTITIONS"] = "6"
+	input["KAFKA_USER_INTERACTED_TOPIC_PARTITIONS"] = "12"
 	input["SESSION_CLEANUP_SPEC"] = " 0 * * * * "
 	input["OUTBOX_RELAY_SPEC"] = " @every 10s "
 	input["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318"
@@ -139,6 +151,12 @@ func TestResolveCustomValues(t *testing.T) {
 	if cfg.ContentBaseURL != "http://localhost:8091" {
 		t.Fatalf("unexpected content url: %q", cfg.ContentBaseURL)
 	}
+	if len(cfg.KafkaBrokers) != 2 || cfg.KafkaBrokers[0] != "kafka-1:9092" || cfg.KafkaBrokers[1] != "kafka-2:9092" {
+		t.Fatalf("unexpected kafka brokers: %v", cfg.KafkaBrokers)
+	}
+	if cfg.KafkaPostsPartitions != 6 || cfg.KafkaUserInteractedPartitions != 12 {
+		t.Fatalf("unexpected kafka partitions: %d/%d", cfg.KafkaPostsPartitions, cfg.KafkaUserInteractedPartitions)
+	}
 	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" {
 		t.Fatalf("unexpected specs: %+v", cfg)
 	}
@@ -155,6 +173,8 @@ func TestResolveOptionalBranches(t *testing.T) {
 	input["OUTBOX_CLAIM_LEASE"] = "not-a-duration"
 	input["SESSION_CLEANUP_BATCH_LIMIT"] = "not-a-number"
 	input["OUTBOX_BATCH_LIMIT"] = "not-a-number"
+	input["KAFKA_POSTS_TOPIC_PARTITIONS"] = "not-a-number"
+	input["KAFKA_USER_INTERACTED_TOPIC_PARTITIONS"] = "0"
 	input["OTEL_SERVICE_NAME"] = "   "
 	input["OTEL_SERVICE_VERSION"] = "   "
 	input["SESSION_CLEANUP_SPEC"] = "   "
@@ -169,7 +189,8 @@ func TestResolveOptionalBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 30*time.Second ||
+	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute ||
+		cfg.KafkaPostsPartitions != 2 || cfg.KafkaUserInteractedPartitions != 4 ||
 		cfg.SessionCleanupSpec != "" || cfg.OTelName != "scheduler" {
 		t.Fatalf("unexpected fallbacks: %+v", cfg)
 	}

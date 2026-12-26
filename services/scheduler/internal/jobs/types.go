@@ -11,7 +11,10 @@ type (
 	Parameters = contracts.Parameters
 	Job        = contracts.Job
 	Poster     = contracts.Poster
+	Publisher  = contracts.Publisher
 	Clients    = contracts.Clients
+	Message    = contracts.Message
+	Header     = contracts.Header
 
 	SessionCleanup = sessions.SessionCleanup
 	OutboxRelay    = outbox.OutboxRelay

@@ -1,6 +1,6 @@
 # Scheduler
 
-Go maintenance runner: two jobs, each one direct REST call — session cleanup to the users service, outbox claiming to the content service. No database, cache, or queue client. One binary, two runtimes — a persistent cron service (dev) or a Lambda handler (EventBridge).
+Go maintenance runner: two jobs — session cleanup via one REST call to the users service, and the outbox relay, which claims events from the content service, publishes each to its Kafka topic, and marks it published or failed back in content. No database or cache client. One binary, two runtimes — a persistent cron service (dev) or a Lambda handler (EventBridge).
 
 ## Run
 
@@ -26,7 +26,7 @@ Docker: `make docker-build && make docker-up` (distroless image, compose healthc
 | Name | Users call | Purpose |
 |---|---|---|
 | `session-cleanup` | `POST /api/v1/sessions/cleanup` (users) | delete expired and long-revoked sessions |
-| `outbox-relay` | `POST /api/v1/outbox/claim` (content) | claim a batch of pending outbox events; Kafka publishing is not wired yet, so claimed events return via lease expiry |
+| `outbox-relay` | `POST /api/v1/outbox/claim`, mark-published/mark-failed (content) + Kafka publish | claim a batch of pending outbox events, publish each to its topic (`posts`, `user-interacted`; key = aggregate id), then mark it published or failed. Topics are ensured at boot (`KAFKA_POSTS_TOPIC_PARTITIONS`, `KAFKA_USER_INTERACTED_TOPIC_PARTITIONS`) |
 
 Every call carries header `x-api-key`. `USERS_API_KEY` must equal the users service `API_KEY`; `CONTENT_API_KEY` must equal the content service `API_KEY`. No HTTP endpoint triggers a job. Detail: [Jobs and Users Contract](docs/reference/jobs-and-users-contract.md).
 
@@ -75,6 +75,7 @@ services/scheduler/
 │   ├── platform/runner    the one execution seam (timeout, span, logs, metrics)
 │   ├── platform/usersclient  outbound seam to users (plain JSON POST)
 │   ├── platform/contentclient  outbound seam to content (plain JSON POST)
+│   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted)
 │   ├── platform/observability  Telemetry seam; otel/ wired build, adapters/ providers
 │   └── config             typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
 ├── infra/                 compose/compose.yml, environments/ env templates

@@ -23,11 +23,15 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
+type fakePublisher struct{}
+
+func (*fakePublisher) Publish(context.Context, jobs.Message) error { return nil }
+
 func testRunner(url string) *runner.Runner {
 	params := jobs.Parameters{
 		SessionCleanupBatchLimit: 1000,
 		OutboxBatchLimit:         100,
-		OutboxClaimLease:         30 * time.Second,
+		OutboxClaimLease:         2 * time.Minute,
 	}
 	return runner.New(runner.Dependencies{
 		Clients: jobs.Clients{
@@ -41,6 +45,7 @@ func testRunner(url string) *runner.Runner {
 				APIKey:    "local-dev-api-key-16-chars",
 				Telemetry: observability.NullTelemetry{},
 			}),
+			Publisher: &fakePublisher{},
 		},
 		Registry:   jobs.NewRegistry(),
 		Params:     params,
@@ -100,6 +105,7 @@ func setDevEnv(t *testing.T, baseURL string) {
 	t.Setenv("USERS_API_KEY", "local-dev-api-key-16-chars")
 	t.Setenv("CONTENT_BASE_URL", baseURL)
 	t.Setenv("CONTENT_API_KEY", "local-dev-api-key-16-chars")
+	t.Setenv("KAFKA_BROKERS", "localhost:9092")
 }
 
 func TestLambdaHandlerRequiresJob(t *testing.T) {

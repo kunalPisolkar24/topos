@@ -63,6 +63,9 @@ func (r *Runner) Run(ctx context.Context, name string) (jobs.Result, error) {
 			zap.String("job", name),
 			zap.String("status", string(status)),
 			zap.Int64("duration_ms", elapsed.Milliseconds()),
+			zap.Int("claimed", result.Claimed),
+			zap.Int("published", result.Published),
+			zap.Int("failed", result.Failed),
 			zap.Error(err))
 	} else {
 		observability.FromContext(ctx, r.logger).Info("job completed",
@@ -70,7 +73,9 @@ func (r *Runner) Run(ctx context.Context, name string) (jobs.Result, error) {
 			zap.String("status", string(status)),
 			zap.Int64("duration_ms", elapsed.Milliseconds()),
 			zap.Int("deleted", result.Deleted),
-			zap.Int("claimed", result.Claimed))
+			zap.Int("claimed", result.Claimed),
+			zap.Int("published", result.Published),
+			zap.Int("failed", result.Failed))
 	}
 	r.obs.RecordJob(name, status, elapsed)
 	if err != nil {

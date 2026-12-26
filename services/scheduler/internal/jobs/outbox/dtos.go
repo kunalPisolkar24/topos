@@ -6,6 +6,15 @@ type claimRequest struct {
 	Limit        int    `json:"limit"`
 }
 
+type markPublishedRequest struct {
+	ClaimedBy string `json:"claimed_by"`
+}
+
+type markFailedRequest struct {
+	ClaimedBy string `json:"claimed_by"`
+	Error     string `json:"error"`
+}
+
 type claimResponse struct {
 	Events []claimedEvent `json:"events"`
 }

@@ -22,4 +22,5 @@ run:
 	@set -a; if [ -f infra/environments/.env ]; then . infra/environments/.env; fi; set +a; \
 	USERS_BASE_URL=`echo "$$USERS_BASE_URL" | sed 's/host\.docker\.internal/localhost/'`; \
 	CONTENT_BASE_URL=`echo "$$CONTENT_BASE_URL" | sed 's/host\.docker\.internal/localhost/'`; \
+	KAFKA_BROKERS=`echo "$$KAFKA_BROKERS" | sed 's/host\.docker\.internal/localhost/g'`; \
 	go run ./cmd/scheduler
