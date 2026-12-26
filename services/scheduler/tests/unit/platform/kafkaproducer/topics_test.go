@@ -16,7 +16,7 @@ import (
 
 func TestEnsureSuccessWithMismatchWarning(t *testing.T) {
 	core, logs := observer.New(zapcore.WarnLevel)
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		Logger:  zap.New(core),
 		CreateTopics: func(_ context.Context, configs []kafka.TopicConfig) (*kafka.CreateTopicsResponse, error) {
@@ -56,7 +56,7 @@ func TestEnsureSuccessWithMismatchWarning(t *testing.T) {
 }
 
 func TestEnsureCreateCallError(t *testing.T) {
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		CreateTopics: func(context.Context, []kafka.TopicConfig) (*kafka.CreateTopicsResponse, error) {
 			return nil, errors.New("dial refused")
@@ -71,7 +71,7 @@ func TestEnsureCreateCallError(t *testing.T) {
 }
 
 func TestEnsureTopicError(t *testing.T) {
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		CreateTopics: func(context.Context, []kafka.TopicConfig) (*kafka.CreateTopicsResponse, error) {
 			return &kafka.CreateTopicsResponse{Errors: map[string]error{
@@ -89,7 +89,7 @@ func TestEnsureTopicError(t *testing.T) {
 
 func TestEnsureMetadataFailureIsNonFatal(t *testing.T) {
 	core, logs := observer.New(zapcore.WarnLevel)
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		Logger:  zap.New(core),
 		CreateTopics: func(context.Context, []kafka.TopicConfig) (*kafka.CreateTopicsResponse, error) {

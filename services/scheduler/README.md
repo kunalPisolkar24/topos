@@ -26,7 +26,7 @@ Docker: `make docker-build && make docker-up` (distroless image, compose healthc
 | Name | Users call | Purpose |
 |---|---|---|
 | `session-cleanup` | `POST /api/v1/sessions/cleanup` (users) | delete expired and long-revoked sessions |
-| `outbox-relay` | `POST /api/v1/outbox/claim`, mark-published/mark-failed (content) + Kafka publish | claim a batch of pending outbox events, publish each to its topic (`posts`, `user-interacted`; key = aggregate id), then mark it published or failed. Topics are ensured at boot (`KAFKA_POSTS_TOPIC_PARTITIONS`, `KAFKA_USER_INTERACTED_TOPIC_PARTITIONS`) |
+| `outbox-relay` | `POST /api/v1/outbox/claim`, mark-published/mark-failed (content) + Kafka publish | claim a batch of pending outbox events, publish each to its topic (`posts`, `user-interacted`; key = aggregate id), then mark it published or failed. Topics are ensured at boot (`KAFKA_POSTS_TOPIC_PARTITIONS`, `KAFKA_USER_INTERACTED_TOPIC_PARTITIONS`). Set `KAFKA_AUTH=iam` for MSK SASL-IAM brokers (mechanism wiring lands in a follow-up; `plain` is the local/Redpanda/Floci mode) |
 
 Every call carries header `x-api-key`. `USERS_API_KEY` must equal the users service `API_KEY`; `CONTENT_API_KEY` must equal the content service `API_KEY`. No HTTP endpoint triggers a job. Detail: [Jobs and Users Contract](docs/reference/jobs-and-users-contract.md).
 

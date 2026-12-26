@@ -58,10 +58,14 @@ type kafkaAdmin struct {
 	logger       *zap.Logger
 	createTopics TopicCreator
 	metadata     TopicMetadata
+	transport    *kafka.Transport
 }
 
 func (a *kafkaAdmin) Ensure(ctx context.Context, topics []TopicSpec) error {
 	client := kafka.Client{Addr: kafka.TCP(a.brokers...), Timeout: ensureTimeout}
+	if a.transport != nil {
+		client.Transport = a.transport
+	}
 
 	createTopics := a.createTopics
 	if createTopics == nil {

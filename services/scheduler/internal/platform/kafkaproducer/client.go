@@ -22,10 +22,14 @@ type Client struct {
 	ensured   bool
 }
 
-func New(deps Dependencies) *Client {
+func New(deps Dependencies) (*Client, error) {
+	transport, err := buildTransport(deps.Auth, deps.SASLMechanism)
+	if err != nil {
+		return nil, err
+	}
 	writer := deps.Writer
 	if writer == nil {
-		writer = &kafka.Writer{
+		realWriter := &kafka.Writer{
 			Addr:         kafka.TCP(deps.Brokers...),
 			Balancer:     &kafka.Hash{},
 			MaxAttempts:  writerMaxAttempts,
@@ -36,6 +40,10 @@ func New(deps Dependencies) *Client {
 			RequiredAcks: kafka.RequireAll,
 			Compression:  compress.Gzip,
 		}
+		if transport != nil {
+			realWriter.Transport = transport
+		}
+		writer = realWriter
 	}
 	admin := deps.Admin
 	if admin == nil {
@@ -44,6 +52,7 @@ func New(deps Dependencies) *Client {
 			logger:       deps.Logger,
 			createTopics: deps.CreateTopics,
 			metadata:     deps.TopicMetadata,
+			transport:    transport,
 		}
 	}
 	return &Client{
@@ -51,7 +60,7 @@ func New(deps Dependencies) *Client {
 		admin:     admin,
 		topics:    topicSpecs(deps.PostsPartitions, deps.UserInteractedPartitions),
 		telemetry: deps.Telemetry,
-	}
+	}, nil
 }
 
 func (c *Client) Publish(ctx context.Context, msg contracts.Message) error {

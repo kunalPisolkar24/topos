@@ -39,13 +39,17 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 		APIKey:    cfg.ContentAPIKey,
 		Telemetry: obs,
 	})
-	producer := kafkaproducer.New(kafkaproducer.Dependencies{
+	producer, err := kafkaproducer.New(kafkaproducer.Dependencies{
 		Brokers:                  cfg.KafkaBrokers,
 		PostsPartitions:          cfg.KafkaPostsPartitions,
 		UserInteractedPartitions: cfg.KafkaUserInteractedPartitions,
 		Telemetry:                obs,
 		Logger:                   logger,
+		Auth:                     kafkaproducer.Auth(cfg.KafkaAuth),
 	})
+	if err != nil {
+		return nil, fmt.Errorf("boot: kafka producer: %w", err)
+	}
 	if lifecycle != nil {
 		lifecycle.Add("kafka producer close", kafkaBudget, func(context.Context) error {
 			return producer.Close()

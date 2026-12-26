@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/segmentio/kafka-go"
+	"github.com/segmentio/kafka-go/sasl"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer"
@@ -67,6 +68,27 @@ func (f *fakeTelemetry) RecordDownstream(procedure string, code observability.Do
 func (f *fakeTelemetry) Flush(context.Context) error    { return nil }
 func (f *fakeTelemetry) Shutdown(context.Context) error { return nil }
 
+func newTestClient(t *testing.T, deps kafkaproducer.Dependencies) *kafkaproducer.Client {
+	t.Helper()
+	client, err := kafkaproducer.New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+type fakeMechanism struct{}
+
+func (fakeMechanism) Name() string { return "AWS" }
+
+func (fakeMechanism) Start(context.Context) (sasl.StateMachine, []byte, error) {
+	return fakeStateMachine{}, []byte("signed-token"), nil
+}
+
+type fakeStateMachine struct{}
+
+func (fakeStateMachine) Next(context.Context, []byte) (bool, []byte, error) { return true, nil, nil }
+
 func sampleMessage() contracts.Message {
 	return contracts.Message{
 		Topic: "posts",
@@ -83,7 +105,7 @@ func TestPublishTranslatesMessageAndEnsuresOnce(t *testing.T) {
 	writer := &fakeWriter{}
 	admin := &fakeAdmin{}
 	telemetry := &fakeTelemetry{}
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers:                  []string{"localhost:9092"},
 		PostsPartitions:          2,
 		UserInteractedPartitions: 4,
@@ -136,7 +158,7 @@ func TestPublishTranslatesMessageAndEnsuresOnce(t *testing.T) {
 func TestPublishDefaultsPartitionsAndTombstone(t *testing.T) {
 	writer := &fakeWriter{}
 	admin := &fakeAdmin{}
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		Writer:  writer,
 		Admin:   admin,
@@ -164,7 +186,7 @@ func TestPublishDefaultsPartitionsAndTombstone(t *testing.T) {
 func TestEnsureFailureRetriesOnNextPublish(t *testing.T) {
 	writer := &fakeWriter{}
 	admin := &fakeAdmin{errs: []error{errors.New("broker down")}}
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		Writer:  writer,
 		Admin:   admin,
@@ -187,7 +209,7 @@ func TestEnsureFailureRetriesOnNextPublish(t *testing.T) {
 func TestPublishWriterErrorPropagates(t *testing.T) {
 	writer := &fakeWriter{err: errors.New("not leader")}
 	telemetry := &fakeTelemetry{}
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers:   []string{"localhost:9092"},
 		Writer:    writer,
 		Admin:     &fakeAdmin{},
@@ -205,7 +227,7 @@ func TestPublishWriterErrorPropagates(t *testing.T) {
 
 func TestCloseDelegatesToWriter(t *testing.T) {
 	writer := &fakeWriter{}
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"localhost:9092"},
 		Writer:  writer,
 		Admin:   &fakeAdmin{},
@@ -218,8 +240,58 @@ func TestCloseDelegatesToWriter(t *testing.T) {
 	}
 }
 
+func TestNewIAMWithoutMechanismFails(t *testing.T) {
+	client, err := kafkaproducer.New(kafkaproducer.Dependencies{
+		Brokers: []string{"localhost:9092"},
+		Auth:    kafkaproducer.AuthIAM,
+	})
+	if err == nil || client != nil {
+		t.Fatalf("iam without mechanism must fail: client=%v err=%v", client, err)
+	}
+}
+
+func TestNewUnsupportedAuthFails(t *testing.T) {
+	if _, err := kafkaproducer.New(kafkaproducer.Dependencies{
+		Brokers: []string{"localhost:9092"},
+		Auth:    kafkaproducer.Auth("oauth"),
+	}); err == nil {
+		t.Fatal("unsupported auth mode must fail")
+	}
+}
+
+func TestNewIAMWithMechanismPublishes(t *testing.T) {
+	writer := &fakeWriter{}
+	client := newTestClient(t, kafkaproducer.Dependencies{
+		Brokers:       []string{"localhost:9092"},
+		Auth:          kafkaproducer.AuthIAM,
+		SASLMechanism: fakeMechanism{},
+		Writer:        writer,
+		Admin:         &fakeAdmin{},
+	})
+	defer client.Close()
+
+	if err := client.Publish(context.Background(), sampleMessage()); err != nil {
+		t.Fatal(err)
+	}
+	if len(writer.messages) != 1 {
+		t.Fatalf("written messages = %d, want 1", len(writer.messages))
+	}
+}
+
+func TestRealWriterUnreachableBrokerReturnsError(t *testing.T) {
+	client := newTestClient(t, kafkaproducer.Dependencies{
+		Brokers: []string{"127.0.0.1:1"},
+		Admin:   &fakeAdmin{},
+	})
+	defer client.Close()
+
+	if err := client.Publish(context.Background(), sampleMessage()); err == nil {
+		t.Fatal("expected dial error from the real writer, not a panic or success")
+	}
+}
+
 func TestRealAdminUnreachableBroker(t *testing.T) {
-	client := kafkaproducer.New(kafkaproducer.Dependencies{
+	client := newTestClient(t, kafkaproducer.Dependencies{
 		Brokers: []string{"127.0.0.1:1"},
 	})
 	if err := client.EnsureTopics(context.Background()); err == nil {

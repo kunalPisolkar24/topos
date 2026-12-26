@@ -11,6 +11,9 @@ const (
 	defaultOutboxClaimLease         = 2 * time.Minute
 	defaultPostsPartitions          = 2
 	defaultUserInteractedPartitions = 4
+	defaultKafkaAuth                = "plain"
+	kafkaAuthPlain                  = "plain"
+	kafkaAuthIAM                    = "iam"
 	maxBatchLimit                   = 10000
 	minCredentialChars              = 16
 	defaultOTelName                 = "scheduler"

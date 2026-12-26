@@ -23,6 +23,7 @@ type Config struct {
 	KafkaBrokers                  []string
 	KafkaPostsPartitions          int
 	KafkaUserInteractedPartitions int
+	KafkaAuth                     string
 	SessionCleanupSpec            string
 	OutboxRelaySpec               string
 	OTelEndpoint                  string
@@ -43,6 +44,7 @@ func Resolve(source Source) (Config, error) {
 		OutboxClaimLease:              defaultOutboxClaimLease,
 		KafkaPostsPartitions:          defaultPostsPartitions,
 		KafkaUserInteractedPartitions: defaultUserInteractedPartitions,
+		KafkaAuth:                     defaultKafkaAuth,
 		OTelName:                      defaultOTelName,
 		OTelVersion:                   defaultOTelVersion,
 		OTelSampleRatio:               defaultSampleRatio,
@@ -83,6 +85,15 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	cfg.KafkaBrokers = brokers
+	if raw, ok := source.Get("KAFKA_AUTH"); ok {
+		auth := strings.ToLower(strings.TrimSpace(raw))
+		if auth != "" {
+			if auth != kafkaAuthPlain && auth != kafkaAuthIAM {
+				return Config{}, fmt.Errorf("config: KAFKA_AUTH must be %q or %q; got %q", kafkaAuthPlain, kafkaAuthIAM, raw)
+			}
+			cfg.KafkaAuth = auth
+		}
+	}
 	if err := resolveDuration(source, "JOB_TIMEOUT", &cfg.JobTimeout); err != nil {
 		return Config{}, err
 	}

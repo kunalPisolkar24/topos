@@ -51,6 +51,9 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.KafkaPostsPartitions != 2 || cfg.KafkaUserInteractedPartitions != 4 {
 		t.Fatalf("unexpected kafka partitions: %d/%d", cfg.KafkaPostsPartitions, cfg.KafkaUserInteractedPartitions)
 	}
+	if cfg.KafkaAuth != "plain" {
+		t.Fatalf("unexpected kafka auth default: %q", cfg.KafkaAuth)
+	}
 	if cfg.OTelName != "scheduler" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected telemetry defaults: %+v", cfg)
 	}
@@ -99,6 +102,7 @@ func TestResolveRejectsBadMandatoryValues(t *testing.T) {
 		"bad log level":         validWith("LOG_LEVEL", "verbose"),
 		"missing kafka brokers": {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "local-dev-api-key-16-chars", "CONTENT_BASE_URL": "http://localhost:8091", "CONTENT_API_KEY": "local-dev-api-key-16-chars"},
 		"blank kafka brokers":   validWith("KAFKA_BROKERS", " , ,"),
+		"bad kafka auth":        validWith("KAFKA_AUTH", "oauth"),
 	}
 	for name, input := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -130,6 +134,7 @@ func TestResolveCustomValues(t *testing.T) {
 	input["KAFKA_BROKERS"] = " kafka-1:9092, kafka-2:9092 ,"
 	input["KAFKA_POSTS_TOPIC_PARTITIONS"] = "6"
 	input["KAFKA_USER_INTERACTED_TOPIC_PARTITIONS"] = "12"
+	input["KAFKA_AUTH"] = " IAM "
 	input["SESSION_CLEANUP_SPEC"] = " 0 * * * * "
 	input["OUTBOX_RELAY_SPEC"] = " @every 10s "
 	input["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318"
@@ -156,6 +161,9 @@ func TestResolveCustomValues(t *testing.T) {
 	}
 	if cfg.KafkaPostsPartitions != 6 || cfg.KafkaUserInteractedPartitions != 12 {
 		t.Fatalf("unexpected kafka partitions: %d/%d", cfg.KafkaPostsPartitions, cfg.KafkaUserInteractedPartitions)
+	}
+	if cfg.KafkaAuth != "iam" {
+		t.Fatalf("unexpected kafka auth: %q", cfg.KafkaAuth)
 	}
 	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" {
 		t.Fatalf("unexpected specs: %+v", cfg)
