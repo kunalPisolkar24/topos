@@ -1,10 +1,6 @@
-// Package router wires the dev probe surface onto the gin engine.
 package router
 
 import (
-	"time"
-
-	"github.com/gin-contrib/zap"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
@@ -12,22 +8,18 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 )
 
-// New builds the dev HTTP engine; scheduled work never enters through it.
-func New(obs observability.Telemetry, logger *zap.Logger) *gin.Engine {
-	gin.SetMode(gin.ReleaseMode)
+func New(deps Dependencies) *gin.Engine {
+	logger := deps.Logger
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	r := gin.New()
-	observability.Wire(obs, r)
-	r.Use(ginzap.GinzapWithConfig(logger, &ginzap.Config{
-		TimeFormat: time.RFC3339,
-		UTC:        true,
-		SkipPaths:  []string{"/api/v1/health", "/api/v1/ready"},
-	}), ginzap.RecoveryWithZap(logger, true))
+	telemetry := deps.Telemetry
+	if telemetry == nil {
+		telemetry = observability.NullTelemetry{}
+	}
 
-	v1 := r.Group("/api/v1")
-	v1.GET("/health", probes.Health)
-	v1.GET("/ready", probes.Ready)
+	r := newEngine(logger, telemetry)
+	r.GET(healthPath, probes.Health)
+	r.GET(readyPath, probes.Ready)
 	return r
 }

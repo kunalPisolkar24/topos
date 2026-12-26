@@ -42,7 +42,7 @@ func Run() error {
 	}
 	defer scheduler.Stop()
 
-	srv := NewHTTPServer(cfg, router.New(core.Obs, core.Logger))
+	srv := NewHTTPServer(cfg, router.New(router.Dependencies{Telemetry: core.Obs, Logger: core.Logger}))
 	if err := server.Run(srv, cfg.DrainTimeout, early); err != nil {
 		return fmt.Errorf("server exited: %w", err)
 	}
