@@ -14,9 +14,9 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/content"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/users"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
 func params() jobs.Parameters {
@@ -106,10 +106,10 @@ func (s *outboxServer) callsWith(suffix string) []recordedCall {
 
 func clientsFor(url string, pub jobs.Publisher) jobs.Clients {
 	return jobs.Clients{
-		Users: usersclient.New(usersclient.Dependencies{
+		Users: users.New(users.Dependencies{
 			BaseURL: url, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{},
 		}),
-		Content: contentclient.New(contentclient.Dependencies{
+		Content: content.New(content.Dependencies{
 			BaseURL: url, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{},
 		}),
 		Publisher: pub,

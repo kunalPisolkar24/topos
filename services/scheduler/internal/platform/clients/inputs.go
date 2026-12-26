@@ -1,4 +1,4 @@
-package contentclient
+package clients
 
 import "github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 

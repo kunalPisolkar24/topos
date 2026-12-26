@@ -17,10 +17,10 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/app/boot"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/content"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/users"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
 type fakePublisher struct{}
@@ -35,12 +35,12 @@ func testRunner(url string) *runner.Runner {
 	}
 	return runner.New(runner.Dependencies{
 		Clients: jobs.Clients{
-			Users: usersclient.New(usersclient.Dependencies{
+			Users: users.New(users.Dependencies{
 				BaseURL:   url,
 				APIKey:    "local-dev-api-key-16-chars",
 				Telemetry: observability.NullTelemetry{},
 			}),
-			Content: contentclient.New(contentclient.Dependencies{
+			Content: content.New(content.Dependencies{
 				BaseURL:   url,
 				APIKey:    "local-dev-api-key-16-chars",
 				Telemetry: observability.NullTelemetry{},

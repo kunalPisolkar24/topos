@@ -10,13 +10,13 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/content"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/users"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer/mskauth"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability/otel"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
-	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/usersclient"
 )
 
 type Core struct {
@@ -30,12 +30,12 @@ func newCore(ctx context.Context, cfg config.Config, lifecycle *Lifecycle) (*Cor
 	if err != nil {
 		return nil, fmt.Errorf("boot: observability: %w", err)
 	}
-	usersClient := usersclient.New(usersclient.Dependencies{
+	usersClient := users.New(users.Dependencies{
 		BaseURL:   cfg.UsersBaseURL,
 		APIKey:    cfg.UsersAPIKey,
 		Telemetry: obs,
 	})
-	contentClient := contentclient.New(contentclient.Dependencies{
+	contentClient := content.New(content.Dependencies{
 		BaseURL:   cfg.ContentBaseURL,
 		APIKey:    cfg.ContentAPIKey,
 		Telemetry: obs,

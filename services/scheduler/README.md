@@ -50,7 +50,7 @@ Every call carries header `x-api-key`. `USERS_API_KEY` must equal the users serv
 graph LR
     START(["start: cron tick or Lambda event"]) --> RUN["runner: lookup job,<br/>apply its timeout, open the span"]
     RUN --> JOB["job: build one request"]
-    JOB --> POST["usersclient: POST JSON<br/>+ x-api-key"]
+    JOB --> POST["clients/users: POST JSON<br/>+ x-api-key"]
     POST --> OUT{"users answers?"}
     OUT -->|"2xx + counters"| OK["log job completed,<br/>record success"]
     OUT -->|"error"| FAIL["log job failed,<br/>record failure"]
@@ -73,8 +73,7 @@ services/scheduler/
 │   ├── handlers/probes    /api/v1/health, /api/v1/ready (static 200s)
 │   ├── jobs               registry, contracts; sessions/ and outbox/ job packages
 │   ├── platform/runner    the one execution seam (timeout, span, logs, metrics)
-│   ├── platform/usersclient  outbound seam to users (plain JSON POST)
-│   ├── platform/contentclient  outbound seam to content (plain JSON POST)
+│   ├── platform/clients    outbound seams to users/content (plain JSON POST); content/ and users/ extend the core client, utils/ helpers
 │   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted)
 │   ├── platform/observability  Telemetry seam; otel/ wired build, adapters/ providers
 │   └── config             typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
