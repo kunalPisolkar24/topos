@@ -12,6 +12,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/contentclient"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer/mskauth"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability/otel"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/runner"
@@ -39,14 +40,22 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 		APIKey:    cfg.ContentAPIKey,
 		Telemetry: obs,
 	})
-	producer, err := kafkaproducer.New(kafkaproducer.Dependencies{
+	producerDeps := kafkaproducer.Dependencies{
 		Brokers:                  cfg.KafkaBrokers,
 		PostsPartitions:          cfg.KafkaPostsPartitions,
 		UserInteractedPartitions: cfg.KafkaUserInteractedPartitions,
 		Telemetry:                obs,
 		Logger:                   logger,
 		Auth:                     kafkaproducer.Auth(cfg.KafkaAuth),
-	})
+	}
+	if producerDeps.Auth == kafkaproducer.AuthIAM {
+		mechanism, err := mskauth.New(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("boot: kafka sasl mechanism: %w", err)
+		}
+		producerDeps.SASLMechanism = mechanism
+	}
+	producer, err := kafkaproducer.New(producerDeps)
 	if err != nil {
 		return nil, fmt.Errorf("boot: kafka producer: %w", err)
 	}

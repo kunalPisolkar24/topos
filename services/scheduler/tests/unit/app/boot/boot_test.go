@@ -137,6 +137,28 @@ func TestLambdaHandlerRunsKnownJob(t *testing.T) {
 	}
 }
 
+func TestLambdaHandlerRunsKnownJobWithIAMAuth(t *testing.T) {
+	var hits int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		_, _ = io.WriteString(w, `{"deleted":1}`)
+	}))
+	defer server.Close()
+	setDevEnv(t, server.URL)
+	t.Setenv("KAFKA_AUTH", "iam")
+	t.Setenv("AWS_REGION", "ap-southeast-2")
+	t.Setenv("AWS_ACCESS_KEY_ID", "test")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
+
+	handler := boot.LambdaHandler()
+	if err := handler(context.Background(), boot.Event{Job: jobs.SessionCleanupName}); err != nil {
+		t.Fatal(err)
+	}
+	if hits != 1 {
+		t.Fatalf("expected one users call, got %d", hits)
+	}
+}
+
 func TestLambdaHandlerReportsBootFailure(t *testing.T) {
 	t.Setenv("ENV_TYPE", "unknown")
 	if err := boot.LambdaHandler()(context.Background(), boot.Event{Job: jobs.SessionCleanupName}); err == nil {
