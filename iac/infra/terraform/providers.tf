@@ -27,6 +27,8 @@ provider "aws" {
     rds         = local.effective_endpoint
     docdb       = local.effective_endpoint
     kafka       = local.effective_endpoint
+    iam         = local.effective_endpoint
+    sts         = local.effective_endpoint
   }
 
   default_tags {

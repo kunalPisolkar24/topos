@@ -50,6 +50,7 @@ services/ai/
 │   ├── api/                pure versioned routes (v1/routes)
 │   ├── middlewares/        key guard and request telemetry
 │   ├── handlers/           probe controllers
+│   ├── llm/                Bedrock provider, prompts, output handling
 │   ├── config/             config planes, typed settings, factories
 │   └── observability/      OTel facade: traces, metrics, logs
 ├── infra/                  env files (environments/) and compose files

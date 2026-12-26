@@ -47,7 +47,7 @@ class RecommendMode(StrEnum):
 
 
 class SummaryRequest(BaseModel):
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=5000)
 
 
 class SummaryResponse(BaseModel):
@@ -55,8 +55,8 @@ class SummaryResponse(BaseModel):
 
 
 class TagsRequest(BaseModel):
-    title: str = Field(min_length=1)
-    body: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=5000)
 
 
 class TagsResponse(BaseModel):
@@ -64,13 +64,13 @@ class TagsResponse(BaseModel):
 
 
 class PostGenerationRequest(BaseModel):
-    prompt: str = Field(min_length=1)
+    prompt: str = Field(min_length=1, max_length=5000)
     audience: WritingAudience | None = None
     tone: WritingTone | None = None
     length: WritingLength | None = None
     structure: WritingStructure | None = None
-    keywords: str = ""
-    key_points: str = ""
+    keywords: str = Field(default="", max_length=500)
+    key_points: str = Field(default="", max_length=2000)
 
 
 class PostGenerationResponse(BaseModel):

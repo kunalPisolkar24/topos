@@ -186,3 +186,66 @@ def test_the_log_level_defaults_to_info() -> None:
 def test_an_unknown_log_level_fails_the_boot(seeded: str) -> None:
     with pytest.raises(ValidationError, match="LOG_LEVEL"):
         Settings.from_provider(StubProvider({"API_KEY": "a" * 20, "LOG_LEVEL": seeded}))
+
+
+def test_bedrock_defaults_need_no_seeding() -> None:
+    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20}))
+
+    assert settings.bedrock_model_id == "global.anthropic.claude-haiku-5-5"
+    assert settings.aws_region == "ap-south-1"
+    assert settings.aws_endpoint_url is None
+    assert settings.bedrock_timeout_seconds == 60
+
+
+def test_bedrock_values_trim_and_override() -> None:
+    settings = Settings.from_provider(
+        StubProvider({
+            "API_KEY": "a" * 20,
+            "BEDROCK_MODEL_ID": " global.anthropic.claude-haiku-5-5 ",
+            "AWS_REGION": " ap-southeast-2 ",
+            "AWS_ENDPOINT_URL": " http://localhost:4566 ",
+            "BEDROCK_TIMEOUT_SECONDS": "30",
+        })
+    )
+
+    assert settings.bedrock_model_id == "global.anthropic.claude-haiku-5-5"
+    assert settings.aws_region == "ap-southeast-2"
+    assert settings.aws_endpoint_url == "http://localhost:4566"
+    assert settings.bedrock_timeout_seconds == 30
+
+
+@pytest.mark.parametrize("seeded", ["", "   "])
+def test_a_blank_bedrock_model_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "BEDROCK_MODEL_ID": seeded})
+        )
+
+
+def test_a_blank_aws_region_fails_the_boot() -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(StubProvider({"API_KEY": "a" * 20, "AWS_REGION": " "}))
+
+
+def test_a_blank_endpoint_stays_unset() -> None:
+    settings = Settings.from_provider(
+        StubProvider({"API_KEY": "a" * 20, "AWS_ENDPOINT_URL": " "})
+    )
+
+    assert settings.aws_endpoint_url is None
+
+
+@pytest.mark.parametrize("seeded", ["localhost:4566", "ftp://x", "4566"])
+def test_a_non_http_endpoint_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="AWS_ENDPOINT_URL"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "AWS_ENDPOINT_URL": seeded})
+        )
+
+
+@pytest.mark.parametrize("seeded", ["0", "-5", "not-a-number"])
+def test_a_non_positive_bedrock_timeout_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "BEDROCK_TIMEOUT_SECONDS": seeded})
+        )

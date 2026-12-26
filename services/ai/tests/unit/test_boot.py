@@ -65,6 +65,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
         async with boot.lifespan(app):
             assert app.state.settings is resolved
             assert app.state.observability is obs
+            assert app.state.llm is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
 
@@ -142,3 +143,62 @@ def test_lifespan_does_not_flush_when_observability_never_starts(
                 pass
 
     asyncio.run(exercise())
+
+
+def test_lifespan_wires_the_llm_from_settings(
+    monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
+) -> None:
+    resolved = settings()
+    sentinel = object()
+    built_with: list[Settings] = []
+
+    def build(candidate: Settings) -> object:
+        built_with.append(candidate)
+        return sentinel
+
+    monkeypatch.setattr(boot, "resolve_settings", lambda flick: resolved)
+    monkeypatch.setattr(boot, "build_llm", build)
+    monkeypatch.setattr(boot, "build_observability_service", lambda *_: NullObservability())
+    app = FastAPI()
+
+    async def exercise() -> None:
+        async with boot.lifespan(app):
+            assert app.state.llm is sentinel
+
+    asyncio.run(exercise())
+    assert built_with == [resolved]
+
+
+def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: dict[str, Any] = {}
+
+    class FakeFactory:
+        def __init__(self, region: str, endpoint_url: str | None = None) -> None:
+            built["region"] = region
+            built["endpoint_url"] = endpoint_url
+
+        def create_client(self, service: str, *, config: Any = None) -> str:
+            built["service"] = service
+            built["config"] = config
+            return "client"
+
+    monkeypatch.setattr(wiring, "AWSClientFactory", FakeFactory)
+    monkeypatch.setattr(wiring, "BedrockLLM", lambda client, model_id: (client, model_id))
+    settings = Settings.model_validate(
+        {
+            "api_key": "a" * 20,
+            "bedrock_model_id": "global.anthropic.claude-haiku-5-5",
+            "aws_region": "ap-south-1",
+            "aws_endpoint_url": "http://localhost:4566",
+            "bedrock_timeout_seconds": 42,
+        }
+    )
+
+    assert wiring.build_llm(settings) == ("client", "global.anthropic.claude-haiku-5-5")
+    assert built["region"] == "ap-south-1"
+    assert built["endpoint_url"] == "http://localhost:4566"
+    assert built["service"] == "bedrock-runtime"
+    assert built["config"].read_timeout == 42
+    assert built["config"].retries["max_attempts"] == 3

@@ -92,3 +92,32 @@ def test_create_client_shares_the_region(monkeypatch: pytest.MonkeyPatch) -> Non
         ("ssm", {"region_name": "ap-southeast-2"}),
         ("secretsmanager", {"region_name": "ap-southeast-2"}),
     ]
+
+
+def test_create_client_passes_endpoint_and_config_when_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeBoto:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, dict[str, Any]]] = []
+
+        def client(self, service: str, **kwargs: Any) -> str:
+            self.calls.append((service, kwargs))
+            return f"client:{service}"
+
+    boto = FakeBoto()
+    monkeypatch.setitem(sys.modules, "boto3", boto)
+    factory = AWSClientFactory("ap-south-1", endpoint_url="http://localhost:4566")
+
+    factory.create_client("bedrock-runtime", config="cfg")
+
+    assert boto.calls == [
+        (
+            "bedrock-runtime",
+            {
+                "region_name": "ap-south-1",
+                "endpoint_url": "http://localhost:4566",
+                "config": "cfg",
+            },
+        )
+    ]

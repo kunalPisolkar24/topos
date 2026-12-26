@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from ..config import deployment_flick
 from ..observability import BuildObservabilityInput, build_observability_service
 from ..observability.logger import configure_logging
-from .wiring import resolve_settings
+from .wiring import build_llm, resolve_settings
 
 logger = structlog.get_logger(__name__)
 
@@ -25,12 +25,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     )
     obs = None
     try:
+        llm = build_llm(settings)
+        app.state.llm = llm
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
         app.state.observability = obs
         logger.info("config plane", plane=str(flick))
         logger.info("observability", realization=type(obs).__name__)
+        logger.info("llm", realization=type(llm).__name__, model=settings.bedrock_model_id)
         yield
     finally:
         if obs is not None:

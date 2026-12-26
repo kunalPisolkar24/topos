@@ -5,11 +5,35 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import api_router
+from app.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
 from app.observability import NullObservability
 
 _KEY = "unit-test-key-000001"
 _HEADERS = {"x-api-key": _KEY}
+
+_POST_BODY = "<p>intro</p><h2>One</h2><p>first</p><h2>Two</h2><p>second</p>"
+
+
+class StubLLM:
+    def __init__(self) -> None:
+        self._replies = {
+            SUMMARY_PROMPT: "stub summary",
+            TAGS_PROMPT: '["rust", "python"]',
+            POST_PROMPT: json.dumps(
+                {
+                    "title": "stub title",
+                    "body": _POST_BODY,
+                    "summary": "stub post summary",
+                    "tags": ["rust", "python"],
+                }
+            ),
+        }
+
+    def complete(
+        self, system: str, user: str, *, max_tokens: int, temperature: float
+    ) -> str:
+        return self._replies[system]
 
 
 def _app() -> FastAPI:
@@ -19,6 +43,7 @@ def _app() -> FastAPI:
     app.include_router(api_router)
     app.state.settings = SimpleNamespace(api_key=_KEY)
     app.state.observability = NullObservability()
+    app.state.llm = StubLLM()
     return app
 
 
@@ -34,7 +59,7 @@ def test_ai_paths_reject_missing_and_wrong_keys() -> None:
         assert wrong.status_code == 401
 
 
-def test_summary_and_tags_return_dummy_content() -> None:
+def test_summary_and_tags_return_model_content() -> None:
     with TestClient(_app()) as client:
         summary = client.post(
             "/api/v1/ai/summary", json={"text": "hello world"}, headers=_HEADERS
@@ -46,12 +71,12 @@ def test_summary_and_tags_return_dummy_content() -> None:
         )
 
     assert summary.status_code == 200
-    assert summary.json() == {"summary": "dummy summary"}
+    assert summary.json() == {"summary": "stub summary"}
     assert tags.status_code == 200
-    assert tags.json() == {"tags": ["dummy"]}
+    assert tags.json() == {"tags": ["rust", "python"]}
 
 
-def test_generate_post_returns_dummy_content() -> None:
+def test_generate_post_returns_model_content() -> None:
     with TestClient(_app()) as client:
         response = client.post(
             "/api/v1/ai/posts/generate",
@@ -61,10 +86,10 @@ def test_generate_post_returns_dummy_content() -> None:
 
     assert response.status_code == 200
     assert response.json() == {
-        "title": "dummy title",
-        "body": "dummy body",
-        "summary": "dummy summary",
-        "tags": ["dummy"],
+        "title": "stub title",
+        "body": _POST_BODY,
+        "summary": "stub post summary",
+        "tags": ["rust", "python"],
     }
 
 

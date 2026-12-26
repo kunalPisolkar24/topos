@@ -5,8 +5,9 @@ from ..errors import ConfigFetchError
 
 
 class AWSClientFactory:
-    def __init__(self, region: str) -> None:
+    def __init__(self, region: str, endpoint_url: str | None = None) -> None:
         self._region = region
+        self._endpoint_url = endpoint_url
 
     @classmethod
     def from_env(cls) -> "AWSClientFactory":
@@ -17,7 +18,12 @@ class AWSClientFactory:
             )
         return cls(region)
 
-    def create_client(self, service: str) -> Any:
+    def create_client(self, service: str, *, config: Any = None) -> Any:
         import boto3
 
-        return boto3.client(service, region_name=self._region)
+        kwargs: dict[str, Any] = {"region_name": self._region}
+        if self._endpoint_url:
+            kwargs["endpoint_url"] = self._endpoint_url
+        if config is not None:
+            kwargs["config"] = config
+        return boto3.client(service, **kwargs)

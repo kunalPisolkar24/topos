@@ -10,6 +10,9 @@ from pydantic import (
 
 from .constants import (
     API_KEY_MIN_LENGTH,
+    DEFAULT_AWS_REGION,
+    DEFAULT_BEDROCK_MODEL_ID,
+    DEFAULT_BEDROCK_TIMEOUT_SECONDS,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
     NEW_RELIC_LICENSE_KEY_MIN_LENGTH,
@@ -36,6 +39,34 @@ class Settings(BaseModel):
     otel_trace_sample_ratio: float = 1.0
 
     log_level: str = DEFAULT_LOG_LEVEL
+
+    bedrock_model_id: str = Field(default=DEFAULT_BEDROCK_MODEL_ID, min_length=1)
+    aws_region: str = Field(default=DEFAULT_AWS_REGION, min_length=1)
+    aws_endpoint_url: str | None = None
+    bedrock_timeout_seconds: float = Field(
+        default=DEFAULT_BEDROCK_TIMEOUT_SECONDS, gt=0
+    )
+
+    @field_validator("bedrock_model_id", "aws_region", mode="before")
+    @classmethod
+    def _trimmed_required_text(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise TypeError("value must be a non-empty string")
+        return value.strip()
+
+    @field_validator("aws_endpoint_url", mode="before")
+    @classmethod
+    def _optional_endpoint(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise TypeError("AWS_ENDPOINT_URL must be an http(s) URL")
+        trimmed = value.strip()
+        if not trimmed:
+            return None
+        if not trimmed.startswith(("http://", "https://")):
+            raise ValueError("AWS_ENDPOINT_URL must start with http:// or https://")
+        return trimmed
 
     @model_validator(mode="after")
     def _gate_observability(self) -> "Settings":
