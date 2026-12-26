@@ -51,6 +51,7 @@ type recordedCall struct {
 type outboxServer struct {
 	mu              sync.Mutex
 	eventsJSON      string
+	batches         []string
 	publishedStatus int
 	failedStatus    int
 	calls           []recordedCall
@@ -63,11 +64,16 @@ func (s *outboxServer) handler() http.Handler {
 		_ = json.Unmarshal(raw, &body)
 		s.mu.Lock()
 		s.calls = append(s.calls, recordedCall{Path: r.URL.Path, Body: body})
+		eventsJSON := s.eventsJSON
+		if r.URL.Path == "/api/v1/outbox/claim" && len(s.batches) > 0 {
+			eventsJSON = s.batches[0]
+			s.batches = s.batches[1:]
+		}
 		s.mu.Unlock()
 
 		switch {
 		case r.URL.Path == "/api/v1/outbox/claim":
-			_, _ = io.WriteString(w, s.eventsJSON)
+			_, _ = io.WriteString(w, eventsJSON)
 		case strings.HasSuffix(r.URL.Path, "/mark-published"):
 			if s.publishedStatus != 0 {
 				w.WriteHeader(s.publishedStatus)
@@ -368,6 +374,145 @@ func TestOutboxRelayInvalidEventMarksFailedWithoutPublish(t *testing.T) {
 				t.Fatalf("mark-failed calls = %d, want 1", len(failed))
 			}
 		})
+	}
+}
+
+func drainEvent(id string, seq int) string {
+	payload := `{"postId":"post-1","eventType":"post.created","title":"T","body":"B"}`
+	return `{"id":` + jsonString(id) + `,"type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":` + jsonNumber(seq) +
+		`,"payload":` + jsonString(payload) + `,"status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`
+}
+
+func jsonString(value string) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
+}
+
+func jsonNumber(value int) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
+}
+
+func batchOf(events ...string) string {
+	return `{"events":[` + strings.Join(events, ",") + `]}`
+}
+
+func paramsWithLimit(limit int) jobs.Parameters {
+	p := params()
+	p.OutboxBatchLimit = limit
+	return p
+}
+
+func TestOutboxRelayDrainsMultipleBatches(t *testing.T) {
+	content := &outboxServer{batches: []string{
+		batchOf(drainEvent("evt-1", 1), drainEvent("evt-2", 2)),
+		batchOf(drainEvent("evt-3", 3)),
+	}}
+	server := httptest.NewServer(content.handler())
+	defer server.Close()
+	pub := &fakePublisher{}
+
+	job := jobs.OutboxRelay{}
+	result, err := job.Run(context.Background(), clientsFor(server.URL, pub), paramsWithLimit(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Claimed != 3 || result.Published != 3 || result.Failed != 0 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if claims := content.callsWith("/api/v1/outbox/claim"); len(claims) != 2 {
+		t.Fatalf("claim calls = %d, want 2 (short batch stops the drain)", len(claims))
+	}
+}
+
+func TestOutboxRelayDrainsExactLimitThenEmpty(t *testing.T) {
+	content := &outboxServer{batches: []string{
+		batchOf(drainEvent("evt-1", 1), drainEvent("evt-2", 2)),
+		batchOf(drainEvent("evt-3", 3), drainEvent("evt-4", 4)),
+		`{"events":[]}`,
+	}}
+	server := httptest.NewServer(content.handler())
+	defer server.Close()
+	pub := &fakePublisher{}
+
+	job := jobs.OutboxRelay{}
+	result, err := job.Run(context.Background(), clientsFor(server.URL, pub), paramsWithLimit(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Claimed != 4 || result.Published != 4 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if claims := content.callsWith("/api/v1/outbox/claim"); len(claims) != 3 {
+		t.Fatalf("claim calls = %d, want 3 (exact-limit batches keep draining)", len(claims))
+	}
+}
+
+func TestOutboxRelayDrainFailureInLaterBatchStops(t *testing.T) {
+	content := &outboxServer{batches: []string{
+		batchOf(drainEvent("evt-1", 1), drainEvent("evt-2", 2)),
+		batchOf(drainEvent("evt-3", 3), drainEvent("evt-4", 4)),
+		batchOf(drainEvent("evt-5", 5)),
+	}}
+	server := httptest.NewServer(content.handler())
+	defer server.Close()
+	pub := &fakePublisher{failAt: 3, err: errors.New("kafka down")}
+
+	job := jobs.OutboxRelay{}
+	result, err := job.Run(context.Background(), clientsFor(server.URL, pub), paramsWithLimit(2))
+	if err == nil {
+		t.Fatal("expected publish error")
+	}
+	if result.Claimed != 4 || result.Published != 2 || result.Failed != 1 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if claims := content.callsWith("/api/v1/outbox/claim"); len(claims) != 2 {
+		t.Fatalf("claim calls = %d, want 2 (no claim after failure)", len(claims))
+	}
+}
+
+type cancelAfterMarkPoster struct {
+	inner contracts.Poster
+	after func(path string)
+}
+
+func (p cancelAfterMarkPoster) Post(ctx context.Context, path string, body any) ([]byte, error) {
+	raw, err := p.inner.Post(ctx, path, body)
+	if err == nil && p.after != nil {
+		p.after(path)
+	}
+	return raw, err
+}
+
+func TestOutboxRelayDrainStopsCleanlyOnContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	content := &outboxServer{batches: []string{
+		batchOf(drainEvent("evt-1", 1), drainEvent("evt-2", 2)),
+		batchOf(drainEvent("evt-3", 3), drainEvent("evt-4", 4)),
+	}}
+	server := httptest.NewServer(content.handler())
+	defer server.Close()
+	pub := &fakePublisher{}
+	clients := clientsFor(server.URL, pub)
+	clients.Content = cancelAfterMarkPoster{
+		inner: clients.Content,
+		after: func(path string) {
+			if strings.Contains(path, "/evt-2/mark-published") {
+				cancel()
+			}
+		},
+	}
+
+	job := jobs.OutboxRelay{}
+	result, err := job.Run(ctx, clients, paramsWithLimit(2))
+	if err != nil {
+		t.Fatalf("context cancel between batches must stop cleanly: %v", err)
+	}
+	if result.Claimed != 2 || result.Published != 2 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if claims := content.callsWith("/api/v1/outbox/claim"); len(claims) != 1 {
+		t.Fatalf("claim calls = %d, want 1", len(claims))
 	}
 }
 

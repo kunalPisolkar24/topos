@@ -27,44 +27,61 @@ func (OutboxRelay) Run(ctx context.Context, clients contracts.Clients, params co
 		Limit:        params.OutboxBatchLimit,
 	}
 
-	raw, err := clients.Content.Post(ctx, outboxClaimPath, request)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	var response claimResponse
-	if err := json.Unmarshal(raw, &response); err != nil {
-		return contracts.Result{}, fmt.Errorf("content: decode %s response: %w", outboxClaimPath, err)
-	}
+	var result contracts.Result
+	for {
+		raw, err := clients.Content.Post(ctx, outboxClaimPath, request)
+		if err != nil {
+			return result, err
+		}
+		var response claimResponse
+		if err := json.Unmarshal(raw, &response); err != nil {
+			return result, fmt.Errorf("content: decode %s response: %w", outboxClaimPath, err)
+		}
+		if len(response.Events) == 0 {
+			return result, nil
+		}
+		result.Claimed += len(response.Events)
+		if clients.Publisher == nil {
+			return result, fmt.Errorf("outbox: kafka publisher not configured")
+		}
 
-	result := contracts.Result{Claimed: len(response.Events)}
-	if len(response.Events) == 0 {
-		return result, nil
+		published, failed, err := publishBatch(ctx, clients, response.Events, claimedBy)
+		result.Published += published
+		result.Failed += failed
+		if err != nil {
+			return result, err
+		}
+		if params.OutboxBatchLimit <= 0 || len(response.Events) < params.OutboxBatchLimit {
+			return result, nil
+		}
+		if ctx.Err() != nil {
+			return result, nil
+		}
 	}
-	if clients.Publisher == nil {
-		return result, fmt.Errorf("outbox: kafka publisher not configured")
-	}
+}
 
-	for _, event := range response.Events {
+func publishBatch(ctx context.Context, clients contracts.Clients, events []claimedEvent, claimedBy string) (int, int, error) {
+	published := 0
+	for _, event := range events {
 		msg, cause := toMessage(event)
 		if cause == nil {
 			cause = clients.Publisher.Publish(ctx, msg)
 		}
 		if cause != nil {
 			if markErr := markFailed(ctx, clients.Content, event.ID, claimedBy, cause); markErr != nil {
-				return result, errors.Join(
+				return published, 0, errors.Join(
 					fmt.Errorf("outbox: publish event %s: %w", event.ID, cause),
 					fmt.Errorf("outbox: mark event %s failed: %w", event.ID, markErr),
 				)
 			}
-			result.Failed++
-			return result, fmt.Errorf("outbox: publish event %s: %w", event.ID, cause)
+			return published, 1, fmt.Errorf("outbox: publish event %s: %w", event.ID, cause)
 		}
 		if err := markPublished(ctx, clients.Content, event.ID, claimedBy); err != nil {
-			return result, fmt.Errorf("outbox: mark event %s published: %w", event.ID, err)
+			return published, 0, fmt.Errorf("outbox: mark event %s published: %w", event.ID, err)
 		}
-		result.Published++
+		published++
 	}
-	return result, nil
+	return published, 0, nil
 }
 
 func runClaimedBy() string {
