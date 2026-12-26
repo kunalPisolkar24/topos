@@ -1,0 +1,8 @@
+"""Admission bounds and container signatures, single-sourced."""
+
+DEFAULT_UPLOAD_LIMIT_BYTES = 3 * 1024 * 1024
+DEFAULT_MAX_PDF_PAGES = 1_000
+DEFAULT_DOCX_MAX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024
+
+PDF_SIGNATURE = b"%PDF-"
+ZIP_LOCAL_FILE_HEADER = b"PK\x03\x04"

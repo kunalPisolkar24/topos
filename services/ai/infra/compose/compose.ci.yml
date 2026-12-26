@@ -1,0 +1,4 @@
+services:
+  document-parser:
+    image: kunalpisolkar/detect-ai-file-processor:ci
+    pull_policy: never
