@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/utils"
 )
 
 type OutboxRelay struct{}
@@ -34,8 +34,8 @@ func (OutboxRelay) Run(ctx context.Context, clients contracts.Clients, params co
 			return result, err
 		}
 		var response claimResponse
-		if err := json.Unmarshal(raw, &response); err != nil {
-			return result, fmt.Errorf("content: decode %s response: %w", outboxClaimPath, err)
+		if err := utils.DecodeResponse(raw, "content", outboxClaimPath, &response); err != nil {
+			return result, err
 		}
 		if len(response.Events) == 0 {
 			return result, nil
@@ -115,30 +115,25 @@ func toMessage(event claimedEvent) (contracts.Message, error) {
 		Key:   []byte(event.Key),
 		Value: value,
 		Headers: []contracts.Header{
-			{Key: "outbox_id", Value: []byte(event.ID)},
-			{Key: "event_type", Value: []byte(event.Type)},
-			{Key: "aggregate_id", Value: []byte(event.AggregateID)},
-			{Key: "seq", Value: []byte(strconv.FormatInt(event.Seq, 10))},
+			utils.Header("outbox_id", event.ID),
+			utils.Header("event_type", event.Type),
+			utils.Header("aggregate_id", event.AggregateID),
+			utils.Header("seq", strconv.FormatInt(event.Seq, 10)),
 		},
 	}, nil
 }
 
 func markPublished(ctx context.Context, content contracts.Poster, id string, claimedBy string) error {
-	path := fmt.Sprintf(markPublishedPath, url.PathEscape(id))
-	_, err := content.Post(ctx, path, markPublishedRequest{ClaimedBy: claimedBy})
-	return err
+	return postMark(ctx, content, markPublishedPath, id, markPublishedRequest{ClaimedBy: claimedBy})
 }
 
 func markFailed(ctx context.Context, content contracts.Poster, id string, claimedBy string, cause error) error {
-	path := fmt.Sprintf(markFailedPath, url.PathEscape(id))
-	_, err := content.Post(ctx, path, markFailedRequest{ClaimedBy: claimedBy, Error: lastError(cause)})
-	return err
+	request := markFailedRequest{ClaimedBy: claimedBy, Error: utils.TruncateRunes(cause.Error(), maxLastErrorChars)}
+	return postMark(ctx, content, markFailedPath, id, request)
 }
 
-func lastError(cause error) string {
-	text := cause.Error()
-	if runes := []rune(text); len(runes) > maxLastErrorChars {
-		return string(runes[:maxLastErrorChars])
-	}
-	return text
+func postMark(ctx context.Context, content contracts.Poster, pathFormat string, id string, body any) error {
+	path := fmt.Sprintf(pathFormat, url.PathEscape(id))
+	_, err := content.Post(ctx, path, body)
+	return err
 }

@@ -2,10 +2,9 @@ package sessions
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/utils"
 )
 
 type SessionCleanup struct{}
@@ -20,8 +19,8 @@ func (SessionCleanup) Run(ctx context.Context, clients contracts.Clients, params
 		return contracts.Result{}, err
 	}
 	var response cleanupResponse
-	if err := json.Unmarshal(raw, &response); err != nil {
-		return contracts.Result{}, fmt.Errorf("users: decode %s response: %w", sessionCleanupPath, err)
+	if err := utils.DecodeResponse(raw, "users", sessionCleanupPath, &response); err != nil {
+		return contracts.Result{}, err
 	}
 	return contracts.Result{Deleted: response.Deleted}, nil
 }

@@ -71,7 +71,7 @@ services/scheduler/
 │   ├── app/server         HTTP server, SIGINT/SIGTERM drain
 │   ├── router             gin engine, probe routes only
 │   ├── handlers/probes    /api/v1/health, /api/v1/ready (static 200s)
-│   ├── jobs               registry, contracts; sessions/ and outbox/ job packages
+│   ├── jobs               registry, contracts; sessions/ and outbox/ job packages, utils/ helpers
 │   ├── platform/runner    the one execution seam (timeout, span, logs, metrics)
 │   ├── platform/clients    outbound seams to users/content (plain JSON POST); content/ and users/ extend the core client, utils/ helpers
 │   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted); utils/ helpers
