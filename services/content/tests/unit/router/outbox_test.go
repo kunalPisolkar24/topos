@@ -21,6 +21,7 @@ type fakeOutboxRepo struct {
 	publishedID string
 	publishedBy string
 	replayID    string
+	deadInput   eventsrepo.DeadInput
 }
 
 var _ eventsrepo.EventRepository = (*fakeOutboxRepo)(nil)
@@ -66,6 +67,29 @@ func (f *fakeOutboxRepo) ResetForReplay(_ context.Context, id string) error {
 	return nil
 }
 
+func (f *fakeOutboxRepo) ListDead(_ context.Context, in eventsrepo.DeadInput) (eventsrepo.DeadPage, error) {
+	f.deadInput = in
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	return eventsrepo.DeadPage{
+		Events: []eventmodels.OutboxEvent{{
+			ID:            "evt-dead",
+			Type:          eventmodels.EventTypePostDeleted,
+			Topic:         eventmodels.TopicPosts,
+			Key:           "post-9",
+			AggregateID:   "post-9",
+			Seq:           4,
+			Status:        eventmodels.OutboxStatusDead,
+			Attempts:      eventmodels.MaxAttempts,
+			LastError:     "boom",
+			NextAttemptAt: now,
+			CreatedAt:     now,
+		}},
+		Total:  1,
+		Offset: in.Offset,
+		Limit:  in.Limit,
+	}, nil
+}
+
 func outboxServer(t *testing.T, repo *fakeOutboxRepo) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(router.New(router.Dependencies{
@@ -95,6 +119,27 @@ func postOutbox(t *testing.T, url, apiKey string, body any) (int, []byte) {
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out bytes.Buffer
+	if _, err := out.ReadFrom(resp.Body); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	return resp.StatusCode, out.Bytes()
+}
+
+func getOutbox(t *testing.T, url, apiKey string) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	if apiKey != "" {
+		req.Header.Set("x-api-key", apiKey)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("get: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var out bytes.Buffer
@@ -164,5 +209,44 @@ func TestOutboxReplayRoute(t *testing.T) {
 	}
 	if repo.replayID != "evt-9" {
 		t.Fatalf("replay id = %q, want evt-9", repo.replayID)
+	}
+}
+
+func TestOutboxDeadRoute(t *testing.T) {
+	repo := &fakeOutboxRepo{}
+	srv := outboxServer(t, repo)
+
+	status, raw := getOutbox(t, srv.URL+"/api/v1/outbox/dead?offset=5&limit=10", "")
+	if status != http.StatusUnauthorized {
+		t.Fatalf("no api key: status = %d, want 401: %s", status, raw)
+	}
+
+	status, raw = getOutbox(t, srv.URL+"/api/v1/outbox/dead?offset=5&limit=10", "wrong-key-0123456789abcd")
+	if status != http.StatusUnauthorized {
+		t.Fatalf("wrong api key: status = %d, want 401: %s", status, raw)
+	}
+
+	status, raw = getOutbox(t, srv.URL+"/api/v1/outbox/dead?offset=5&limit=10", testAPIKey)
+	if status != http.StatusOK {
+		t.Fatalf("dead status = %d, want 200: %s", status, raw)
+	}
+	if repo.deadInput.Offset != 5 || repo.deadInput.Limit != 10 {
+		t.Fatalf("dead input = %+v, want offset 5 limit 10", repo.deadInput)
+	}
+	var resp struct {
+		Events []struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"events"`
+		Total  int64 `json:"total"`
+		Offset int   `json:"offset"`
+		Limit  int   `json:"limit"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("decode dead: %v", err)
+	}
+	if resp.Total != 1 || resp.Offset != 5 || resp.Limit != 10 || len(resp.Events) != 1 ||
+		resp.Events[0].ID != "evt-dead" || resp.Events[0].Status != "DEAD" {
+		t.Fatalf("unexpected dead response: %s", raw)
 	}
 }

@@ -29,6 +29,7 @@ func New(deps Dependencies) *gin.Engine {
 	if deps.Events != nil {
 		outbox := outboxhandlers.NewREST(deps.Events)
 		internal := r.Group(apiPrefix, auth.NewAPIKeyMiddleware(deps.APIKey, telemetry))
+		internal.GET("/outbox/dead", outbox.Dead)
 		internal.POST("/outbox/claim", outbox.Claim)
 		internal.POST("/outbox/:id/mark-published", outbox.MarkPublished)
 		internal.POST("/outbox/:id/mark-failed", outbox.MarkFailed)

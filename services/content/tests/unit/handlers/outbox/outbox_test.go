@@ -31,6 +31,9 @@ type fakeEvents struct {
 	failedErr    error
 	replayID     string
 	replayErr    error
+	deadInput    eventsrepo.DeadInput
+	deadPage     eventsrepo.DeadPage
+	deadErr      error
 }
 
 var _ eventsrepo.EventRepository = (*fakeEvents)(nil)
@@ -71,10 +74,16 @@ func (f *fakeEvents) ResetForReplay(_ context.Context, id string) error {
 	return f.replayErr
 }
 
+func (f *fakeEvents) ListDead(_ context.Context, in eventsrepo.DeadInput) (eventsrepo.DeadPage, error) {
+	f.deadInput = in
+	return f.deadPage, f.deadErr
+}
+
 func newServer(t *testing.T, repo eventsrepo.EventRepository) *httptest.Server {
 	t.Helper()
 	rest := outboxhandlers.NewREST(repo)
 	r := gin.New()
+	r.GET("/api/v1/outbox/dead", rest.Dead)
 	r.POST("/api/v1/outbox/claim", rest.Claim)
 	r.POST("/api/v1/outbox/:id/mark-published", rest.MarkPublished)
 	r.POST("/api/v1/outbox/:id/mark-failed", rest.MarkFailed)
@@ -98,6 +107,20 @@ func postJSON(t *testing.T, url string, body any) (int, []byte) {
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("post: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out bytes.Buffer
+	if _, err := out.ReadFrom(resp.Body); err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	return resp.StatusCode, out.Bytes()
+}
+
+func getJSON(t *testing.T, url string) (int, []byte) {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatalf("get: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var out bytes.Buffer
@@ -328,6 +351,79 @@ func TestReplayMissingIsNotFound(t *testing.T) {
 	}
 }
 
+func TestDeadMapsEventsWithPagination(t *testing.T) {
+	dead := sampleEvent()
+	dead.Status = eventmodels.OutboxStatusDead
+	dead.Attempts = eventmodels.MaxAttempts
+	dead.LastError = "boom"
+	fake := &fakeEvents{deadPage: eventsrepo.DeadPage{
+		Events: []eventmodels.OutboxEvent{dead},
+		Total:  7,
+		Offset: 2,
+		Limit:  10,
+	}}
+	srv := newServer(t, fake)
+
+	status, raw := getJSON(t, srv.URL+"/api/v1/outbox/dead?offset=2&limit=10")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", status, raw)
+	}
+	if fake.deadInput.Offset != 2 || fake.deadInput.Limit != 10 {
+		t.Fatalf("unexpected dead input: %+v", fake.deadInput)
+	}
+	var resp struct {
+		Events []struct {
+			ID        string `json:"id"`
+			Status    string `json:"status"`
+			LastError string `json:"last_error"`
+			Attempts  int    `json:"attempts"`
+		} `json:"events"`
+		Total  int64 `json:"total"`
+		Offset int   `json:"offset"`
+		Limit  int   `json:"limit"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Total != 7 || resp.Offset != 2 || resp.Limit != 10 || len(resp.Events) != 1 {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+	got := resp.Events[0]
+	if got.ID != "evt-1" || got.Status != "DEAD" || got.LastError != "boom" || got.Attempts != eventmodels.MaxAttempts {
+		t.Fatalf("unexpected event: %+v", got)
+	}
+}
+
+func TestDeadEmptyReturnsEmptyArray(t *testing.T) {
+	fake := &fakeEvents{deadPage: eventsrepo.DeadPage{Total: 0, Offset: 0, Limit: 50}}
+	srv := newServer(t, fake)
+
+	status, raw := getJSON(t, srv.URL+"/api/v1/outbox/dead")
+	if status != http.StatusOK || string(raw) != `{"events":[],"total":0,"offset":0,"limit":50}` {
+		t.Fatalf("status = %d body = %s, want 200 empty dead page", status, raw)
+	}
+	if fake.deadInput.Offset != 0 || fake.deadInput.Limit != 0 {
+		t.Fatalf("unexpected dead input: %+v", fake.deadInput)
+	}
+}
+
+func TestDeadNonNumericQueryIsBadRequest(t *testing.T) {
+	srv := newServer(t, &fakeEvents{})
+
+	for _, query := range []string{"offset=abc", "limit=1.5"} {
+		status, raw := getJSON(t, srv.URL+"/api/v1/outbox/dead?"+query)
+		if status != http.StatusBadRequest {
+			t.Fatalf("%s: status = %d, want 400: %s", query, status, raw)
+		}
+		var body struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil || body.Code != "INVALID_ARGUMENT" {
+			t.Fatalf("%s: code = %q err = %v, want INVALID_ARGUMENT", query, body.Code, err)
+		}
+	}
+}
+
 func TestNilRepositoryIsUnimplemented(t *testing.T) {
 	srv := newServer(t, nil)
 
@@ -341,5 +437,10 @@ func TestNilRepositoryIsUnimplemented(t *testing.T) {
 	status, _ = postJSON(t, srv.URL+"/api/v1/outbox/evt-9/replay", map[string]any{})
 	if status != http.StatusNotImplemented {
 		t.Fatalf("replay status = %d, want 501", status)
+	}
+
+	status, _ = getJSON(t, srv.URL+"/api/v1/outbox/dead")
+	if status != http.StatusNotImplemented {
+		t.Fatalf("dead status = %d, want 501", status)
 	}
 }

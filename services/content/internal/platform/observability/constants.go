@@ -79,5 +79,6 @@ const (
 	DatastoreOperationMarkOutboxPublished   = "mark_outbox_published"
 	DatastoreOperationMarkOutboxFailed      = "mark_outbox_failed"
 	DatastoreOperationResetOutboxEvent      = "reset_outbox_event"
+	DatastoreOperationListDeadOutboxEvents  = "list_dead_outbox_events"
 	DatastoreOperationNextOutboxSeq         = "next_outbox_seq"
 )

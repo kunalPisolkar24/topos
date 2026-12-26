@@ -21,6 +21,13 @@ type claimResponse struct {
 	Events []eventResponse `json:"events"`
 }
 
+type deadResponse struct {
+	Events []eventResponse `json:"events"`
+	Total  int64           `json:"total"`
+	Offset int             `json:"offset"`
+	Limit  int             `json:"limit"`
+}
+
 type eventResponse struct {
 	ID             string     `json:"id"`
 	Type           string     `json:"type"`

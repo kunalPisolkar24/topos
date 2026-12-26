@@ -14,4 +14,5 @@ type EventRepository interface {
 	MarkPublished(ctx context.Context, id, claimedBy string) error
 	MarkFailed(ctx context.Context, id, claimedBy string, cause error) error
 	ResetForReplay(ctx context.Context, id string) error
+	ListDead(ctx context.Context, in DeadInput) (DeadPage, error)
 }

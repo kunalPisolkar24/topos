@@ -76,6 +76,37 @@ func (r *EventStore) Event(ctx context.Context, id string) (eventmodels.OutboxEv
 	})
 }
 
+func (r *EventStore) ListDead(ctx context.Context, in DeadInput) (DeadPage, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationListDeadOutboxEvents, func() (DeadPage, error) {
+		return r.listDead(ctx, in)
+	})
+}
+
+func (r *EventStore) listDead(ctx context.Context, in DeadInput) (DeadPage, error) {
+	in = normalizeDeadInput(in)
+	filter := bson.M{"status": string(eventmodels.OutboxStatusDead)}
+
+	total, err := r.events.CountDocuments(ctx, filter)
+	if err != nil {
+		return DeadPage{}, utils.Wrap("count dead outbox events", err)
+	}
+
+	cursor, err := r.events.Find(ctx, filter, options.Find().
+		SetSort(bson.D{{Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}).
+		SetSkip(int64(in.Offset)).
+		SetLimit(int64(in.Limit)))
+	if err != nil {
+		return DeadPage{}, utils.Wrap("list dead outbox events", err)
+	}
+	defer func() { _ = cursor.Close(ctx) }()
+
+	events := make([]eventmodels.OutboxEvent, 0, in.Limit)
+	if err := cursor.All(ctx, &events); err != nil {
+		return DeadPage{}, utils.Wrap("list dead outbox events", err)
+	}
+	return DeadPage{Events: events, Total: total, Offset: in.Offset, Limit: in.Limit}, nil
+}
+
 func (r *EventStore) Claim(ctx context.Context, in ClaimInput) ([]eventmodels.OutboxEvent, error) {
 	return utils.Recorded(r.telemetry, observability.DatastoreOperationClaimOutboxEvents, func() ([]eventmodels.OutboxEvent, error) {
 		return r.claim(ctx, in)

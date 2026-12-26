@@ -24,6 +24,7 @@ var _ EventRepository = (*EventStore)(nil)
 func NewStore(ctx context.Context, database *driver.Database, telemetry observability.Telemetry) (*EventStore, error) {
 	if err := utils.EnsureIndexes(ctx, database, eventsCollection, []driver.IndexModel{
 		{Keys: bson.D{{Key: "status", Value: 1}, {Key: "next_attempt_at", Value: 1}, {Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("status_next_attempt_created")},
+		{Keys: bson.D{{Key: "status", Value: 1}, {Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("status_created")},
 		{Keys: bson.D{{Key: "status", Value: 1}, {Key: "lease_expires_at", Value: 1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("status_lease_expiry")},
 		{Keys: bson.D{{Key: "aggregate_id", Value: 1}, {Key: "seq", Value: 1}}, Options: options.Index().SetUnique(true).SetName("aggregate_seq_unique")},
 		{Keys: bson.D{{Key: "published_at", Value: 1}}, Options: options.Index().

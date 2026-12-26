@@ -3,6 +3,7 @@ package outbox
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -72,6 +73,44 @@ func (r *REST) MarkFailed(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "status": "failed_recorded"})
+}
+
+func (r *REST) Dead(c *gin.Context) {
+	if r.events == nil {
+		apierrors.WriteREST(c.Writer, apierrors.ErrUnimplemented)
+		return
+	}
+	offset, ok := deadQueryInt(c, "offset")
+	if !ok {
+		return
+	}
+	limit, ok := deadQueryInt(c, "limit")
+	if !ok {
+		return
+	}
+	page, err := r.events.ListDead(c.Request.Context(), eventsrepo.DeadInput{Offset: offset, Limit: limit})
+	if err != nil {
+		apierrors.WriteREST(c.Writer, err)
+		return
+	}
+	events := make([]eventResponse, 0, len(page.Events))
+	for _, event := range page.Events {
+		events = append(events, eventFromModel(event))
+	}
+	c.JSON(http.StatusOK, deadResponse{Events: events, Total: page.Total, Offset: page.Offset, Limit: page.Limit})
+}
+
+func deadQueryInt(c *gin.Context, name string) (int, bool) {
+	raw := c.Query(name)
+	if raw == "" {
+		return 0, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		apierrors.WriteREST(c.Writer, apierrors.ErrInvalidArgument)
+		return 0, false
+	}
+	return value, true
 }
 
 func (r *REST) Replay(c *gin.Context) {

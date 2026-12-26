@@ -91,6 +91,7 @@ func TestNewEnsuresOutboxIndexes(t *testing.T) {
 	names := support.IndexNames(t, database, "outbox_events")
 	for _, want := range []string{
 		"status_next_attempt_created",
+		"status_created",
 		"status_lease_expiry",
 		"aggregate_seq_unique",
 		"published_ttl",
@@ -378,6 +379,75 @@ func TestResetForReplayOnlyFromDead(t *testing.T) {
 	}
 	if err := stored.Validate(); err != nil {
 		t.Errorf("Validate() = %v, want nil", err)
+	}
+}
+
+func TestListDeadFiltersSortsAndPaginates(t *testing.T) {
+	repo, database := newRepository(t)
+	ctx := support.TestContext(t)
+	base := time.Now().Add(-10 * time.Minute)
+
+	oldest := insertEvent(t, repo, "post-dead-list", base)
+	pending := insertEvent(t, repo, "post-dead-list", base.Add(time.Minute))
+	middle := insertEvent(t, repo, "post-dead-list", base.Add(2*time.Minute))
+	newest := insertEvent(t, repo, "post-dead-list", base.Add(3*time.Minute))
+
+	for _, event := range []eventmodels.OutboxEvent{oldest, middle, newest} {
+		rawUpdateEvent(t, database, event.ID, bson.M{
+			"status":     string(eventmodels.OutboxStatusDead),
+			"attempts":   eventmodels.MaxAttempts,
+			"last_error": "boom",
+		})
+	}
+
+	page, err := repo.ListDead(ctx, eventsrepo.DeadInput{Offset: 0, Limit: 2})
+	if err != nil {
+		t.Fatalf("ListDead: %v", err)
+	}
+	if page.Total != 3 || page.Offset != 0 || page.Limit != 2 {
+		t.Fatalf("page = %+v, want total 3 offset 0 limit 2", page)
+	}
+	if len(page.Events) != 2 || page.Events[0].ID != oldest.ID || page.Events[1].ID != middle.ID {
+		t.Fatalf("ListDead(first page) = %v, want [oldest middle] (pending %s excluded)", page.Events, pending.ID)
+	}
+	for _, event := range page.Events {
+		if event.Status != eventmodels.OutboxStatusDead {
+			t.Errorf("listed event status = %q, want DEAD", event.Status)
+		}
+	}
+
+	page, err = repo.ListDead(ctx, eventsrepo.DeadInput{Offset: 2, Limit: 2})
+	if err != nil {
+		t.Fatalf("ListDead(second page): %v", err)
+	}
+	if len(page.Events) != 1 || page.Events[0].ID != newest.ID {
+		t.Fatalf("ListDead(second page) = %v, want [newest]", page.Events)
+	}
+
+	page, err = repo.ListDead(ctx, eventsrepo.DeadInput{Offset: 10, Limit: 5})
+	if err != nil {
+		t.Fatalf("ListDead(past end): %v", err)
+	}
+	if page.Total != 3 || len(page.Events) != 0 {
+		t.Fatalf("ListDead(past end) = %+v, want total 3 and no events", page)
+	}
+
+	page, err = repo.ListDead(ctx, eventsrepo.DeadInput{})
+	if err != nil {
+		t.Fatalf("ListDead(defaults): %v", err)
+	}
+	if page.Offset != 0 || page.Limit != eventsrepo.DefaultDeadLimit || len(page.Events) != 3 {
+		t.Fatalf("ListDead(defaults) = offset %d limit %d events %d, want 0/%d/3",
+			page.Offset, page.Limit, len(page.Events), eventsrepo.DefaultDeadLimit)
+	}
+
+	page, err = repo.ListDead(ctx, eventsrepo.DeadInput{Offset: -5, Limit: eventsrepo.MaxDeadLimit + 100})
+	if err != nil {
+		t.Fatalf("ListDead(clamped): %v", err)
+	}
+	if page.Offset != 0 || page.Limit != eventsrepo.MaxDeadLimit || len(page.Events) != 3 {
+		t.Fatalf("ListDead(clamped) = offset %d limit %d events %d, want 0/%d/3",
+			page.Offset, page.Limit, len(page.Events), eventsrepo.MaxDeadLimit)
 	}
 }
 

@@ -221,6 +221,9 @@ func (f *fakeEventRepository) MarkFailed(context.Context, string, string, error)
 	return nil
 }
 func (f *fakeEventRepository) ResetForReplay(context.Context, string) error { return nil }
+func (f *fakeEventRepository) ListDead(context.Context, eventsrepo.DeadInput) (eventsrepo.DeadPage, error) {
+	return eventsrepo.DeadPage{}, nil
+}
 
 type fakeTransactor struct{}
 
