@@ -48,7 +48,8 @@ services/ai/
 │   ├── main.py             FastAPI app: mounts the versioned router
 │   ├── boot/               lifespan + wiring: config, observability, shutdown flush
 │   ├── api/                pure versioned routes (v1/routes)
-│   ├── handlers/           probe + ai controllers; middlewares/ key guard and request telemetry
+│   ├── handlers/           controllers by domain (generation/, posts/, chat/, users/, probes/); middlewares/ key guard and request telemetry
+│   ├── models/             request/response DTOs by domain (generation/, posts/, chat/, users/)
 │   ├── config/             config planes, typed settings, factories
 │   └── platform/           llm/ Bedrock provider, prompts, output handling · observability/ OTel facade: traces, metrics, logs
 ├── infra/                  env files (environments/) and compose files

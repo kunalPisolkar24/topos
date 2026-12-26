@@ -1,25 +1,12 @@
 from fastapi import APIRouter
 
-from ....handlers.ai import (
-    chat_answer,
-    create_summary,
-    create_tags,
-    delete_post,
-    generate_post,
-    index_post,
-    recommend_feed,
-    record_interaction,
-    related_posts,
-    search_posts,
-)
-from ....handlers.ai.models import (
-    FeedResponse,
-    PostGenerationResponse,
-    RelatedResponse,
-    SearchResponse,
-    SummaryResponse,
-    TagsResponse,
-)
+from ....handlers.chat import chat_answer
+from ....handlers.generation import create_summary, create_tags, generate_post
+from ....handlers.posts import delete_post, index_post, related_posts, search_posts
+from ....handlers.users import recommend_feed, record_interaction
+from ....models.generation import PostGenerationResponse, SummaryResponse, TagsResponse
+from ....models.posts import RelatedResponse, SearchResponse
+from ....models.users import FeedResponse
 
 router = APIRouter(prefix="/ai")
 router.add_api_route(

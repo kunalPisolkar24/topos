@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from fastapi.responses import StreamingResponse
 
-from .models import ChatChunk, ChatRequest
+from ...models.chat import ChatChunk, ChatRequest
 
 
 def _frames() -> Iterator[str]:

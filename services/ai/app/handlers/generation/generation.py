@@ -4,6 +4,14 @@ import structlog
 from fastapi import HTTPException, Request
 from pydantic import ValidationError
 
+from ...models.generation import (
+    PostGenerationRequest,
+    PostGenerationResponse,
+    SummaryRequest,
+    SummaryResponse,
+    TagsRequest,
+    TagsResponse,
+)
 from ...platform.llm.errors import (
     ContentFilteredError,
     LLMError,
@@ -26,14 +34,6 @@ from ...platform.llm.verify import (
     repair_user_prompt,
     spec_for_length,
     verify_post,
-)
-from .models import (
-    PostGenerationRequest,
-    PostGenerationResponse,
-    SummaryRequest,
-    SummaryResponse,
-    TagsRequest,
-    TagsResponse,
 )
 
 logger = structlog.get_logger(__name__)

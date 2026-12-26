@@ -1,6 +1,6 @@
 from fastapi import Response
 
-from .models import (
+from ...models.posts import (
     IndexPostRequest,
     RelatedResponse,
     SearchRequest,
