@@ -1,13 +1,14 @@
 COVERAGE_PKG := ./internal/...
 COVERAGE_PROFILE := coverage.out
 
-.PHONY: test test-unit test-race coverage coverage-unit coverage-html coverage-check help-tests
+.PHONY: test test-unit test-race test-integration coverage coverage-unit coverage-html coverage-check help-tests
 
 help-tests:
 	@echo "  Tests (mk/tests.mk):"
 	@echo "    test            full suite module-wide"
 	@echo "    test-unit       the black-box unit tree (tests/unit)"
 	@echo "    test-race       full suite under the race detector"
+	@echo "    test-integration integration suites against testcontainers (needs Docker)"
 	@echo "    coverage        unit coverage of ./internal/..."
 	@echo "    coverage-unit   alias of coverage"
 	@echo "    coverage-html   write coverage.html from the unit run"
@@ -22,6 +23,10 @@ test-unit:
 
 test-race:
 	go test -race -count=1 ./...
+
+test-integration:
+	go vet -tags integration ./tests/integration/...
+	go test -tags integration -count=1 -timeout 10m ./tests/integration/...
 
 coverage:
 	go test -coverpkg=$(COVERAGE_PKG) -coverprofile=$(COVERAGE_PROFILE) ./tests/unit/...

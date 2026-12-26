@@ -78,7 +78,7 @@ services/scheduler/
 │   ├── platform/observability  Telemetry seam; otel/ wired build, adapters/ providers
 │   └── config             typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
 ├── infra/                 compose/compose.yml, environments/ env templates
-├── tests/unit/            unit suites (fakes + httptest), no integration or load tree
+├── tests/unit/            unit suites (fakes + httptest); integration suites (Redpanda testcontainers, Docker)
 └── docs/                  this documentation
 ```
 
