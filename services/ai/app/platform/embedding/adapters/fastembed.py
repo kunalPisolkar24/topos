@@ -6,6 +6,7 @@ from qdrant_client import models
 
 from ..errors import EmbeddingError
 from ..interfaces import EmbeddedText
+from .utils.convert import to_dense_vector, to_sparse_vector
 
 
 class _DenseModel(Protocol):
@@ -59,21 +60,12 @@ class FastEmbedAdapter:
             dense_vectors = (
                 self._dense.query_embed(texts) if query else self._dense.embed(texts)
             )
-            dense = [
-                [float(component) for component in vector.tolist()]
-                for vector in dense_vectors
-            ]
+            dense = [to_dense_vector(vector) for vector in dense_vectors]
             sparse: list[models.SparseVector | None]
             if self._sparse is None:
                 sparse = [None] * len(texts)
             else:
-                sparse = [
-                    models.SparseVector(
-                        indices=[int(index) for index in item.indices.tolist()],
-                        values=[float(value) for value in item.values.tolist()],
-                    )
-                    for item in self._sparse.embed(texts)
-                ]
+                sparse = [to_sparse_vector(item) for item in self._sparse.embed(texts)]
         except EmbeddingError:
             raise
         except Exception as exc:

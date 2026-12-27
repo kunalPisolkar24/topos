@@ -67,4 +67,4 @@ def test_the_input_is_frozen() -> None:
     post = PostIndexInput(post_id="post-1", title="a title", body="a body")
 
     with pytest.raises(FrozenInstanceError):
-        setattr(post, "title", "other")
+        setattr(post, "title", "other")  # noqa: B010

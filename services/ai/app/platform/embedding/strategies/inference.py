@@ -1,8 +1,10 @@
-from qdrant_client import models
-
 from ..adapters.interfaces import EmbeddingAdapter
-from ..errors import EmbeddingError
 from ..interfaces import EmbeddedText
+from ..utils.validate import (
+    ensure_count,
+    ensure_dense_document,
+    ensure_sparse_matches,
+)
 
 
 class InferenceStrategy:
@@ -12,10 +14,7 @@ class InferenceStrategy:
 
     def embed_documents(self, texts: list[str]) -> list[EmbeddedText]:
         embedded = self._adapter.embed_documents(texts)
-        if len(embedded) != len(texts):
-            raise EmbeddingError(
-                f"expected {len(texts)} embeddings, got {len(embedded)}"
-            )
+        ensure_count(texts, embedded)
         for item in embedded:
             self._validate(item)
         return embedded
@@ -26,7 +25,5 @@ class InferenceStrategy:
         return embedded
 
     def _validate(self, item: EmbeddedText) -> None:
-        if not isinstance(item.dense, models.Document):
-            raise EmbeddingError("inference strategy requires Document dense inputs")
-        if self._sparse_enabled != (item.sparse is not None):
-            raise EmbeddingError("sparse embedding does not match configuration")
+        ensure_dense_document(item)
+        ensure_sparse_matches(item, self._sparse_enabled)

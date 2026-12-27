@@ -7,6 +7,10 @@ from qdrant_client import models
 from app.platform.embedding.adapters import fastembed as fastembed_adapter_module
 from app.platform.embedding.adapters.fastembed import FastEmbedAdapter
 from app.platform.embedding.adapters.inference import InferenceAdapter
+from app.platform.embedding.adapters.utils.convert import (
+    to_dense_vector,
+    to_sparse_vector,
+)
 from app.platform.embedding.errors import EmbeddingError
 
 
@@ -166,3 +170,18 @@ def test_inference_adapter_without_a_sparse_model() -> None:
     embedded = adapter.embed_documents(["hello world"])
 
     assert embedded[0].sparse is None
+
+
+def test_to_dense_vector_coerces_components_to_float() -> None:
+    assert to_dense_vector(StubArray(["1", 2, 0.5])) == [1.0, 2.0, 0.5]
+
+
+def test_to_sparse_vector_coerces_indices_and_values() -> None:
+    class SparseStub:
+        indices = StubArray(["3", "7"])
+        values = StubArray(["0.5", "2"])
+
+    sparse = to_sparse_vector(SparseStub())
+
+    assert sparse.indices == [3, 7]
+    assert sparse.values == [0.5, 2.0]
