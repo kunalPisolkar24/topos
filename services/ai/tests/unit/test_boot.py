@@ -1,6 +1,6 @@
 import asyncio
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from app.boot import lifecycle as boot
 from app.boot import wiring
 from app.config import DeploymentEnvironment, Settings
+from app.platform.embedding.interfaces import EmbeddingProvider
 from app.platform.observability import NullObservability
 
 
@@ -32,6 +33,28 @@ class _SettingsFactory:
         return Settings.model_validate({"api_key": "a" * 20})
 
 
+class _StubPostIndex:
+    def ensure_collection(self) -> None:
+        pass
+
+    def index_post(self, post: object) -> None:
+        pass
+
+    def delete_post(self, post_id: str) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def _stub_vector_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(boot, "build_embedding_provider", lambda settings: object())
+    monkeypatch.setattr(
+        boot, "build_post_index", lambda settings, embedder: _StubPostIndex()
+    )
+
+
 @pytest.fixture
 def settings() -> _SettingsFactory:
     return _SettingsFactory()
@@ -42,7 +65,9 @@ def test_settings_come_from_the_config_plane(monkeypatch: pytest.MonkeyPatch) ->
         wiring,
         "ConfigFactory",
         SimpleNamespace(
-            create=lambda flick: StubProvider({"API_KEY": "a" * 20, "LOG_LEVEL": "debug"})
+            create=lambda flick: StubProvider(
+                {"API_KEY": "a" * 20, "LOG_LEVEL": "debug"}
+            )
         ),
     )
 
@@ -66,6 +91,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.settings is resolved
             assert app.state.observability is obs
             assert app.state.llm is not None
+            assert app.state.post_index is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
 
@@ -77,12 +103,18 @@ def test_lifespan_configures_logging_from_the_settings(
 ) -> None:
     captured: dict[str, Any] = {}
 
-    def capture(level: Any, service: str = "", version: str = "", environment: str = "") -> None:
-        captured.update(level=level, service=service, version=version, environment=environment)
+    def capture(
+        level: Any, service: str = "", version: str = "", environment: str = ""
+    ) -> None:
+        captured.update(
+            level=level, service=service, version=version, environment=environment
+        )
 
     monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
     monkeypatch.setattr(boot, "configure_logging", capture)
-    monkeypatch.setattr(boot, "build_observability_service", lambda *_: SpyObservability())
+    monkeypatch.setattr(
+        boot, "build_observability_service", lambda *_: SpyObservability()
+    )
     app = FastAPI()
 
     async def exercise() -> None:
@@ -158,7 +190,9 @@ def test_lifespan_wires_the_llm_from_settings(
 
     monkeypatch.setattr(boot, "resolve_settings", lambda flick: resolved)
     monkeypatch.setattr(boot, "build_llm", build)
-    monkeypatch.setattr(boot, "build_observability_service", lambda *_: NullObservability())
+    monkeypatch.setattr(
+        boot, "build_observability_service", lambda *_: NullObservability()
+    )
     app = FastAPI()
 
     async def exercise() -> None:
@@ -185,7 +219,9 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
             return "client"
 
     monkeypatch.setattr(wiring, "AWSClientFactory", FakeFactory)
-    monkeypatch.setattr(wiring, "BedrockLLM", lambda client, model_id: (client, model_id))
+    monkeypatch.setattr(
+        wiring, "BedrockLLM", lambda client, model_id: (client, model_id)
+    )
     settings = Settings.model_validate(
         {
             "api_key": "a" * 20,
@@ -202,3 +238,98 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
     assert built["service"] == "bedrock-runtime"
     assert built["config"].read_timeout == 42
     assert built["config"].retries["max_attempts"] == 3
+
+
+def test_build_embedding_provider_dispatches_on_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        wiring, "FastEmbedAdapter", lambda *args: ("fastembed-adapter", args)
+    )
+    monkeypatch.setattr(
+        wiring, "InferenceAdapter", lambda *args: ("inference-adapter", args)
+    )
+    monkeypatch.setattr(
+        wiring,
+        "FastEmbedStrategy",
+        lambda adapter, **kwargs: ("fastembed-strategy", adapter, kwargs),
+    )
+    monkeypatch.setattr(
+        wiring,
+        "InferenceStrategy",
+        lambda adapter, **kwargs: ("inference-strategy", adapter, kwargs),
+    )
+
+    local = Settings.model_validate({"api_key": "a" * 20})
+    assert wiring.build_embedding_provider(local) == (
+        "fastembed-strategy",
+        (
+            "fastembed-adapter",
+            ("BAAI/bge-small-en-v1.5", "Qdrant/bm25", ".cache/fastembed"),
+        ),
+        {"vector_size": 384, "sparse_enabled": True},
+    )
+
+    prod = Settings.model_validate(
+        {
+            "api_key": "a" * 20,
+            "embedding_mode": "inference",
+            "qdrant_api_key": "qdrant-key-000001",
+            "embedding_sparse_model": "",
+        }
+    )
+    assert wiring.build_embedding_provider(prod) == (
+        "inference-strategy",
+        ("inference-adapter", ("BAAI/bge-small-en-v1.5", None)),
+        {"sparse_enabled": False},
+    )
+
+
+def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: dict[str, object] = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs: object) -> None:
+            built["client"] = kwargs
+
+    monkeypatch.setattr(wiring, "QdrantClient", FakeClient)
+    monkeypatch.setattr(
+        wiring,
+        "QdrantPostIndex",
+        lambda client, embedder, **kwargs: (client, embedder, kwargs),
+    )
+    embedder = cast(EmbeddingProvider, object())
+
+    local = Settings.model_validate({"api_key": "a" * 20})
+    _, _, kwargs = cast(
+        tuple[object, object, dict[str, object]],
+        cast(object, wiring.build_post_index(local, embedder)),
+    )
+    assert built["client"] == {
+        "url": "http://localhost:6333",
+        "api_key": None,
+        "timeout": 10,
+        "cloud_inference": False,
+    }
+    assert kwargs == {
+        "collection": "posts",
+        "vector_size": 384,
+        "sparse_enabled": True,
+        "max_chars": 8000,
+    }
+
+    prod = Settings.model_validate(
+        {
+            "api_key": "a" * 20,
+            "embedding_mode": "inference",
+            "qdrant_api_key": "qdrant-key-000001",
+            "qdrant_url": "https://cluster.example:6333",
+        }
+    )
+    wiring.build_post_index(prod, embedder)
+    assert built["client"] == {
+        "url": "https://cluster.example:6333",
+        "api_key": "qdrant-key-000001",
+        "timeout": 10,
+        "cloud_inference": True,
+    }

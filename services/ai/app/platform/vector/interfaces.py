@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from .inputs import PostIndexInput
+
+
+class PostIndex(Protocol):
+    def ensure_collection(self) -> None: ...
+
+    def index_post(self, post: PostIndexInput) -> None: ...
+
+    def delete_post(self, post_id: str) -> None: ...
+
+    def close(self) -> None: ...

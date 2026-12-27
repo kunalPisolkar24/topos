@@ -13,12 +13,20 @@ from .constants import (
     DEFAULT_AWS_REGION,
     DEFAULT_BEDROCK_MODEL_ID,
     DEFAULT_BEDROCK_TIMEOUT_SECONDS,
+    DEFAULT_EMBEDDING_CACHE_DIR,
+    DEFAULT_EMBEDDING_MAX_CHARS,
+    DEFAULT_EMBEDDING_MODEL,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
+    DEFAULT_QDRANT_COLLECTION,
+    DEFAULT_QDRANT_TIMEOUT_SECONDS,
+    DEFAULT_QDRANT_URL,
+    DEFAULT_QDRANT_VECTOR_SIZE,
+    DEFAULT_SPARSE_EMBEDDING_MODEL,
     NEW_RELIC_LICENSE_KEY_MIN_LENGTH,
 )
 from .interfaces import ConfigProvider
-from .types import DeploymentEnvironment
+from .types import DeploymentEnvironment, EmbeddingMode
 
 
 def deployment_flick() -> DeploymentEnvironment:
@@ -47,7 +55,69 @@ class Settings(BaseModel):
         default=DEFAULT_BEDROCK_TIMEOUT_SECONDS, gt=0
     )
 
-    @field_validator("bedrock_model_id", "aws_region", mode="before")
+    embedding_mode: EmbeddingMode = EmbeddingMode.FASTEMBED
+    embedding_model: str = Field(default=DEFAULT_EMBEDDING_MODEL, min_length=1)
+    embedding_sparse_model: str = DEFAULT_SPARSE_EMBEDDING_MODEL
+    embedding_cache_dir: str = DEFAULT_EMBEDDING_CACHE_DIR
+    embedding_max_chars: int = Field(default=DEFAULT_EMBEDDING_MAX_CHARS, gt=0)
+
+    qdrant_url: str = Field(default=DEFAULT_QDRANT_URL, min_length=1)
+    qdrant_api_key: str = ""
+    qdrant_collection: str = Field(default=DEFAULT_QDRANT_COLLECTION, min_length=1)
+    qdrant_vector_size: int = Field(default=DEFAULT_QDRANT_VECTOR_SIZE, gt=0)
+    qdrant_timeout_seconds: int = Field(default=DEFAULT_QDRANT_TIMEOUT_SECONDS, gt=0)
+
+    @field_validator("embedding_mode", mode="before")
+    @classmethod
+    def _trimmed_embedding_mode(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator(
+        "embedding_cache_dir", "embedding_sparse_model", "qdrant_api_key", mode="before"
+    )
+    @classmethod
+    def _trimmed_optional_text(cls, value: object) -> str:
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise TypeError("value must be a string")
+        return value.strip()
+
+    @field_validator("qdrant_url", mode="before")
+    @classmethod
+    def _http_qdrant_url(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("QDRANT_URL must be a non-empty http(s) URL")
+        trimmed = value.strip()
+        if not trimmed.startswith(("http://", "https://")):
+            raise ValueError("QDRANT_URL must start with http:// or https://")
+        return trimmed
+
+    @model_validator(mode="after")
+    def _gate_embedding(self) -> "Settings":
+        if (
+            self.embedding_mode is EmbeddingMode.FASTEMBED
+            and not self.embedding_cache_dir.strip()
+        ):
+            raise ValueError(
+                "EMBEDDING_CACHE_DIR must be set when EMBEDDING_MODE=fastembed"
+            )
+        if (
+            self.embedding_mode is EmbeddingMode.INFERENCE
+            and not self.qdrant_api_key.strip()
+        ):
+            raise ValueError("QDRANT_API_KEY must be set when EMBEDDING_MODE=inference")
+        return self
+
+    @field_validator(
+        "bedrock_model_id",
+        "aws_region",
+        "embedding_model",
+        "qdrant_collection",
+        mode="before",
+    )
     @classmethod
     def _trimmed_required_text(cls, value: object) -> str:
         if not isinstance(value, str):

@@ -1,4 +1,5 @@
 !infra/environments/.env.example
 .coverage
 htmlcov/
+.cache/
 infra/environments/.env

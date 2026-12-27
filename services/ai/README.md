@@ -1,6 +1,6 @@
 # AI
 
-Stateless FastAPI service. Config resolves once at boot from the dev (dotenv) or prod (AWS SSM/Secrets Manager) plane; observability emits traces, metrics, and logs. No database, queue, or cache.
+Stateless FastAPI service. Config resolves once at boot from the dev (dotenv) or prod (AWS SSM/Secrets Manager) plane; observability emits traces, metrics, and logs. Post embeddings are indexed in Qdrant: locally via FastEmbed (model cache on a Docker volume), in prod via Qdrant Cloud inference.
 
 - `GET /api/v1/health`, `GET /api/v1/ready` — open probes.
 
@@ -26,11 +26,18 @@ curl http://localhost:8000/api/v1/ready
 
 ## Docker
 
+Qdrant runs independently from its iac stack (same pattern as the user/content DBs) — start it first, then the ai stack reaches it at `host.docker.internal:6333`:
+
 ```sh
+docker compose -f ../../iac/infra/docker/qdrant/compose.yml up -d
 make build
 PORT=8000 make up
 make down
 ```
+
+The FastEmbed model cache is bind-mounted from `services/ai/.cache/fastembed` (shared with non-Docker runs; delete the directory to force a re-download). `make up` creates it with write access for the container user.
+
+In prod the embedding mode is seeded as `inference` (Qdrant Cloud embeds server-side). If FastEmbed is ever seeded instead, the deployment must mount persistent storage (volume/EFS) at `EMBEDDING_CACHE_DIR` — the image pre-creates `/cache/fastembed` for that mount.
 
 ## Test
 
@@ -51,7 +58,7 @@ services/ai/
 │   ├── handlers/           controllers by domain (generation/, posts/, chat/, users/, probes/); middlewares/ key guard and request telemetry; utils/ llm provider accessor
 │   ├── models/             request/response DTOs by domain (generation/, posts/, chat/, users/)
 │   ├── config/             config planes, typed settings, factories
-│   └── platform/           llm/ Bedrock provider, prompts, output handling · observability/ OTel facade: traces, metrics, logs
+│   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · observability/ OTel facade: traces, metrics, logs
 ├── infra/                  env files (environments/) and compose files
 ├── mk/                     make command groups (local, docker, tests)
 └── tests/                  unit + integration

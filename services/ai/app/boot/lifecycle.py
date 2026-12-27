@@ -10,7 +10,12 @@ from ..platform.observability import (
     build_observability_service,
 )
 from ..platform.observability.logger import configure_logging
-from .wiring import build_llm, resolve_settings
+from .wiring import (
+    build_embedding_provider,
+    build_llm,
+    build_post_index,
+    resolve_settings,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -27,18 +32,38 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         environment=str(flick),
     )
     obs = None
+    post_index = None
     try:
         llm = build_llm(settings)
         app.state.llm = llm
+        embedder = build_embedding_provider(settings)
+        post_index = build_post_index(settings, embedder)
+        post_index.ensure_collection()
+        app.state.post_index = post_index
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
         app.state.observability = obs
         logger.info("config plane", plane=str(flick))
         logger.info("observability", realization=type(obs).__name__)
-        logger.info("llm", realization=type(llm).__name__, model=settings.bedrock_model_id)
+        logger.info(
+            "llm", realization=type(llm).__name__, model=settings.bedrock_model_id
+        )
+        logger.info(
+            "embedding",
+            realization=type(embedder).__name__,
+            model=settings.embedding_model,
+            sparse_model=settings.embedding_sparse_model or None,
+        )
+        logger.info(
+            "vector store",
+            realization=type(post_index).__name__,
+            collection=settings.qdrant_collection,
+        )
         yield
     finally:
+        if post_index is not None:
+            post_index.close()
         if obs is not None:
             logger.info("shutdown complete")
             obs.shutdown()

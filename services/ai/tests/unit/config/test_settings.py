@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings, deployment_flick
+from app.config import EmbeddingMode, Settings, deployment_flick
 from app.config.adapters import dotenv as dotenv_module
 from app.config.adapters.dotenv import DotEnvAdapter
 from app.config.provider import DevConfig
@@ -17,7 +17,9 @@ class StubProvider:
         return self._values.get(key, default)
 
 
-def test_provider_values_win_over_a_poisoned_process_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_provider_values_win_over_a_poisoned_process_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("API_KEY", "a" * 20)
 
     settings = Settings.from_provider(StubProvider({"API_KEY": "b" * 20}))
@@ -29,7 +31,9 @@ def test_a_dev_plane_off_the_process_env_fills_the_required_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv(dotenv_module.DOTENV_PATH_VAR, raising=False)
-    monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", tmp_path / "absent" / ".env")
+    monkeypatch.setattr(
+        dotenv_module, "_DEFAULT_DOTENV_PATH", tmp_path / "absent" / ".env"
+    )
     monkeypatch.setenv("API_KEY", "a" * 20)
 
     settings = Settings.from_provider(DevConfig(DotEnvAdapter()))
@@ -49,11 +53,13 @@ def test_a_short_required_key_fails_the_boot() -> None:
 
 def test_undeclared_plane_keys_ride_and_drop() -> None:
     settings = Settings.from_provider(
-        StubProvider({
-            "API_KEY": "a" * 20,
-            "WORKER_THREADS": "4",
-            "ENV_TYPE": "prod",
-        })
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "WORKER_THREADS": "4",
+                "ENV_TYPE": "prod",
+            }
+        )
     )
 
     assert settings.api_key == "a" * 20
@@ -82,31 +88,37 @@ def test_deployment_flick_is_fail_closed(
 def test_an_endpoint_without_a_license_key_fails_the_boot() -> None:
     with pytest.raises(ValidationError):
         Settings.from_provider(
-            StubProvider({
-                "API_KEY": "a" * 20,
-                "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
-            })
+            StubProvider(
+                {
+                    "API_KEY": "a" * 20,
+                    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
+                }
+            )
         )
 
 
 def test_an_endpoint_with_a_short_license_key_fails_the_boot() -> None:
     with pytest.raises(ValidationError):
         Settings.from_provider(
-            StubProvider({
-                "API_KEY": "a" * 20,
-                "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
-                "NEW_RELIC_LICENSE_KEY": "d" * 8,
-            })
+            StubProvider(
+                {
+                    "API_KEY": "a" * 20,
+                    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
+                    "NEW_RELIC_LICENSE_KEY": "d" * 8,
+                }
+            )
         )
 
 
 def test_an_endpoint_with_a_key_over_the_floor_passes() -> None:
     settings = Settings.from_provider(
-        StubProvider({
-            "API_KEY": "a" * 20,
-            "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
-            "NEW_RELIC_LICENSE_KEY": "d" * 16,
-        })
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318",
+                "NEW_RELIC_LICENSE_KEY": "d" * 16,
+            }
+        )
     )
 
     assert settings.otel_exporter_otlp_endpoint == "http://localhost:4318"
@@ -115,11 +127,13 @@ def test_an_endpoint_with_a_key_over_the_floor_passes() -> None:
 
 def test_the_endpoint_planes_trim_their_whitespace() -> None:
     settings = Settings.from_provider(
-        StubProvider({
-            "API_KEY": "a" * 20,
-            "OTEL_EXPORTER_OTLP_ENDPOINT": " http://localhost:4318 ",
-            "NEW_RELIC_LICENSE_KEY": "d" * 16,
-        })
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "OTEL_EXPORTER_OTLP_ENDPOINT": " http://localhost:4318 ",
+                "NEW_RELIC_LICENSE_KEY": "d" * 16,
+            }
+        )
     )
 
     assert settings.otel_exporter_otlp_endpoint == "http://localhost:4318"
@@ -171,7 +185,9 @@ def test_the_sample_ratio_dials_a_partial_push() -> None:
     ],
 )
 def test_the_log_level_normalizes(seeded: str, expected: str) -> None:
-    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20, "LOG_LEVEL": seeded}))
+    settings = Settings.from_provider(
+        StubProvider({"API_KEY": "a" * 20, "LOG_LEVEL": seeded})
+    )
 
     assert settings.log_level == expected
 
@@ -199,13 +215,15 @@ def test_bedrock_defaults_need_no_seeding() -> None:
 
 def test_bedrock_values_trim_and_override() -> None:
     settings = Settings.from_provider(
-        StubProvider({
-            "API_KEY": "a" * 20,
-            "BEDROCK_MODEL_ID": " global.anthropic.claude-haiku-5-5 ",
-            "AWS_REGION": " ap-southeast-2 ",
-            "AWS_ENDPOINT_URL": " http://localhost:4566 ",
-            "BEDROCK_TIMEOUT_SECONDS": "30",
-        })
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "BEDROCK_MODEL_ID": " global.anthropic.claude-haiku-5-5 ",
+                "AWS_REGION": " ap-southeast-2 ",
+                "AWS_ENDPOINT_URL": " http://localhost:4566 ",
+                "BEDROCK_TIMEOUT_SECONDS": "30",
+            }
+        )
     )
 
     assert settings.bedrock_model_id == "global.anthropic.claude-haiku-5-5"
@@ -248,4 +266,91 @@ def test_a_non_positive_bedrock_timeout_fails_the_boot(seeded: str) -> None:
     with pytest.raises(ValidationError):
         Settings.from_provider(
             StubProvider({"API_KEY": "a" * 20, "BEDROCK_TIMEOUT_SECONDS": seeded})
+        )
+
+
+def test_embedding_and_qdrant_defaults_need_no_seeding() -> None:
+    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20}))
+
+    assert settings.embedding_mode is EmbeddingMode.FASTEMBED
+    assert settings.embedding_model == "BAAI/bge-small-en-v1.5"
+    assert settings.embedding_sparse_model == "Qdrant/bm25"
+    assert settings.embedding_cache_dir == ".cache/fastembed"
+    assert settings.embedding_max_chars == 8000
+    assert settings.qdrant_url == "http://localhost:6333"
+    assert settings.qdrant_api_key == ""
+    assert settings.qdrant_collection == "posts"
+    assert settings.qdrant_vector_size == 384
+    assert settings.qdrant_timeout_seconds == 10
+
+
+def test_embedding_and_qdrant_values_trim_and_override() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "EMBEDDING_MODE": " inference ",
+                "EMBEDDING_MODEL": " BAAI/bge-small-en-v1.5 ",
+                "EMBEDDING_SPARSE_MODEL": " ",
+                "QDRANT_URL": " https://cluster.example:6333 ",
+                "QDRANT_API_KEY": " qdrant-key-000001 ",
+                "QDRANT_COLLECTION": " posts_v1 ",
+                "QDRANT_VECTOR_SIZE": "384",
+                "QDRANT_TIMEOUT_SECONDS": "5",
+                "EMBEDDING_MAX_CHARS": "4000",
+            }
+        )
+    )
+
+    assert settings.embedding_mode is EmbeddingMode.INFERENCE
+    assert settings.embedding_sparse_model == ""
+    assert settings.qdrant_url == "https://cluster.example:6333"
+    assert settings.qdrant_api_key == "qdrant-key-000001"
+    assert settings.qdrant_collection == "posts_v1"
+    assert settings.qdrant_timeout_seconds == 5
+    assert settings.embedding_max_chars == 4000
+
+
+def test_inference_without_a_qdrant_api_key_fails_the_boot() -> None:
+    with pytest.raises(ValidationError, match="QDRANT_API_KEY"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "EMBEDDING_MODE": "inference"})
+        )
+
+
+def test_fastembed_without_a_cache_dir_fails_the_boot() -> None:
+    with pytest.raises(ValidationError, match="EMBEDDING_CACHE_DIR"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "EMBEDDING_CACHE_DIR": "  "})
+        )
+
+
+@pytest.mark.parametrize("seeded", ["fake", "ollama", ""])
+def test_an_unknown_embedding_mode_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="embedding_mode"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "EMBEDDING_MODE": seeded})
+        )
+
+
+@pytest.mark.parametrize("seeded", ["localhost:6333", "ftp://x", ""])
+def test_a_non_http_qdrant_url_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="QDRANT_URL"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "QDRANT_URL": seeded})
+        )
+
+
+@pytest.mark.parametrize("seeded", ["0", "-1", "not-a-size"])
+def test_a_non_positive_vector_size_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="qdrant_vector_size"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "QDRANT_VECTOR_SIZE": seeded})
+        )
+
+
+def test_a_blank_embedding_model_fails_the_boot() -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "EMBEDDING_MODEL": " "})
         )

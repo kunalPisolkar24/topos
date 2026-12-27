@@ -17,6 +17,7 @@ build:
 	docker build -t $(PROJECT) .
 
 up:
+	mkdir -p .cache/fastembed && chmod 777 .cache/fastembed
 	$(COMPOSE) up --build -d
 	$(COMPOSE) ps
 

@@ -18,6 +18,8 @@ opentelemetry-instrumentation-fastapi = "^0.66b1"
 opentelemetry-instrumentation-logging = "^0.66b2"
 structlog = "^26.1.0"
 bleach = "^6.4.0"
+qdrant-client = "^1.21.0"
+fastembed = "^0.10.0"
 
 [build-system]
 requires = ["poetry-core"]

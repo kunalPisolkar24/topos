@@ -23,10 +23,15 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-fastembed}
+      EMBEDDING_CACHE_DIR: /cache/fastembed
+      QDRANT_URL: http://host.docker.internal:6333
+    volumes:
+      - ../../.cache/fastembed:/cache/fastembed
     ports:
       - "${PORT:-8000}:8000"
     deploy:
       resources:
         limits:
           cpus: "0.50"
-          memory: 256M
+          memory: 512M

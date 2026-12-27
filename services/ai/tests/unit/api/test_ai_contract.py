@@ -6,8 +6,11 @@ from fastapi.testclient import TestClient
 
 from app.api import api_router
 from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.platform.observability import NullObservability
+from app.platform.vector.errors import VectorStoreError
+from app.platform.vector.inputs import PostIndexInput
 
 _KEY = "unit-test-key-000001"
 _HEADERS = {"x-api-key": _KEY}
@@ -36,6 +39,32 @@ class StubLLM:
         return self._replies[system]
 
 
+class StubPostIndex:
+    def __init__(self) -> None:
+        self.indexed: list[PostIndexInput] = []
+        self.deleted: list[str] = []
+        self.fail_embedding = False
+        self.fail_store = False
+
+    def ensure_collection(self) -> None:
+        pass
+
+    def index_post(self, post: PostIndexInput) -> None:
+        if self.fail_embedding:
+            raise EmbeddingError("stub embedding failure")
+        if self.fail_store:
+            raise VectorStoreError("stub store failure")
+        self.indexed.append(post)
+
+    def delete_post(self, post_id: str) -> None:
+        if self.fail_store:
+            raise VectorStoreError("stub store failure")
+        self.deleted.append(post_id)
+
+    def close(self) -> None:
+        pass
+
+
 def _app() -> FastAPI:
     app = FastAPI()
     app.add_middleware(RequestTelemetryMiddleware)
@@ -44,6 +73,7 @@ def _app() -> FastAPI:
     app.state.settings = SimpleNamespace(api_key=_KEY)
     app.state.observability = NullObservability()
     app.state.llm = StubLLM()
+    app.state.post_index = StubPostIndex()
     return app
 
 
@@ -123,14 +153,16 @@ def test_joint_validation_rejects_missing_and_invalid_fields() -> None:
 
 
 def test_post_index_search_and_related_return_dummy_content() -> None:
-    with TestClient(_app()) as client:
+    app = _app()
+    stub: StubPostIndex = app.state.post_index
+    with TestClient(app) as client:
         indexed = client.put(
             "/api/v1/ai/posts/post-1",
             json={
                 "title": "a title",
                 "body": "a body",
                 "summary": "a summary",
-                "tags": ["rust"],
+                "tags": ["rust", " rust ", ""],
                 "created_at": "2026-01-01T00:00:00Z",
             },
             headers=_HEADERS,
@@ -150,6 +182,41 @@ def test_post_index_search_and_related_return_dummy_content() -> None:
     assert len(related.json()["post_ids"]) == 3
     assert deleted.status_code == 204
     assert deleted.content == b""
+    assert len(stub.indexed) == 1
+    assert stub.indexed[0].post_id == "post-1"
+    assert stub.indexed[0].title == "a title"
+    assert stub.indexed[0].tags == ("rust",)
+    assert stub.deleted == ["post-1"]
+
+
+def test_post_index_maps_failures_and_blank_title() -> None:
+    app = _app()
+    stub: StubPostIndex = app.state.post_index
+    with TestClient(app) as client:
+        blank = client.put(
+            "/api/v1/ai/posts/post-1",
+            json={"title": "   ", "body": "a body"},
+            headers=_HEADERS,
+        )
+        stub.fail_embedding = True
+        embedding = client.put(
+            "/api/v1/ai/posts/post-1",
+            json={"title": "a title", "body": "a body"},
+            headers=_HEADERS,
+        )
+        stub.fail_embedding = False
+        stub.fail_store = True
+        store_put = client.put(
+            "/api/v1/ai/posts/post-1",
+            json={"title": "a title", "body": "a body"},
+            headers=_HEADERS,
+        )
+        store_delete = client.delete("/api/v1/ai/posts/post-1", headers=_HEADERS)
+
+    assert blank.status_code == 422
+    assert embedding.status_code == 502
+    assert store_put.status_code == 503
+    assert store_delete.status_code == 503
 
 
 def test_interaction_records_a_dummy_noop() -> None:

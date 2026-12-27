@@ -7,7 +7,7 @@ from .factories.config_factory import ConfigFactory
 from .interfaces import AwsPlane, ConfigProvider
 from .provider import DevConfig, ProdConfig
 from .settings import Settings, deployment_flick
-from .types import DeploymentEnvironment
+from .types import DeploymentEnvironment, EmbeddingMode
 
 __all__ = [
     "AWSClientFactory",
@@ -20,6 +20,7 @@ __all__ = [
     "DevConfig",
     "DotEnvAdapter",
     "DotEnvError",
+    "EmbeddingMode",
     "ParameterStoreAdapter",
     "ProdConfig",
     "SecretsManagerAdapter",
