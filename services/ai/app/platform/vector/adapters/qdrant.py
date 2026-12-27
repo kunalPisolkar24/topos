@@ -1,19 +1,17 @@
-import uuid
-from typing import Any
-
 from qdrant_client import QdrantClient, models
 
 from ...embedding.interfaces import EmbeddingProvider
-from ...llm.utils.text import clean_html
 from ..errors import VectorStoreError
 from ..inputs import PostIndexInput
-
-DENSE_VECTOR = "dense"
-SPARSE_VECTOR = "sparse"
-
-
-def _point_id(post_id: str) -> uuid.UUID:
-    return uuid.uuid5(uuid.NAMESPACE_URL, post_id)
+from ..utils.text import embedding_text
+from .utils.errors import store_errors
+from .utils.point import (
+    DENSE_VECTOR,
+    SPARSE_VECTOR,
+    to_payload,
+    to_point_id,
+    to_vectors,
+)
 
 
 class QdrantPostIndex:
@@ -35,7 +33,7 @@ class QdrantPostIndex:
         self._max_chars = max_chars
 
     def ensure_collection(self) -> None:
-        try:
+        with store_errors(f"failed to ensure collection {self._collection!r}"):
             exists = self._client.collection_exists(self._collection)
             if exists:
                 self._verify_collection()
@@ -63,12 +61,6 @@ class QdrantPostIndex:
                 field_name="created_at",
                 field_schema=models.PayloadSchemaType.DATETIME,
             )
-        except VectorStoreError:
-            raise
-        except Exception as exc:
-            raise VectorStoreError(
-                f"failed to ensure collection {self._collection!r}: {exc}"
-            ) from exc
 
     def _verify_collection(self) -> None:
         info = self._client.get_collection(self._collection)
@@ -91,50 +83,30 @@ class QdrantPostIndex:
             )
 
     def index_post(self, post: PostIndexInput) -> None:
-        text = self._embedding_text(post)
+        text = embedding_text(post, self._max_chars)
         embedded = self._embedder.embed_documents([text])[0]
         if self._sparse_enabled != (embedded.sparse is not None):
             raise VectorStoreError(
                 "sparse embedding does not match the collection configuration"
             )
-        vectors: dict[str, Any] = {DENSE_VECTOR: embedded.dense}
-        if embedded.sparse is not None:
-            vectors[SPARSE_VECTOR] = embedded.sparse
-        payload: dict[str, Any] = {
-            "post_id": post.post_id,
-            "tags": list(post.tags),
-        }
-        if post.created_at is not None:
-            payload["created_at"] = post.created_at.isoformat()
-        try:
+        with store_errors(f"failed to index post {post.post_id!r}"):
             self._client.upsert(
                 collection_name=self._collection,
                 points=[
                     models.PointStruct(
-                        id=_point_id(post.post_id),
-                        vector=vectors,
-                        payload=payload,
+                        id=to_point_id(post.post_id),
+                        vector=to_vectors(embedded),
+                        payload=to_payload(post),
                     )
                 ],
             )
-        except Exception as exc:
-            raise VectorStoreError(
-                f"failed to index post {post.post_id!r}: {exc}"
-            ) from exc
 
     def delete_post(self, post_id: str) -> None:
-        try:
+        with store_errors(f"failed to delete post {post_id!r}"):
             self._client.delete(
                 collection_name=self._collection,
-                points_selector=[_point_id(post_id)],
+                points_selector=[to_point_id(post_id)],
             )
-        except Exception as exc:
-            raise VectorStoreError(f"failed to delete post {post_id!r}: {exc}") from exc
 
     def close(self) -> None:
         self._client.close()
-
-    def _embedding_text(self, post: PostIndexInput) -> str:
-        parts = (post.title, post.summary, clean_html(post.body))
-        text = " ".join(part for part in parts if part)
-        return text[: self._max_chars]

@@ -5,7 +5,8 @@ import pytest
 from qdrant_client import QdrantClient, models
 
 from app.platform.embedding.interfaces import EmbeddedText
-from app.platform.vector.adapters.qdrant import QdrantPostIndex, _point_id
+from app.platform.vector.adapters.qdrant import QdrantPostIndex
+from app.platform.vector.adapters.utils.point import to_point_id
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import PostIndexInput
 
@@ -161,7 +162,7 @@ def test_index_post_stores_a_minimal_payload() -> None:
 
     index.index_post(_post())
 
-    record = client.retrieve("posts", ids=[_point_id("post-1")], with_vectors=True)[0]
+    record = client.retrieve("posts", ids=[to_point_id("post-1")], with_vectors=True)[0]
     assert record.payload == {
         "post_id": "post-1",
         "tags": ["rust", "python"],

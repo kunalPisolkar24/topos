@@ -2,6 +2,30 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 
+def _required_text(value: str, field: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{field} must not be blank")
+    return cleaned
+
+
+def _normalized_tags(tags: tuple[str, ...]) -> tuple[str, ...]:
+    seen: set[str] = set()
+    normalized: list[str] = []
+    for tag in tags:
+        cleaned = tag.strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            normalized.append(cleaned)
+    return tuple(normalized)
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 @dataclass(frozen=True)
 class PostIndexInput:
     post_id: str
@@ -12,29 +36,8 @@ class PostIndexInput:
     created_at: datetime | None = None
 
     def __post_init__(self) -> None:
-        post_id = self.post_id.strip()
-        if not post_id:
-            raise ValueError("post_id must not be blank")
-        object.__setattr__(self, "post_id", post_id)
-
-        title = self.title.strip()
-        if not title:
-            raise ValueError("title must not be blank")
-        object.__setattr__(self, "title", title)
-
-        seen: set[str] = set()
-        tags: list[str] = []
-        for tag in self.tags:
-            cleaned = tag.strip()
-            if cleaned and cleaned not in seen:
-                seen.add(cleaned)
-                tags.append(cleaned)
-        object.__setattr__(self, "tags", tuple(tags))
-
+        object.__setattr__(self, "post_id", _required_text(self.post_id, "post_id"))
+        object.__setattr__(self, "title", _required_text(self.title, "title"))
+        object.__setattr__(self, "tags", _normalized_tags(self.tags))
         if self.created_at is not None:
-            if self.created_at.tzinfo is None:
-                object.__setattr__(
-                    self, "created_at", self.created_at.replace(tzinfo=UTC)
-                )
-            else:
-                object.__setattr__(self, "created_at", self.created_at.astimezone(UTC))
+            object.__setattr__(self, "created_at", _as_utc(self.created_at))
