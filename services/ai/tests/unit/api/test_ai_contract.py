@@ -12,9 +12,11 @@ from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import PostIndexInput
+from app.services.post_index_events.inputs import PostIndexOutcome
 
 _KEY = "unit-test-key-000001"
 _HEADERS = {"x-api-key": _KEY}
+_INDEX_HEADERS = {**_HEADERS, "Idempotency-Key": "evt-1"}
 
 _POST_BODY = "<p>intro</p><h2>One</h2><p>first</p><h2>Two</h2><p>second</p>"
 
@@ -84,6 +86,29 @@ class StubPostIndex:
         pass
 
 
+class StubPostIndexEventService:
+    def __init__(self, post_index: StubPostIndex) -> None:
+        self._post_index = post_index
+        self.index_events: list[str] = []
+        self.delete_events: list[str] = []
+        self.cleanup_calls: list[tuple[int, int]] = []
+        self.cleanup_result = 0
+
+    def index_post(self, event_id: str, post: PostIndexInput) -> PostIndexOutcome:
+        self.index_events.append(event_id)
+        self._post_index.index_post(post)
+        return PostIndexOutcome.INDEXED
+
+    def delete_post(self, event_id: str, post_id: str) -> PostIndexOutcome:
+        self.delete_events.append(event_id)
+        self._post_index.delete_post(post_id)
+        return PostIndexOutcome.INDEXED
+
+    def cleanup(self, batch_limit: int, retention_days: int) -> int:
+        self.cleanup_calls.append((batch_limit, retention_days))
+        return self.cleanup_result
+
+
 def _app() -> FastAPI:
     app = FastAPI()
     app.add_middleware(RequestTelemetryMiddleware)
@@ -92,7 +117,9 @@ def _app() -> FastAPI:
     app.state.settings = SimpleNamespace(api_key=_KEY)
     app.state.observability = NullObservability()
     app.state.llm = StubLLM()
-    app.state.post_index = StubPostIndex()
+    post_index = StubPostIndex()
+    app.state.post_index = post_index
+    app.state.post_index_events = StubPostIndexEventService(post_index)
     return app
 
 
@@ -174,6 +201,7 @@ def test_joint_validation_rejects_missing_and_invalid_fields() -> None:
 def test_post_index_search_and_related_use_the_store() -> None:
     app = _app()
     stub: StubPostIndex = app.state.post_index
+    events: StubPostIndexEventService = app.state.post_index_events
     stub.search_results = ["post-1", "post-2", "post-3"]
     stub.related_results = ["post-2", "post-3"]
     with TestClient(app) as client:
@@ -186,7 +214,7 @@ def test_post_index_search_and_related_use_the_store() -> None:
                 "tags": ["rust", " rust ", ""],
                 "created_at": "2026-01-01T00:00:00Z",
             },
-            headers=_HEADERS,
+            headers=_INDEX_HEADERS,
         )
         search = client.post(
             "/api/v1/ai/search",
@@ -194,10 +222,14 @@ def test_post_index_search_and_related_use_the_store() -> None:
             headers=_HEADERS,
         )
         related = client.get("/api/v1/ai/posts/post-1/related", headers=_HEADERS)
-        deleted = client.delete("/api/v1/ai/posts/post-1", headers=_HEADERS)
+        deleted = client.delete(
+            "/api/v1/ai/posts/post-1",
+            headers={**_HEADERS, "Idempotency-Key": "evt-2"},
+        )
 
     assert indexed.status_code == 200
     assert indexed.json() == {}
+    assert events.index_events == ["evt-1"]
     assert search.status_code == 200
     assert search.json() == {"post_ids": ["post-2", "post-3"], "total": 2}
     assert stub.searches == [("rust", 1, 2)]
@@ -206,6 +238,7 @@ def test_post_index_search_and_related_use_the_store() -> None:
     assert stub.related_calls == ["post-1"]
     assert deleted.status_code == 204
     assert deleted.content == b""
+    assert events.delete_events == ["evt-2"]
     assert len(stub.indexed) == 1
     assert stub.indexed[0].post_id == "post-1"
     assert stub.indexed[0].title == "a title"
@@ -220,13 +253,13 @@ def test_post_index_maps_failures_and_blank_title() -> None:
         blank = client.put(
             "/api/v1/ai/posts/post-1",
             json={"title": "   ", "body": "a body"},
-            headers=_HEADERS,
+            headers=_INDEX_HEADERS,
         )
         stub.fail_embedding = True
         embedding = client.put(
             "/api/v1/ai/posts/post-1",
             json={"title": "a title", "body": "a body"},
-            headers=_HEADERS,
+            headers=_INDEX_HEADERS,
         )
         embedding_search = client.post(
             "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
@@ -236,9 +269,9 @@ def test_post_index_maps_failures_and_blank_title() -> None:
         store_put = client.put(
             "/api/v1/ai/posts/post-1",
             json={"title": "a title", "body": "a body"},
-            headers=_HEADERS,
+            headers=_INDEX_HEADERS,
         )
-        store_delete = client.delete("/api/v1/ai/posts/post-1", headers=_HEADERS)
+        store_delete = client.delete("/api/v1/ai/posts/post-1", headers=_INDEX_HEADERS)
         store_search = client.post(
             "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
         )

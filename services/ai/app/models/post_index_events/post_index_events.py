@@ -3,6 +3,8 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from pydantic import BaseModel, Field
+
 
 class PostIndexEventOperation(StrEnum):
     INDEX = "index"
@@ -29,3 +31,12 @@ class PostIndexEvent:
     last_error: str
     created_at: datetime
     updated_at: datetime
+
+
+class CleanupPostIndexEventsRequest(BaseModel):
+    batch_limit: int = Field(default=1000, ge=1, le=10000)
+    retention_days: int = Field(default=30, ge=1, le=365)
+
+
+class CleanupPostIndexEventsResponse(BaseModel):
+    deleted: int

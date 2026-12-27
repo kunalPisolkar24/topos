@@ -58,7 +58,7 @@ services/ai/
 │   ├── main.py             FastAPI app: mounts the versioned router
 │   ├── boot/               lifespan + wiring: config, observability, shutdown flush
 │   ├── api/                pure versioned routes (v1/routes)
-│   ├── handlers/           controllers by domain (generation/, posts/, chat/, users/, probes/); middlewares/ key guard and request telemetry; utils/ llm provider accessor
+│   ├── handlers/           controllers by domain (generation/, posts/, post_index_events/, chat/, users/, probes/); middlewares/ key guard and request telemetry; utils/ llm provider accessor
 │   ├── models/             request/response DTOs by domain (generation/, posts/, chat/, users/)
 │   ├── config/             config planes, typed settings, factories
 │   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · postgres/ psycopg pool · observability/ OTel facade: traces, metrics, logs
