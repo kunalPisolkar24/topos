@@ -23,12 +23,14 @@ provider "aws" {
   skip_region_validation      = local.is_emulator
 
   endpoints {
-    elasticache = local.effective_endpoint
-    rds         = local.effective_endpoint
-    docdb       = local.effective_endpoint
-    kafka       = local.effective_endpoint
-    iam         = local.effective_endpoint
-    sts         = local.effective_endpoint
+    elasticache    = local.effective_endpoint
+    rds            = local.effective_endpoint
+    ec2            = local.effective_endpoint
+    secretsmanager = local.effective_endpoint
+    docdb          = local.effective_endpoint
+    kafka          = local.effective_endpoint
+    iam            = local.effective_endpoint
+    sts            = local.effective_endpoint
   }
 
   default_tags {

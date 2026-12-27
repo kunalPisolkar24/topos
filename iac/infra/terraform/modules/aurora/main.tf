@@ -24,8 +24,8 @@ locals {
 
   instances = merge(local.writer_instances, local.reader_instances)
 
-  # RDS Proxy fronts every cluster unless it opts out; the Floci driver sends
-  # proxy_enabled = false because the emulator does not model the proxy APIs.
+  # RDS Proxy fronts every cluster unless it opts out; on Floci it needs
+  # FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC=true for real endpoint routing.
   proxied_clusters = {
     for key, cluster in var.clusters : key => cluster if cluster.proxy_enabled
   }

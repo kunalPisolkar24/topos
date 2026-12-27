@@ -182,6 +182,69 @@ run "connection_urls_require_tls" {
   }
 }
 
+run "a_second_cluster_plans_independently" {
+  command = plan
+
+  variables {
+    db_clusters = {
+      "topos-dev-users" = {
+        name                  = "topos-dev-users"
+        engine                = "aurora-postgresql"
+        engine_version        = "16.4"
+        database_name         = "users_db"
+        port                  = 5432
+        min_acu               = 0.5
+        max_acu               = 1
+        num_read_replicas     = 0
+        storage_encrypted     = true
+        backup_retention_days = 7
+        deletion_protection   = false
+        skip_final_snapshot   = true
+      }
+      "topos-dev-ai" = {
+        name                  = "topos-dev-ai"
+        engine                = "aurora-postgresql"
+        engine_version        = "16.4"
+        database_name         = "ai_db"
+        port                  = 5432
+        min_acu               = 0.5
+        max_acu               = 1
+        num_read_replicas     = 0
+        storage_encrypted     = true
+        backup_retention_days = 7
+        deletion_protection   = false
+        skip_final_snapshot   = true
+        proxy_enabled         = true
+      }
+    }
+  }
+
+  assert {
+    condition     = module.aurora[0].fabric["topos-dev-ai"].database_name == "ai_db"
+    error_message = "The ai cluster carries its own database name."
+  }
+
+  assert {
+    condition     = module.aurora[0].fabric["topos-dev-ai"].proxy_enabled == true && module.aurora[0].fabric["topos-dev-users"].proxy_enabled == true
+    error_message = "Both clusters front an RDS Proxy by default."
+  }
+
+  assert {
+    condition     = length(module.aurora[0].proxy_endpoints) == 2 && contains(keys(module.aurora[0].proxy_endpoints), "topos-dev-ai")
+    error_message = "Each cluster fronts its own RDS Proxy."
+  }
+
+  assert {
+    condition     = length(module.aurora[0].endpoints) == 2 && length(module.aurora[0].connection_urls) == 2
+    error_message = "Both clusters plan a direct writer endpoint and connection URL."
+  }
+
+  assert {
+    condition     = contains(module.aurora[0].instance_identifiers["topos-dev-ai"], "topos-dev-ai-writer")
+    error_message = "The ai cluster plans its own writer instance."
+  }
+}
+
 run "no_aurora_plans_no_database" {
   command = plan
 
