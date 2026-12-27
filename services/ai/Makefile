@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := run
 
+export PYTHONDONTWRITEBYTECODE := 1
+
 include mk/local.mk
 include mk/docker.mk
 include mk/tests.mk
