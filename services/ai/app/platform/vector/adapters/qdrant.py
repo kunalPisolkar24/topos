@@ -108,5 +108,47 @@ class QdrantPostIndex:
                 points_selector=[to_point_id(post_id)],
             )
 
+    def search(self, query: str, *, offset: int, limit: int) -> list[str]:
+        embedded = self._embedder.embed_query(query)
+        if self._sparse_enabled != (embedded.sparse is not None):
+            raise VectorStoreError(
+                "sparse embedding does not match the collection configuration"
+            )
+        with store_errors("failed to search posts"):
+            if self._sparse_enabled:
+                response = self._client.query_points(
+                    collection_name=self._collection,
+                    prefetch=[
+                        models.Prefetch(
+                            query=embedded.dense,
+                            using=DENSE_VECTOR,
+                            limit=offset + limit,
+                        ),
+                        models.Prefetch(
+                            query=embedded.sparse,
+                            using=SPARSE_VECTOR,
+                            limit=offset + limit,
+                        ),
+                    ],
+                    query=models.FusionQuery(fusion=models.Fusion.RRF),
+                    limit=limit,
+                    offset=offset,
+                    with_payload=["post_id"],
+                )
+            else:
+                response = self._client.query_points(
+                    collection_name=self._collection,
+                    query=embedded.dense,
+                    using=DENSE_VECTOR,
+                    limit=limit,
+                    offset=offset,
+                    with_payload=["post_id"],
+                )
+        return [
+            str(point.payload["post_id"])
+            for point in response.points
+            if point.payload is not None and point.payload.get("post_id") is not None
+        ]
+
     def close(self) -> None:
         self._client.close()

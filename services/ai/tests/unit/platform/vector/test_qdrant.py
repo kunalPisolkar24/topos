@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -49,12 +50,22 @@ class DocumentEmbedder:
 
 
 class RecordingClient:
-    def __init__(self, *, fail_upsert: bool = False, fail_delete: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        fail_upsert: bool = False,
+        fail_delete: bool = False,
+        fail_query: bool = False,
+        search_results: list[str] | None = None,
+    ) -> None:
         self.upserts: list[dict[str, Any]] = []
         self.deletes: list[dict[str, Any]] = []
+        self.queries: list[dict[str, Any]] = []
         self.closed = False
         self._fail_upsert = fail_upsert
         self._fail_delete = fail_delete
+        self._fail_query = fail_query
+        self._search_results = search_results or []
 
     def collection_exists(self, collection_name: str) -> bool:
         return False
@@ -74,6 +85,17 @@ class RecordingClient:
         if self._fail_delete:
             raise RuntimeError("delete exploded")
         self.deletes.append(kwargs)
+
+    def query_points(self, **kwargs: Any) -> Any:
+        if self._fail_query:
+            raise RuntimeError("query exploded")
+        self.queries.append(kwargs)
+        return SimpleNamespace(
+            points=[
+                SimpleNamespace(payload={"post_id": post_id})
+                for post_id in self._search_results
+            ]
+        )
 
     def close(self) -> None:
         self.closed = True
@@ -230,14 +252,66 @@ def test_index_post_passes_documents_through_unchanged() -> None:
     assert point.payload["post_id"] == "post-1"
 
 
+def test_search_hybrid_query_maps_payload_post_ids() -> None:
+    client = RecordingClient(search_results=["post-9", "post-7"])
+    index = _index(client, StubEmbedder())
+
+    assert index.search("rust", offset=2, limit=3) == ["post-9", "post-7"]
+
+    call = client.queries[0]
+    assert call["collection_name"] == "posts"
+    assert call["limit"] == 3
+    assert call["offset"] == 2
+    assert call["with_payload"] == ["post_id"]
+    assert call["query"].fusion == models.Fusion.RRF
+    prefetches = call["prefetch"]
+    assert [prefetch.using for prefetch in prefetches] == ["dense", "sparse"]
+    assert [prefetch.limit for prefetch in prefetches] == [5, 5]
+    assert prefetches[0].query == [0.25] * 384
+    assert prefetches[1].query.indices == [1, 4]
+
+
+def test_search_dense_only_query_skips_prefetch() -> None:
+    client = RecordingClient(search_results=["post-3"])
+    index = _index(client, StubEmbedder(sparse_enabled=False), sparse_enabled=False)
+
+    assert index.search("rust", offset=0, limit=10) == ["post-3"]
+
+    call = client.queries[0]
+    assert call["query"] == [0.25] * 384
+    assert call["using"] == "dense"
+    assert "prefetch" not in call
+
+
+def test_search_rejects_a_sparse_mismatch() -> None:
+    index = _index(RecordingClient(), StubEmbedder(sparse_enabled=False))
+
+    with pytest.raises(VectorStoreError, match="sparse"):
+        index.search("rust", offset=0, limit=10)
+
+
+def test_search_round_trips_through_an_in_memory_collection() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(_post())
+    index.index_post(_post(post_id="post-2", title="Other"))
+
+    assert set(index.search("rust", offset=0, limit=10)) == {"post-1", "post-2"}
+    assert len(index.search("rust", offset=0, limit=1)) == 1
+
+
 def test_store_failures_are_wrapped() -> None:
     failing_upsert = _index(RecordingClient(fail_upsert=True), StubEmbedder())
     failing_delete = _index(RecordingClient(fail_delete=True), StubEmbedder())
+    failing_search = _index(RecordingClient(fail_query=True), StubEmbedder())
 
     with pytest.raises(VectorStoreError, match="failed to index post"):
         failing_upsert.index_post(_post())
     with pytest.raises(VectorStoreError, match="failed to delete post"):
         failing_delete.delete_post("post-1")
+    with pytest.raises(VectorStoreError, match="failed to search posts"):
+        failing_search.search("rust", offset=0, limit=10)
 
 
 def test_close_delegates_to_the_client() -> None:

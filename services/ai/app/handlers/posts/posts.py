@@ -44,8 +44,15 @@ def delete_post(post_id: str, http_request: Request) -> Response:
     return Response(status_code=204)
 
 
-def search_posts(request: SearchRequest) -> SearchResponse:
-    post_ids = ["dummy-post-1", "dummy-post-2"]
+def search_posts(request: SearchRequest, http_request: Request) -> SearchResponse:
+    try:
+        post_ids = post_index_provider(http_request).search(
+            request.query, offset=request.offset, limit=request.limit
+        )
+    except EmbeddingError as exc:
+        raise embedding_failed() from exc
+    except VectorStoreError as exc:
+        raise store_unavailable() from exc
     return SearchResponse(post_ids=post_ids, total=len(post_ids))
 
 

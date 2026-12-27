@@ -44,6 +44,9 @@ class _StubPostIndex:
     def delete_post(self, post_id: str) -> None:
         pass
 
+    def search(self, query: str, *, offset: int, limit: int) -> list[str]:
+        return []
+
     def close(self) -> None:
         pass
 

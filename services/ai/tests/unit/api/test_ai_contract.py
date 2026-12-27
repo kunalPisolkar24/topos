@@ -44,6 +44,8 @@ class StubPostIndex:
     def __init__(self) -> None:
         self.indexed: list[PostIndexInput] = []
         self.deleted: list[str] = []
+        self.searches: list[tuple[str, int, int]] = []
+        self.search_results: list[str] = []
         self.fail_embedding = False
         self.fail_store = False
 
@@ -61,6 +63,14 @@ class StubPostIndex:
         if self.fail_store:
             raise VectorStoreError("stub store failure")
         self.deleted.append(post_id)
+
+    def search(self, query: str, *, offset: int, limit: int) -> list[str]:
+        if self.fail_embedding:
+            raise EmbeddingError("stub embedding failure")
+        if self.fail_store:
+            raise VectorStoreError("stub store failure")
+        self.searches.append((query, offset, limit))
+        return self.search_results[offset : offset + limit]
 
     def close(self) -> None:
         pass
@@ -153,9 +163,10 @@ def test_joint_validation_rejects_missing_and_invalid_fields() -> None:
     assert bad_mode.status_code == 422
 
 
-def test_post_index_search_and_related_return_dummy_content() -> None:
+def test_post_index_search_uses_store_and_related_still_returns_dummy() -> None:
     app = _app()
     stub: StubPostIndex = app.state.post_index
+    stub.search_results = ["post-1", "post-2", "post-3"]
     with TestClient(app) as client:
         indexed = client.put(
             "/api/v1/ai/posts/post-1",
@@ -169,7 +180,9 @@ def test_post_index_search_and_related_return_dummy_content() -> None:
             headers=_HEADERS,
         )
         search = client.post(
-            "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
+            "/api/v1/ai/search",
+            json={"query": "rust", "offset": 1, "limit": 2},
+            headers=_HEADERS,
         )
         related = client.get("/api/v1/ai/posts/post-1/related", headers=_HEADERS)
         deleted = client.delete("/api/v1/ai/posts/post-1", headers=_HEADERS)
@@ -177,7 +190,8 @@ def test_post_index_search_and_related_return_dummy_content() -> None:
     assert indexed.status_code == 200
     assert indexed.json() == {}
     assert search.status_code == 200
-    assert search.json() == {"post_ids": ["dummy-post-1", "dummy-post-2"], "total": 2}
+    assert search.json() == {"post_ids": ["post-2", "post-3"], "total": 2}
+    assert stub.searches == [("rust", 1, 2)]
     assert related.status_code == 200
     assert related.json()["total"] == 3
     assert len(related.json()["post_ids"]) == 3
@@ -205,6 +219,9 @@ def test_post_index_maps_failures_and_blank_title() -> None:
             json={"title": "a title", "body": "a body"},
             headers=_HEADERS,
         )
+        embedding_search = client.post(
+            "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
+        )
         stub.fail_embedding = False
         stub.fail_store = True
         store_put = client.put(
@@ -213,11 +230,16 @@ def test_post_index_maps_failures_and_blank_title() -> None:
             headers=_HEADERS,
         )
         store_delete = client.delete("/api/v1/ai/posts/post-1", headers=_HEADERS)
+        store_search = client.post(
+            "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
+        )
 
     assert blank.status_code == 422
     assert embedding.status_code == 502
+    assert embedding_search.status_code == 502
     assert store_put.status_code == 503
     assert store_delete.status_code == 503
+    assert store_search.status_code == 503
 
 
 def test_interaction_records_a_dummy_noop() -> None:
