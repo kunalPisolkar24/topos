@@ -221,7 +221,12 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
 
     monkeypatch.setattr(wiring, "AWSClientFactory", FakeFactory)
     monkeypatch.setattr(
-        wiring, "BedrockLLM", lambda client, model_id: (client, model_id)
+        wiring, "BedrockAdapter", lambda client, model_id: ("adapter", client, model_id)
+    )
+    monkeypatch.setattr(
+        wiring,
+        "BedrockStrategy",
+        lambda adapter, **kwargs: ("strategy", adapter, kwargs),
     )
     settings = Settings.model_validate(
         {
@@ -233,7 +238,11 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
         }
     )
 
-    assert wiring.build_llm(settings) == ("client", "global.anthropic.claude-haiku-5-5")
+    assert wiring.build_llm(settings) == (
+        "strategy",
+        ("adapter", "client", "global.anthropic.claude-haiku-5-5"),
+        {"model_id": "global.anthropic.claude-haiku-5-5"},
+    )
     assert built["region"] == "ap-south-1"
     assert built["endpoint_url"] == "http://localhost:4566"
     assert built["service"] == "bedrock-runtime"

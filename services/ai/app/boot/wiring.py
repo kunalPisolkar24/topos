@@ -10,8 +10,9 @@ from ..platform.embedding.adapters.inference import InferenceAdapter
 from ..platform.embedding.interfaces import EmbeddingProvider
 from ..platform.embedding.strategies.fastembed import FastEmbedStrategy
 from ..platform.embedding.strategies.inference import InferenceStrategy
-from ..platform.llm.bedrock import BedrockLLM
+from ..platform.llm.adapters.bedrock import BedrockAdapter
 from ..platform.llm.interfaces import LLMProvider
+from ..platform.llm.strategies.bedrock import BedrockStrategy
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
 
@@ -30,7 +31,8 @@ def build_llm(settings: Settings) -> LLMProvider:
         retries={"max_attempts": 3, "mode": "standard"},
     )
     client = factory.create_client("bedrock-runtime", config=config)
-    return BedrockLLM(client, settings.bedrock_model_id)
+    adapter = BedrockAdapter(client, settings.bedrock_model_id)
+    return BedrockStrategy(adapter, model_id=settings.bedrock_model_id)
 
 
 def build_embedding_provider(settings: Settings) -> EmbeddingProvider:

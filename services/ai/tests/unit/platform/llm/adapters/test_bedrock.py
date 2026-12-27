@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
 
-from app.platform.llm.bedrock import BedrockLLM
+from app.platform.llm.adapters.bedrock import BedrockAdapter
 from app.platform.llm.errors import (
     ContentFilteredError,
     LLMOutputError,
@@ -11,6 +11,7 @@ from app.platform.llm.errors import (
     LLMTimeoutError,
     LLMUnavailableError,
 )
+from app.platform.llm.interfaces import Completion
 
 _MODEL = "global.anthropic.claude-haiku-5-5"
 
@@ -27,17 +28,17 @@ class StubConverse:
         return self._reply
 
 
-def _provider(reply: Any) -> tuple[BedrockLLM, StubConverse]:
+def _adapter(reply: Any) -> tuple[BedrockAdapter, StubConverse]:
     client = StubConverse(reply)
-    return BedrockLLM(client, _MODEL), client
+    return BedrockAdapter(client, _MODEL), client
 
 
-def _complete(llm: BedrockLLM) -> str:
-    return llm.complete("sys", "user", max_tokens=128, temperature=0.2)
+def _complete(adapter: BedrockAdapter) -> Completion:
+    return adapter.complete("sys", "user", max_tokens=128, temperature=0.2)
 
 
 def test_converse_request_shape_and_text_join() -> None:
-    llm, client = _provider(
+    adapter, client = _adapter(
         {
             "stopReason": "end_turn",
             "output": {
@@ -50,7 +51,12 @@ def test_converse_request_shape_and_text_join() -> None:
         }
     )
 
-    assert _complete(llm) == "hello world"
+    assert _complete(adapter) == Completion(
+        text="hello world",
+        stop_reason="end_turn",
+        input_tokens=10,
+        output_tokens=3,
+    )
     assert client.calls == [
         {
             "modelId": _MODEL,
@@ -86,25 +92,12 @@ def test_converse_request_shape_and_text_join() -> None:
             {"stopReason": "tool_use", "output": {"message": {"content": []}}},
             LLMOutputError,
         ),
-        (
-            {"stopReason": "end_turn", "output": {"message": {"content": []}}},
-            LLMOutputError,
-        ),
-        (
-            {
-                "stopReason": "end_turn",
-                "output": {"message": {"content": [{"text": "  "}]}},
-            },
-            LLMOutputError,
-        ),
     ],
 )
-def test_stop_reasons_and_empty_output_map_to_errors(
-    reply: Any, error: type[Exception]
-) -> None:
-    llm, _ = _provider(reply)
+def test_stop_reasons_map_to_errors(reply: Any, error: type[Exception]) -> None:
+    adapter, _ = _adapter(reply)
     with pytest.raises(error):
-        _complete(llm)
+        _complete(adapter)
 
 
 @pytest.mark.parametrize(
@@ -124,18 +117,20 @@ def test_client_error_codes_map_to_provider_errors(
     code: str, error: type[Exception]
 ) -> None:
     exc = ClientError({"Error": {"Code": code, "Message": "boom"}}, "Converse")
-    llm, _ = _provider(exc)
+    adapter, _ = _adapter(exc)
     with pytest.raises(error):
-        _complete(llm)
+        _complete(adapter)
 
 
 def test_read_timeout_maps_to_timeout() -> None:
-    llm, _ = _provider(ReadTimeoutError(endpoint_url="http://localhost:4566"))
+    adapter, _ = _adapter(ReadTimeoutError(endpoint_url="http://localhost:4566"))
     with pytest.raises(LLMTimeoutError):
-        _complete(llm)
+        _complete(adapter)
 
 
 def test_connection_failure_maps_to_unavailable() -> None:
-    llm, _ = _provider(BotoCoreError(error_code="ConnectTimeout", error_message="down"))
+    adapter, _ = _adapter(
+        BotoCoreError(error_code="ConnectTimeout", error_message="down")
+    )
     with pytest.raises(LLMUnavailableError):
-        _complete(llm)
+        _complete(adapter)

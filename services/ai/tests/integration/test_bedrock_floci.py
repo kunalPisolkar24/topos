@@ -5,7 +5,8 @@ import boto3
 import pytest
 from botocore.config import Config
 
-from app.platform.llm.bedrock import BedrockLLM
+from app.platform.llm.adapters.bedrock import BedrockAdapter
+from app.platform.llm.strategies.bedrock import BedrockStrategy
 
 LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 
@@ -37,7 +38,8 @@ def test_bedrock_converse_round_trips_through_floci(
         region_name="ap-south-1",
         config=Config(connect_timeout=5, read_timeout=30),
     )
-    llm = BedrockLLM(client, "global.anthropic.claude-haiku-5-5")
+    model_id = "global.anthropic.claude-haiku-5-5"
+    llm = BedrockStrategy(BedrockAdapter(client, model_id), model_id=model_id)
 
     text = llm.complete(
         "You are a concise editor.",
