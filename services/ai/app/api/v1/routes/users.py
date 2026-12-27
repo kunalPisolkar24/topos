@@ -1,0 +1,15 @@
+from fastapi import APIRouter
+
+from ....handlers.users import recommend_feed, record_interaction
+from ....models.users import FeedResponse
+
+router = APIRouter(prefix="/ai")
+router.add_api_route(
+    "/users/{user_id}/interactions", record_interaction, methods=["POST"]
+)
+router.add_api_route(
+    "/users/{user_id}/feed",
+    recommend_feed,
+    methods=["GET"],
+    response_model=FeedResponse,
+)
