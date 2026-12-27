@@ -1,10 +1,10 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from ..errors import PostgresError
-from .sqlc.ping import Querier
 
 
 @contextmanager
@@ -22,11 +22,8 @@ class PsycopgPostgres:
         self._engine = engine
 
     def ping(self) -> None:
-        with _adapter_errors("failed to ping postgres"):
-            with self._engine.connect() as conn:
-                ok = Querier(conn).ping()
-            if not ok:
-                raise PostgresError("failed to ping postgres: db_ping returned no row")
+        with _adapter_errors("failed to ping postgres"), self._engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
 
     def close(self) -> None:
         with _adapter_errors("failed to close postgres"):

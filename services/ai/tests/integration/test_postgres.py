@@ -8,8 +8,6 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.boot.wiring import build_postgres
 from app.config.settings import Settings
-from app.platform.postgres.adapters.psycopg import PsycopgPostgres
-from app.platform.postgres.errors import PostgresError
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations"
 
@@ -61,17 +59,5 @@ def test_build_postgres_pings_a_migrated_postgres(postgres_url: str) -> None:
     postgres = build_postgres(_settings(postgres_url))
     try:
         postgres.ping()
-    finally:
-        postgres.close()
-
-
-def test_migrating_down_removes_db_ping(postgres_url: str) -> None:
-    _apply(postgres_url, "down")
-
-    engine = create_engine(postgres_url, connect_args={"prepare_threshold": None})
-    postgres = PsycopgPostgres(engine)
-    try:
-        with pytest.raises(PostgresError, match="failed to ping postgres"):
-            postgres.ping()
     finally:
         postgres.close()
