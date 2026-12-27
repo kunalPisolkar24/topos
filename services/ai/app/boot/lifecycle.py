@@ -4,12 +4,10 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 
-from ..config import deployment_flick
-from ..platform.observability import (
-    BuildObservabilityInput,
-    build_observability_service,
-)
+from ..config.settings import deployment_flick
+from ..platform.observability.inputs import BuildObservabilityInput
 from ..platform.observability.logger import configure_logging
+from ..platform.observability.otel.boot import build_observability_service
 from .wiring import (
     build_embedding_provider,
     build_llm,

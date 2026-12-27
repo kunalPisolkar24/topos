@@ -1,7 +1,12 @@
 from fastapi import APIRouter
 
-from ....handlers.posts import delete_post, index_post, related_posts, search_posts
-from ....models.posts import RelatedResponse, SearchResponse
+from ....handlers.posts.posts import (
+    delete_post,
+    index_post,
+    related_posts,
+    search_posts,
+)
+from ....models.posts.posts import RelatedResponse, SearchResponse
 
 router = APIRouter(prefix="/ai")
 router.add_api_route("/posts/{post_id}", index_post, methods=["PUT"])

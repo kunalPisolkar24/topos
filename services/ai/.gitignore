@@ -2,4 +2,5 @@
 .coverage
 htmlcov/
 .cache/
+__pycache__/
 infra/environments/.env

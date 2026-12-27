@@ -1,6 +1,6 @@
 from fastapi import Query
 
-from ...models.users import FeedResponse, InteractionRequest, RecommendMode
+from ...models.users.users import FeedResponse, InteractionRequest, RecommendMode
 
 
 def record_interaction(user_id: str, request: InteractionRequest) -> dict[str, str]:

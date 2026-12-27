@@ -3,9 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from app.config import ConfigFactory, Settings, deployment_flick
 from app.config.adapters.dotenv import DotEnvAdapter
 from app.config.errors import ConfigFetchError
+from app.config.factories.config_factory import ConfigFactory
+from app.config.settings import Settings, deployment_flick
 
 LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 PLANE_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"

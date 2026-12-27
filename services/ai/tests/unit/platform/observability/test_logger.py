@@ -10,7 +10,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 
-from app.platform.observability.adapters import LogsAdapter
+from app.platform.observability.adapters.logs import LogsAdapter
 from app.platform.observability.logger import configure_logging
 from tests.unit.platform.observability.memory import MemoryLogExporter
 

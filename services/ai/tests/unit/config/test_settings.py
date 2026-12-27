@@ -3,10 +3,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import EmbeddingMode, Settings, deployment_flick
 from app.config.adapters import dotenv as dotenv_module
 from app.config.adapters.dotenv import DotEnvAdapter
 from app.config.provider import DevConfig
+from app.config.settings import Settings, deployment_flick
+from app.config.types import EmbeddingMode
 
 
 class StubProvider:

@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from app.config import ConfigFactory, ProdConfig
 from app.config.errors import ConfigFetchError
 from app.config.factories.aws_client_factory import AWSClientFactory
-from app.config.provider import DevConfig
+from app.config.factories.config_factory import ConfigFactory
+from app.config.provider import DevConfig, ProdConfig
 from app.platform.observability.logger import configure_logging
 
 

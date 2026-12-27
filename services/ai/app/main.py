@@ -1,8 +1,9 @@
 from fastapi import FastAPI
 
-from .api import api_router
-from .boot import lifespan
-from .handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from .api.router import api_router
+from .boot.lifecycle import lifespan
+from .handlers.middlewares.auth import APIKeyMiddleware
+from .handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from .platform.observability.logger import configure_logging
 
 configure_logging()

@@ -8,14 +8,13 @@ from fastapi import FastAPI
 from opentelemetry.sdk.metrics import Counter, Histogram
 from opentelemetry.sdk.metrics.export import AggregationTemporality
 
-from app.config import DeploymentEnvironment, Settings
-from app.platform.observability import (
-    BuildObservabilityInput,
-    NullObservability,
-    Observability,
-    ObservabilityService,
-    build_observability_service,
-)
+from app.config.settings import Settings
+from app.config.types import DeploymentEnvironment
+from app.platform.observability.inputs import BuildObservabilityInput
+from app.platform.observability.interfaces import Observability
+from app.platform.observability.null import NullObservability
+from app.platform.observability.otel.boot import build_observability_service
+from app.platform.observability.otel.service import ObservabilityService
 
 _FLICK = DeploymentEnvironment.DEV
 

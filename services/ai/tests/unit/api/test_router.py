@@ -3,9 +3,10 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import api_router
-from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
-from app.platform.observability import NullObservability
+from app.api.router import api_router
+from app.handlers.middlewares.auth import APIKeyMiddleware
+from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
+from app.platform.observability.null import NullObservability
 
 
 def _app() -> FastAPI:

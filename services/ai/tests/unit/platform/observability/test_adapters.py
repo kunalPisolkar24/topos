@@ -5,12 +5,9 @@ from typing import Any, cast
 import pytest
 from opentelemetry.sdk.resources import Resource
 
-from app.platform.observability.adapters import (
-    LogsAdapter,
-    MetricsAdapter,
-    TracesAdapter,
-)
-from app.platform.observability.adapters.logs import _UVICORN_LOGGERS
+from app.platform.observability.adapters.logs import _UVICORN_LOGGERS, LogsAdapter
+from app.platform.observability.adapters.metrics import MetricsAdapter
+from app.platform.observability.adapters.traces import TracesAdapter
 from tests.unit.platform.observability.memory import (
     MemoryLogExporter,
     MemoryMetricExporter,

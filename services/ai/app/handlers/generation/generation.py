@@ -1,7 +1,7 @@
 import structlog
 from fastapi import Request
 
-from ...models.generation import (
+from ...models.generation.generation import (
     PostGenerationRequest,
     PostGenerationResponse,
     SummaryRequest,
@@ -17,7 +17,7 @@ from ...platform.llm.prompts import (
     TAGS_PROMPT,
     styled_post_user_prompt,
 )
-from ...platform.llm.utils import clean_html
+from ...platform.llm.utils.text import clean_html
 from ...platform.llm.verify import repair_user_prompt, spec_for_length, verify_post
 from ..utils.provider import llm_provider
 from .constants import POST_MAX_TOKENS, SUMMARY_MAX_TOKENS, TAGS_MAX_TOKENS

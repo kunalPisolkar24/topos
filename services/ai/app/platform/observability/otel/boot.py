@@ -6,7 +6,9 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.metrics import Counter, Histogram
 from opentelemetry.sdk.metrics.export import AggregationTemporality
 
-from ..adapters import LogsAdapter, MetricsAdapter, TracesAdapter
+from ..adapters.logs import LogsAdapter
+from ..adapters.metrics import MetricsAdapter
+from ..adapters.traces import TracesAdapter
 from ..inputs import BuildObservabilityInput, ObservabilityDependencies
 from ..interfaces import Observability
 from ..null import NullObservability

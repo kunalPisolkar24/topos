@@ -8,7 +8,9 @@ if TYPE_CHECKING:
 
     from ...config.settings import Settings
     from ...config.types import DeploymentEnvironment
-    from .adapters import LogsAdapter, MetricsAdapter, TracesAdapter
+    from .adapters.logs import LogsAdapter
+    from .adapters.metrics import MetricsAdapter
+    from .adapters.traces import TracesAdapter
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,4 +1,5 @@
-from app.platform.llm.utils import clean_html, extract_json, sanitize_post_html
+from app.platform.llm.utils.sanitize import sanitize_post_html
+from app.platform.llm.utils.text import clean_html, extract_json
 from app.platform.llm.verify import repair_user_prompt, spec_for_length, verify_post
 
 

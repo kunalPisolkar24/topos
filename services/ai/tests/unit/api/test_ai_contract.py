@@ -4,11 +4,12 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import api_router
-from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from app.api.router import api_router
+from app.handlers.middlewares.auth import APIKeyMiddleware
+from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
-from app.platform.observability import NullObservability
+from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import PostIndexInput
 

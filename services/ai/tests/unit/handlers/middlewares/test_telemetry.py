@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.handlers.middlewares import RequestTelemetryMiddleware
+from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 
 
 class SpyObservability:

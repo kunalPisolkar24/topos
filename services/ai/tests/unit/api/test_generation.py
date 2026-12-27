@@ -4,15 +4,16 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api import api_router
-from app.handlers.middlewares import APIKeyMiddleware, RequestTelemetryMiddleware
+from app.api.router import api_router
+from app.handlers.middlewares.auth import APIKeyMiddleware
+from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from app.platform.llm.errors import (
     ContentFilteredError,
     LLMOutputError,
     LLMTimeoutError,
     LLMUnavailableError,
 )
-from app.platform.observability import NullObservability
+from app.platform.observability.null import NullObservability
 
 _KEY = "unit-test-key-000001"
 _HEADERS = {"x-api-key": _KEY}

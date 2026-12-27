@@ -1,14 +1,18 @@
 from botocore.config import Config
 from qdrant_client import QdrantClient
 
-from ..config import AWSClientFactory, ConfigFactory, Settings
+from ..config.factories.aws_client_factory import AWSClientFactory
+from ..config.factories.config_factory import ConfigFactory
+from ..config.settings import Settings
 from ..config.types import DeploymentEnvironment, EmbeddingMode
-from ..platform.embedding.adapters import FastEmbedAdapter, InferenceAdapter
+from ..platform.embedding.adapters.fastembed import FastEmbedAdapter
+from ..platform.embedding.adapters.inference import InferenceAdapter
 from ..platform.embedding.interfaces import EmbeddingProvider
-from ..platform.embedding.strategies import FastEmbedStrategy, InferenceStrategy
-from ..platform.llm import BedrockLLM
+from ..platform.embedding.strategies.fastembed import FastEmbedStrategy
+from ..platform.embedding.strategies.inference import InferenceStrategy
+from ..platform.llm.bedrock import BedrockLLM
 from ..platform.llm.interfaces import LLMProvider
-from ..platform.vector.adapters import QdrantPostIndex
+from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
 
 
