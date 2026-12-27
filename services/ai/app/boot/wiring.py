@@ -73,6 +73,7 @@ def build_postgres(settings: Settings) -> Postgres:
             "prepare_threshold": None,
             "connect_timeout": settings.postgres_connect_timeout_seconds,
         },
+        open=True,
     )
     postgres = PsycopgPostgres(pool)
     deadline = time.monotonic() + _POSTGRES_CONNECT_BUDGET_SECONDS

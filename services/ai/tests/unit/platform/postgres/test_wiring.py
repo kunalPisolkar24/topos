@@ -74,6 +74,7 @@ def test_build_postgres_maps_the_settings_onto_the_pool(
         "max_idle": 600,
         "max_lifetime": 7200,
         "kwargs": {"prepare_threshold": None, "connect_timeout": 3},
+        "open": True,
     }
     assert fake.pings == 1
 

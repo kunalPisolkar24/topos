@@ -1,10 +1,13 @@
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import LiteralString, cast
+from typing import Any, LiteralString, cast
+from uuid import uuid4
 
 import psycopg
 import pytest
 from docker.errors import DockerException
+from psycopg import Connection
 from testcontainers.community.postgres import PostgresContainer
 
 from app.boot.wiring import build_postgres
@@ -32,10 +35,12 @@ def postgres_url() -> Iterator[str]:
         container.stop()
 
 
+def _pg_url(url: str) -> str:
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
 def _apply(url: str, section: str) -> None:
-    with psycopg.connect(
-        url.replace("postgresql+psycopg://", "postgresql://", 1)
-    ) as conn:
+    with psycopg.connect(_pg_url(url)) as conn:
         for path in sorted(MIGRATIONS_PATH.glob("*.sql")):
             parts = path.read_text().split("-- migrate:down")
             up = parts[0].removeprefix("-- migrate:up").strip()
@@ -48,9 +53,23 @@ def _settings(url: str) -> Settings:
     return Settings.model_validate(
         {
             "api_key": "a" * 20,
-            "database_url": url.replace("postgresql+psycopg://", "postgresql://", 1),
+            "database_url": _pg_url(url),
         }
     )
+
+
+def _scalar(conn: Connection, sql: str, params: tuple[Any, ...] = ()) -> Any:
+    row = conn.execute(cast(LiteralString, sql), params).fetchone()
+    assert row is not None
+    return row[0]
+
+
+def _get_event(conn: Connection, event_id: str) -> tuple[Any, ...] | None:
+    return conn.execute(
+        "SELECT status, attempts, claim_token, completed_at, last_error "
+        "FROM post_index_events_get(%s, %s)",
+        ("posts-indexer", event_id),
+    ).fetchone()
 
 
 def test_build_postgres_pings_a_migrated_postgres(postgres_url: str) -> None:
@@ -61,3 +80,195 @@ def test_build_postgres_pings_a_migrated_postgres(postgres_url: str) -> None:
         postgres.ping()
     finally:
         postgres.close()
+
+
+def test_post_index_events_claim_lifecycle(postgres_url: str) -> None:
+    _apply(postgres_url, "up")
+    first_token = uuid4()
+    second_token = uuid4()
+
+    with psycopg.connect(_pg_url(postgres_url)) as conn:
+        create = (
+            "SELECT post_index_events_create(%s, %s, %s, %s, %s)",
+            ("posts-indexer", "evt-life", "post-1", "index", first_token),
+        )
+        assert _scalar(conn, *create) is True
+        assert _scalar(conn, *create) is False
+        assert _get_event(conn, "evt-life") == (
+            "PROCESSING",
+            1,
+            first_token,
+            None,
+            "",
+        )
+
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_complete(%s, %s, %s)",
+                ("posts-indexer", "evt-life", second_token),
+            )
+            is False
+        )
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_fail(%s, %s, %s, %s)",
+                ("posts-indexer", "evt-life", first_token, "embedding exploded"),
+            )
+            is True
+        )
+        assert _get_event(conn, "evt-life") == (
+            "FAILED",
+            1,
+            first_token,
+            None,
+            "embedding exploded",
+        )
+
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_reclaim(%s, %s, %s, %s)",
+                ("posts-indexer", "evt-life", first_token, second_token),
+            )
+            is True
+        )
+        assert _get_event(conn, "evt-life") == (
+            "PROCESSING",
+            2,
+            second_token,
+            None,
+            "",
+        )
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_reclaim(%s, %s, %s, %s)",
+                ("posts-indexer", "evt-life", first_token, uuid4()),
+            )
+            is False
+        )
+
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_complete(%s, %s, %s)",
+                ("posts-indexer", "evt-life", second_token),
+            )
+            is True
+        )
+        completed = _get_event(conn, "evt-life")
+        assert completed is not None
+        assert completed[0] == "COMPLETED"
+        assert completed[3] is not None
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_complete(%s, %s, %s)",
+                ("posts-indexer", "evt-life", second_token),
+            )
+            is False
+        )
+
+
+def test_post_index_events_cleanup_deletes_only_stale_rows(
+    postgres_url: str,
+) -> None:
+    _apply(postgres_url, "up")
+    cutoff = datetime.now(UTC) - timedelta(days=30)
+
+    with psycopg.connect(_pg_url(postgres_url)) as conn:
+        events = (
+            ("evt-old-completed", uuid4()),
+            ("evt-old-failed", uuid4()),
+            ("evt-old-processing", uuid4()),
+            ("evt-fresh-completed", uuid4()),
+        )
+        for event_id, token in events:
+            assert (
+                _scalar(
+                    conn,
+                    "SELECT post_index_events_create(%s, %s, %s, %s, %s)",
+                    ("posts-indexer", event_id, "post-1", "index", token),
+                )
+                is True
+            )
+        tokens = dict(events)
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_complete(%s, %s, %s)",
+                ("posts-indexer", "evt-old-completed", tokens["evt-old-completed"]),
+            )
+            is True
+        )
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_fail(%s, %s, %s, %s)",
+                ("posts-indexer", "evt-old-failed", tokens["evt-old-failed"], "boom"),
+            )
+            is True
+        )
+        assert (
+            _scalar(
+                conn,
+                "SELECT post_index_events_complete(%s, %s, %s)",
+                (
+                    "posts-indexer",
+                    "evt-fresh-completed",
+                    tokens["evt-fresh-completed"],
+                ),
+            )
+            is True
+        )
+
+        conn.execute(
+            "UPDATE post_index_events SET completed_at = now() - interval '31 days' "
+            "WHERE event_id = %s",
+            ("evt-old-completed",),
+        )
+        conn.execute(
+            "UPDATE post_index_events SET updated_at = now() - interval '31 days' "
+            "WHERE event_id = %s",
+            ("evt-old-failed",),
+        )
+        conn.execute(
+            "UPDATE post_index_events SET claimed_at = now() - interval '31 days' "
+            "WHERE event_id = %s",
+            ("evt-old-processing",),
+        )
+
+        deleted = _scalar(
+            conn,
+            "SELECT post_index_events_cleanup(%s, %s)",
+            (1000, cutoff),
+        )
+        assert deleted == 3
+        assert _get_event(conn, "evt-old-completed") is None
+        assert _get_event(conn, "evt-old-failed") is None
+        assert _get_event(conn, "evt-old-processing") is None
+        fresh = _get_event(conn, "evt-fresh-completed")
+        assert fresh is not None
+        assert fresh[0] == "COMPLETED"
+
+
+def test_migrating_down_removes_post_index_events(postgres_url: str) -> None:
+    _apply(postgres_url, "down")
+
+    with psycopg.connect(_pg_url(postgres_url)) as conn:
+        tables = _scalar(
+            conn,
+            "SELECT count(*) FROM information_schema.tables WHERE table_name = %s",
+            ("post_index_events",),
+        )
+        functions = _scalar(
+            conn,
+            "SELECT count(*) FROM pg_proc WHERE proname LIKE %s",
+            ("post_index_events_%",),
+        )
+    assert tables == 0
+    assert functions == 0
+
+    _apply(postgres_url, "up")
