@@ -1,7 +1,5 @@
 DBMATE_VERSION := v2.39.0
 DBMATE_BIN := .bin/dbmate
-SQLC_VERSION := v1.31.1
-SQLC_BIN := $(if $(wildcard .bin/sqlc),.bin/sqlc,$(shell command -v sqlc 2>/dev/null))
 MIGRATIONS_PATH := database/migrations
 POSTGRES_ENV_FILE := $(if $(wildcard ../../iac/infra/docker/postgres/.env),../../iac/infra/docker/postgres/.env,../../iac/infra/docker/postgres/.env.example)
 POSTGRES_COMPOSE := docker compose --env-file $(POSTGRES_ENV_FILE) -f ../../iac/infra/docker/postgres/compose.yml
@@ -12,14 +10,11 @@ POSTGRES_SUPERPASSWORD := $(or $(POSTGRES_PASSWORD),$(POSTGRES_PASSWORD_FILE),lo
 AI_POSTGRES_USER := ai
 AI_POSTGRES_DB := ai_db
 
-.PHONY: help-db dbmate-install dbmate-check sqlc-install sqlc-generate sqlc-check migrate-up migrate-down migrate-status migrate-create migrate-up-image db-up db-down
+.PHONY: help-db dbmate-install dbmate-check migrate-up migrate-down migrate-status migrate-create migrate-up-image db-up db-down
 
 help-db:
 	@echo "Postgres commands (mk/db.mk):"
 	@echo "  dbmate-install    download the pinned dbmate CLI ($(DBMATE_VERSION)) into .bin/"
-	@echo "  sqlc-install      download the pinned sqlc CLI ($(SQLC_VERSION)) into .bin/"
-	@echo "  sqlc-generate     regenerate app/platform/postgres/adapters/sqlc from database/"
-	@echo "  sqlc-check        regenerate and fail if the committed output drifts"
 	@echo "  migrate-up        apply all pending migrations (DATABASE_URL_MIGRATE, direct endpoint)"
 	@echo "  migrate-down      roll back the most recent migration"
 	@echo "  migrate-status    list applied and pending migrations"
@@ -40,28 +35,6 @@ dbmate-install:
 
 dbmate-check:
 	@test -x $(DBMATE_BIN) || (echo "dbmate CLI not installed; run make dbmate-install" && exit 1)
-
-sqlc-install:
-	@mkdir -p .bin
-	@os=$$(uname -s | tr '[:upper:]' '[:lower:]'); \
-	arch=$$(uname -m); \
-	case $$os in darwin) os=darwin ;; esac; \
-	case $$arch in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac; \
-	curl -fsSL https://github.com/sqlc-dev/sqlc/releases/download/$(SQLC_VERSION)/sqlc_$(SQLC_VERSION:v%=%)_$${os}_$${arch}.tar.gz \
-		| tar xz -C .bin sqlc && chmod +x .bin/sqlc && echo "sqlc $(SQLC_VERSION) installed to .bin/sqlc"
-
-sqlc-generate:
-	@test -n "$(SQLC_BIN)" && test -x "$(SQLC_BIN)" || (echo "sqlc CLI not found; run make sqlc-install" && exit 1)
-	$(SQLC_BIN) generate -f database/sqlc.yaml
-
-sqlc-check:
-	@test -n "$(SQLC_BIN)" && test -x "$(SQLC_BIN)" || (echo "sqlc CLI not found; run make sqlc-install" && exit 1)
-	@tmp=$$(mktemp -d); \
-	cp -r app/platform/postgres/adapters/sqlc $$tmp/expected; \
-	$(SQLC_BIN) generate -f database/sqlc.yaml; \
-	diff -r $$tmp/expected app/platform/postgres/adapters/sqlc; status=$$?; \
-	rm -rf $$tmp; \
-	if [ $$status -ne 0 ]; then echo "generated sqlc output is stale; run make sqlc-generate"; exit 1; fi
 
 migrate-up: dbmate-check
 	@set -a; . infra/environments/.env; set +a; \

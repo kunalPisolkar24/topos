@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from typing import Any, cast
 
 import pytest
-from sqlalchemy.engine import Engine
+from psycopg_pool import ConnectionPool
 
 from app.platform.postgres.adapters.psycopg import PsycopgPostgres
 from app.platform.postgres.errors import PostgresError
@@ -18,51 +18,51 @@ class _Connection:
             raise self._error
 
 
-class _EngineStub:
+class _PoolStub:
     def __init__(
         self,
         error: Exception | None = None,
-        dispose_error: Exception | None = None,
+        close_error: Exception | None = None,
     ) -> None:
         self._error = error
-        self._dispose_error = dispose_error
-        self.disposed = False
+        self._close_error = close_error
+        self.closed = False
 
     @contextmanager
-    def connect(self) -> Iterator[_Connection]:
+    def connection(self) -> Iterator[_Connection]:
         yield _Connection(self._error)
 
-    def dispose(self) -> None:
-        self.disposed = True
-        if self._dispose_error is not None:
-            raise self._dispose_error
+    def close(self) -> None:
+        self.closed = True
+        if self._close_error is not None:
+            raise self._close_error
 
 
-def _postgres(stub: _EngineStub) -> PsycopgPostgres:
-    return PsycopgPostgres(cast(Engine, cast(object, stub)))
+def _postgres(stub: _PoolStub) -> PsycopgPostgres:
+    return PsycopgPostgres(cast(ConnectionPool, cast(object, stub)))
 
 
 def test_ping_succeeds_when_the_select_succeeds() -> None:
-    _postgres(_EngineStub()).ping()
+    _postgres(_PoolStub()).ping()
 
 
 def test_ping_wraps_a_driver_failure() -> None:
-    postgres = _postgres(_EngineStub(error=RuntimeError("connection refused")))
+    postgres = _postgres(_PoolStub(error=RuntimeError("connection refused")))
 
     with pytest.raises(PostgresError, match="failed to ping postgres"):
         postgres.ping()
 
 
-def test_close_disposes_the_engine() -> None:
-    stub = _EngineStub()
+def test_close_closes_the_pool() -> None:
+    stub = _PoolStub()
 
     _postgres(stub).close()
 
-    assert stub.disposed
+    assert stub.closed
 
 
-def test_close_wraps_a_dispose_failure() -> None:
-    postgres = _postgres(_EngineStub(dispose_error=RuntimeError("boom")))
+def test_close_wraps_a_close_failure() -> None:
+    postgres = _postgres(_PoolStub(close_error=RuntimeError("boom")))
 
     with pytest.raises(PostgresError, match="failed to close postgres"):
         postgres.close()

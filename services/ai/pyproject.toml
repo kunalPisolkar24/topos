@@ -21,7 +21,7 @@ bleach = "^6.4.0"
 qdrant-client = "^1.21.0"
 fastembed = "^0.10.0"
 psycopg = {extras = ["binary"], version = "^3.3.11"}
-sqlalchemy = "^2.1.10"
+psycopg-pool = "^3.3.4"
 
 [build-system]
 requires = ["poetry-core"]

@@ -1,9 +1,10 @@
 from collections.abc import Iterator
 from pathlib import Path
+from typing import LiteralString, cast
 
+import psycopg
 import pytest
 from docker.errors import DockerException
-from sqlalchemy.engine import create_engine
 from testcontainers.community.postgres import PostgresContainer
 
 from app.boot.wiring import build_postgres
@@ -32,16 +33,15 @@ def postgres_url() -> Iterator[str]:
 
 
 def _apply(url: str, section: str) -> None:
-    engine = create_engine(url)
-    try:
-        with engine.begin() as conn:
-            for path in sorted(MIGRATIONS_PATH.glob("*.sql")):
-                parts = path.read_text().split("-- migrate:down")
-                up = parts[0].removeprefix("-- migrate:up").strip()
-                down = parts[1].strip() if len(parts) > 1 else ""
-                conn.exec_driver_sql(up if section == "up" else down)
-    finally:
-        engine.dispose()
+    with psycopg.connect(
+        url.replace("postgresql+psycopg://", "postgresql://", 1)
+    ) as conn:
+        for path in sorted(MIGRATIONS_PATH.glob("*.sql")):
+            parts = path.read_text().split("-- migrate:down")
+            up = parts[0].removeprefix("-- migrate:up").strip()
+            down = parts[1].strip() if len(parts) > 1 else ""
+            statement = up if section == "up" else down
+            conn.execute(cast(LiteralString, statement))
 
 
 def _settings(url: str) -> Settings:

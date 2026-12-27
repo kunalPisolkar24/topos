@@ -10,8 +10,8 @@ _DATABASE_URL = "postgresql://ai:secret@localhost:5432/ai_db?sslmode=disable"
 
 
 class _FakePostgres:
-    def __init__(self, engine: object, failures: int) -> None:
-        self.engine = engine
+    def __init__(self, pool: object, failures: int) -> None:
+        self.pool = pool
         self._failures = failures
         self.pings = 0
         self.closed = False
@@ -40,17 +40,17 @@ def _wire(
     captured: dict[str, Any] = {}
     fake = _FakePostgres(object(), failures)
 
-    def create_engine(url: str, **kwargs: Any) -> object:
-        captured["url"] = url
+    def connection_pool(conninfo: str, **kwargs: Any) -> object:
+        captured["conninfo"] = conninfo
         captured["kwargs"] = kwargs
-        return fake.engine
+        return fake.pool
 
-    monkeypatch.setattr(wiring, "create_engine", create_engine)
-    monkeypatch.setattr(wiring, "PsycopgPostgres", lambda engine: fake)
+    monkeypatch.setattr(wiring, "ConnectionPool", connection_pool)
+    monkeypatch.setattr(wiring, "PsycopgPostgres", lambda pool: fake)
     return captured, fake
 
 
-def test_build_postgres_maps_the_settings_onto_the_engine(
+def test_build_postgres_maps_the_settings_onto_the_pool(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured, fake = _wire(monkeypatch, failures=0)
@@ -66,30 +66,16 @@ def test_build_postgres_maps_the_settings_onto_the_engine(
     )
 
     assert postgres is fake
-    assert captured["url"] == (
-        "postgresql+psycopg://ai:secret@localhost:5432/ai_db?sslmode=disable"
-    )
+    assert captured["conninfo"] == _DATABASE_URL
     assert captured["kwargs"] == {
-        "pool_size": 5,
-        "max_overflow": 20,
-        "pool_pre_ping": True,
-        "pool_recycle": 600,
-        "pool_timeout": 3,
-        "connect_args": {"prepare_threshold": None, "connect_timeout": 3},
+        "min_size": 5,
+        "max_size": 25,
+        "timeout": 3,
+        "max_idle": 600,
+        "max_lifetime": 7200,
+        "kwargs": {"prepare_threshold": None, "connect_timeout": 3},
     }
     assert fake.pings == 1
-
-
-def test_build_postgres_accepts_the_short_scheme(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured, _fake = _wire(monkeypatch, failures=0)
-
-    wiring.build_postgres(
-        _settings(database_url="postgres://ai:secret@localhost:5432/ai_db")
-    )
-
-    assert captured["url"].startswith("postgresql+psycopg://")
 
 
 def test_build_postgres_retries_until_the_ping_succeeds(
@@ -116,7 +102,3 @@ def test_build_postgres_fails_loudly_when_the_budget_runs_out(
         wiring.build_postgres(_settings())
 
     assert fake.closed
-
-
-def test_engine_url_passes_an_unknown_scheme_through() -> None:
-    assert wiring._engine_url("sqlite:///:memory:") == "sqlite:///:memory:"

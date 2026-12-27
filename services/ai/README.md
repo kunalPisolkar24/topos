@@ -61,8 +61,8 @@ services/ai/
 │   ├── handlers/           controllers by domain (generation/, posts/, chat/, users/, probes/); middlewares/ key guard and request telemetry; utils/ llm provider accessor
 │   ├── models/             request/response DTOs by domain (generation/, posts/, chat/, users/)
 │   ├── config/             config planes, typed settings, factories
-│   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · postgres/ psycopg pool + sqlc queries · observability/ OTel facade: traces, metrics, logs
-├── database/               dbmate migrations (SQL functions) + sqlc queries/schema
+│   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · postgres/ psycopg pool · observability/ OTel facade: traces, metrics, logs
+├── database/               dbmate migrations (SQL functions)
 ├── infra/                  env files (environments/) and compose files
 ├── mk/                     make command groups (local, docker, tests)
 └── tests/                  unit + integration

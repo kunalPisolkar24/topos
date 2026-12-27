@@ -2,8 +2,9 @@ import time
 from contextlib import suppress
 
 from botocore.config import Config
+from psycopg import Connection
+from psycopg_pool import ConnectionPool
 from qdrant_client import QdrantClient
-from sqlalchemy.engine import create_engine
 
 from ..config.factories.aws_client_factory import AWSClientFactory
 from ..config.factories.config_factory import ConfigFactory
@@ -60,30 +61,20 @@ def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
     )
 
 
-def _engine_url(dsn: str) -> str:
-    for scheme in ("postgresql://", "postgres://"):
-        if dsn.startswith(scheme):
-            return "postgresql+psycopg://" + dsn[len(scheme) :]
-    return dsn
-
-
 def build_postgres(settings: Settings) -> Postgres:
-    engine = create_engine(
-        _engine_url(settings.database_url),
-        pool_size=settings.postgres_min_idle_conns,
-        max_overflow=settings.postgres_max_conns - settings.postgres_min_idle_conns,
-        pool_pre_ping=True,
-        pool_recycle=min(
-            settings.postgres_max_idle_seconds,
-            settings.postgres_max_lifetime_seconds,
-        ),
-        pool_timeout=settings.postgres_connect_timeout_seconds,
-        connect_args={
+    pool: ConnectionPool[Connection] = ConnectionPool(
+        settings.database_url,
+        min_size=settings.postgres_min_idle_conns,
+        max_size=settings.postgres_max_conns,
+        timeout=settings.postgres_connect_timeout_seconds,
+        max_idle=settings.postgres_max_idle_seconds,
+        max_lifetime=settings.postgres_max_lifetime_seconds,
+        kwargs={
             "prepare_threshold": None,
             "connect_timeout": settings.postgres_connect_timeout_seconds,
         },
     )
-    postgres = PsycopgPostgres(engine)
+    postgres = PsycopgPostgres(pool)
     deadline = time.monotonic() + _POSTGRES_CONNECT_BUDGET_SECONDS
     while True:
         try:
