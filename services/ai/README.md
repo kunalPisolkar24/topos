@@ -64,6 +64,6 @@ services/ai/
 │   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · postgres/ psycopg pool · observability/ OTel facade: traces, metrics, logs
 ├── database/               dbmate migrations (SQL functions)
 ├── infra/                  env files (environments/) and compose files
-├── mk/                     make command groups (local, docker, tests)
+├── mk/                     make command groups (local, docker, migrate, tests)
 └── tests/                  unit + integration
 ```
