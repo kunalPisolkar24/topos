@@ -1,5 +1,6 @@
 import time
 from contextlib import suppress
+from datetime import timedelta
 
 from botocore.config import Config
 from psycopg import Connection
@@ -23,6 +24,10 @@ from ..platform.postgres.errors import PostgresError
 from ..platform.postgres.interfaces import Postgres
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
+from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
+from ..services.post_index_events.inputs import PostIndexEventDependencies
+from ..services.post_index_events.interfaces import PostIndexEventService
+from ..services.post_index_events.service import PostIndexEventServiceImpl
 
 _POSTGRES_CONNECT_BUDGET_SECONDS = 15.0
 _POSTGRES_CONNECT_RETRY_SECONDS = 1.0
@@ -87,6 +92,18 @@ def build_postgres(settings: Settings) -> Postgres:
                     postgres.close()
                 raise PostgresError(f"connect postgres: {exc}") from exc
             time.sleep(_POSTGRES_CONNECT_RETRY_SECONDS)
+
+
+def build_post_index_event_service(
+    postgres: Postgres, post_index: PostIndex, settings: Settings
+) -> PostIndexEventService:
+    return PostIndexEventServiceImpl(
+        PostIndexEventDependencies(
+            events=PostgresPostIndexEventRepository(postgres),
+            post_index=post_index,
+            lease=timedelta(seconds=settings.post_index_claim_lease_seconds),
+        )
+    )
 
 
 def build_post_index(settings: Settings, embedder: EmbeddingProvider) -> PostIndex:

@@ -1,20 +1,9 @@
-from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 
 from psycopg import Connection
 from psycopg_pool import ConnectionPool
 
-from ..errors import PostgresError
-
-
-@contextmanager
-def _adapter_errors(message: str) -> Iterator[None]:
-    try:
-        yield
-    except PostgresError:
-        raise
-    except Exception as exc:
-        raise PostgresError(f"{message}: {exc}") from exc
+from ..errors import postgres_errors
 
 
 class PsycopgPostgres:
@@ -23,11 +12,14 @@ class PsycopgPostgres:
 
     def ping(self) -> None:
         with (
-            _adapter_errors("failed to ping postgres"),
+            postgres_errors("failed to ping postgres"),
             self._pool.connection() as conn,
         ):
             conn.execute("SELECT 1")
 
+    def connection(self) -> AbstractContextManager[Connection]:
+        return self._pool.connection()
+
     def close(self) -> None:
-        with _adapter_errors("failed to close postgres"):
+        with postgres_errors("failed to close postgres"):
             self._pool.close()

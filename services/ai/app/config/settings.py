@@ -18,6 +18,7 @@ from .constants import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
+    DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS,
     DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS,
     DEFAULT_POSTGRES_MAX_CONNS,
     DEFAULT_POSTGRES_MAX_IDLE_SECONDS,
@@ -85,6 +86,9 @@ class Settings(BaseModel):
     )
     postgres_connect_timeout_seconds: int = Field(
         default=DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS, gt=0
+    )
+    post_index_claim_lease_seconds: int = Field(
+        default=DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS, gt=0
     )
 
     @field_validator("embedding_mode", mode="before")

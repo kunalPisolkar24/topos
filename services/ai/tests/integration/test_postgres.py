@@ -12,6 +12,11 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.boot.wiring import build_postgres
 from app.config.settings import Settings
+from app.models.post_index_events.post_index_events import (
+    PostIndexEventOperation,
+    PostIndexEventStatus,
+)
+from app.repository.post_index_events.postgres import PostgresPostIndexEventRepository
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations"
 
@@ -272,3 +277,61 @@ def test_migrating_down_removes_post_index_events(postgres_url: str) -> None:
     assert functions == 0
 
     _apply(postgres_url, "up")
+
+
+def test_post_index_event_repository_round_trip(postgres_url: str) -> None:
+    _apply(postgres_url, "up")
+    postgres = build_postgres(_settings(postgres_url))
+    repository = PostgresPostIndexEventRepository(postgres)
+    first_token = uuid4()
+    second_token = uuid4()
+
+    try:
+        assert (
+            repository.create(
+                "posts-indexer",
+                "evt-repo",
+                "post-1",
+                PostIndexEventOperation.INDEX,
+                first_token,
+            )
+            is True
+        )
+        assert (
+            repository.create(
+                "posts-indexer",
+                "evt-repo",
+                "post-1",
+                PostIndexEventOperation.INDEX,
+                uuid4(),
+            )
+            is False
+        )
+
+        event = repository.get("posts-indexer", "evt-repo")
+        assert event is not None
+        assert event.post_id == "post-1"
+        assert event.operation is PostIndexEventOperation.INDEX
+        assert event.status is PostIndexEventStatus.PROCESSING
+        assert event.attempts == 1
+        assert event.claim_token == first_token
+
+        assert repository.complete("posts-indexer", "evt-repo", second_token) is False
+        assert repository.fail("posts-indexer", "evt-repo", first_token, "boom") is True
+        assert (
+            repository.reclaim("posts-indexer", "evt-repo", first_token, second_token)
+            is True
+        )
+        assert repository.complete("posts-indexer", "evt-repo", second_token) is True
+
+        completed = repository.get("posts-indexer", "evt-repo")
+        assert completed is not None
+        assert completed.status is PostIndexEventStatus.COMPLETED
+        assert completed.attempts == 2
+        assert completed.claim_token == second_token
+        assert completed.completed_at is not None
+
+        cutoff = datetime.now(UTC) - timedelta(days=30)
+        assert repository.cleanup(1000, cutoff) == 0
+    finally:
+        postgres.close()

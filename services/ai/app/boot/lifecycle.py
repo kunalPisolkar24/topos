@@ -12,6 +12,7 @@ from .wiring import (
     build_embedding_provider,
     build_llm,
     build_post_index,
+    build_post_index_event_service,
     build_postgres,
     resolve_settings,
 )
@@ -42,6 +43,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         post_index = build_post_index(settings, embedder)
         post_index.ensure_collection()
         app.state.post_index = post_index
+        post_index_events = build_post_index_event_service(
+            postgres, post_index, settings
+        )
+        app.state.post_index_events = post_index_events
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
@@ -63,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             collection=settings.qdrant_collection,
         )
         logger.info("postgres", realization=type(postgres).__name__)
+        logger.info("post index events", realization=type(post_index_events).__name__)
         yield
     finally:
         if postgres is not None:
