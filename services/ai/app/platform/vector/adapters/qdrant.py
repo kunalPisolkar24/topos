@@ -1,3 +1,6 @@
+from typing import Any
+from uuid import UUID
+
 from qdrant_client import QdrantClient, models
 
 from ...embedding.interfaces import EmbeddingProvider
@@ -24,6 +27,7 @@ class QdrantPostIndex:
         vector_size: int,
         sparse_enabled: bool,
         max_chars: int,
+        related_limit: int,
     ) -> None:
         self._client = client
         self._embedder = embedder
@@ -31,6 +35,7 @@ class QdrantPostIndex:
         self._vector_size = vector_size
         self._sparse_enabled = sparse_enabled
         self._max_chars = max_chars
+        self._related_limit = related_limit
 
     def ensure_collection(self) -> None:
         with store_errors(f"failed to ensure collection {self._collection!r}"):
@@ -115,35 +120,80 @@ class QdrantPostIndex:
                 "sparse embedding does not match the collection configuration"
             )
         with store_errors("failed to search posts"):
-            if self._sparse_enabled:
-                response = self._client.query_points(
-                    collection_name=self._collection,
-                    prefetch=[
-                        models.Prefetch(
-                            query=embedded.dense,
-                            using=DENSE_VECTOR,
-                            limit=offset + limit,
-                        ),
-                        models.Prefetch(
-                            query=embedded.sparse,
-                            using=SPARSE_VECTOR,
-                            limit=offset + limit,
-                        ),
-                    ],
-                    query=models.FusionQuery(fusion=models.Fusion.RRF),
-                    limit=limit,
-                    offset=offset,
-                    with_payload=["post_id"],
+            return self._query(
+                embedded.dense, embedded.sparse, limit=limit, offset=offset
+            )
+
+    def related(self, post_id: str) -> list[str]:
+        point_id = to_point_id(post_id)
+        with store_errors(f"failed to fetch related posts for {post_id!r}"):
+            points = self._client.retrieve(
+                collection_name=self._collection,
+                ids=[point_id],
+                with_vectors=True,
+            )
+            if not points:
+                return []
+            vector = points[0].vector
+            if not isinstance(vector, dict):
+                return []
+            sparse: Any = vector.get(SPARSE_VECTOR)
+            if isinstance(sparse, dict):
+                sparse = models.SparseVector(
+                    indices=sparse["indices"], values=sparse["values"]
                 )
-            else:
-                response = self._client.query_points(
-                    collection_name=self._collection,
-                    query=embedded.dense,
-                    using=DENSE_VECTOR,
-                    limit=limit,
-                    offset=offset,
-                    with_payload=["post_id"],
-                )
+            return self._query(
+                vector.get(DENSE_VECTOR),
+                sparse,
+                limit=self._related_limit,
+                exclude_id=point_id,
+            )
+
+    def _query(
+        self,
+        dense_query: Any,
+        sparse_query: Any,
+        *,
+        limit: int,
+        offset: int = 0,
+        exclude_id: UUID | None = None,
+    ) -> list[str]:
+        query_filter = None
+        if exclude_id is not None:
+            query_filter = models.Filter(
+                must_not=[models.HasIdCondition(has_id=[exclude_id])]
+            )
+        if sparse_query is not None:
+            response = self._client.query_points(
+                collection_name=self._collection,
+                prefetch=[
+                    models.Prefetch(
+                        query=dense_query,
+                        using=DENSE_VECTOR,
+                        limit=offset + limit,
+                    ),
+                    models.Prefetch(
+                        query=sparse_query,
+                        using=SPARSE_VECTOR,
+                        limit=offset + limit,
+                    ),
+                ],
+                query=models.FusionQuery(fusion=models.Fusion.RRF),
+                query_filter=query_filter,
+                limit=limit,
+                offset=offset,
+                with_payload=["post_id"],
+            )
+        else:
+            response = self._client.query_points(
+                collection_name=self._collection,
+                query=dense_query,
+                using=DENSE_VECTOR,
+                query_filter=query_filter,
+                limit=limit,
+                offset=offset,
+                with_payload=["post_id"],
+            )
         return [
             str(point.payload["post_id"])
             for point in response.points

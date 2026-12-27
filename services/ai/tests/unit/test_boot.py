@@ -47,6 +47,9 @@ class _StubPostIndex:
     def search(self, query: str, *, offset: int, limit: int) -> list[str]:
         return []
 
+    def related(self, post_id: str) -> list[str]:
+        return []
+
     def close(self) -> None:
         pass
 
@@ -329,6 +332,7 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
         "vector_size": 384,
         "sparse_enabled": True,
         "max_chars": 8000,
+        "related_limit": 3,
     }
 
     prod = Settings.model_validate(

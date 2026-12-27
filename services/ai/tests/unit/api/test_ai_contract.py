@@ -46,6 +46,8 @@ class StubPostIndex:
         self.deleted: list[str] = []
         self.searches: list[tuple[str, int, int]] = []
         self.search_results: list[str] = []
+        self.related_calls: list[str] = []
+        self.related_results: list[str] = []
         self.fail_embedding = False
         self.fail_store = False
 
@@ -71,6 +73,12 @@ class StubPostIndex:
             raise VectorStoreError("stub store failure")
         self.searches.append((query, offset, limit))
         return self.search_results[offset : offset + limit]
+
+    def related(self, post_id: str) -> list[str]:
+        if self.fail_store:
+            raise VectorStoreError("stub store failure")
+        self.related_calls.append(post_id)
+        return self.related_results
 
     def close(self) -> None:
         pass
@@ -163,10 +171,11 @@ def test_joint_validation_rejects_missing_and_invalid_fields() -> None:
     assert bad_mode.status_code == 422
 
 
-def test_post_index_search_uses_store_and_related_still_returns_dummy() -> None:
+def test_post_index_search_and_related_use_the_store() -> None:
     app = _app()
     stub: StubPostIndex = app.state.post_index
     stub.search_results = ["post-1", "post-2", "post-3"]
+    stub.related_results = ["post-2", "post-3"]
     with TestClient(app) as client:
         indexed = client.put(
             "/api/v1/ai/posts/post-1",
@@ -193,8 +202,8 @@ def test_post_index_search_uses_store_and_related_still_returns_dummy() -> None:
     assert search.json() == {"post_ids": ["post-2", "post-3"], "total": 2}
     assert stub.searches == [("rust", 1, 2)]
     assert related.status_code == 200
-    assert related.json()["total"] == 3
-    assert len(related.json()["post_ids"]) == 3
+    assert related.json() == {"post_ids": ["post-2", "post-3"], "total": 2}
+    assert stub.related_calls == ["post-1"]
     assert deleted.status_code == 204
     assert deleted.content == b""
     assert len(stub.indexed) == 1
@@ -233,6 +242,7 @@ def test_post_index_maps_failures_and_blank_title() -> None:
         store_search = client.post(
             "/api/v1/ai/search", json={"query": "rust"}, headers=_HEADERS
         )
+        store_related = client.get("/api/v1/ai/posts/post-1/related", headers=_HEADERS)
 
     assert blank.status_code == 422
     assert embedding.status_code == 502
@@ -240,6 +250,7 @@ def test_post_index_maps_failures_and_blank_title() -> None:
     assert store_put.status_code == 503
     assert store_delete.status_code == 503
     assert store_search.status_code == 503
+    assert store_related.status_code == 503
 
 
 def test_interaction_records_a_dummy_noop() -> None:

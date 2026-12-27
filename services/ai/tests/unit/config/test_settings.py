@@ -283,6 +283,7 @@ def test_embedding_and_qdrant_defaults_need_no_seeding() -> None:
     assert settings.qdrant_collection == "posts"
     assert settings.qdrant_vector_size == 384
     assert settings.qdrant_timeout_seconds == 10
+    assert settings.related_limit == 3
 
 
 def test_embedding_and_qdrant_values_trim_and_override() -> None:
@@ -299,6 +300,7 @@ def test_embedding_and_qdrant_values_trim_and_override() -> None:
                 "QDRANT_VECTOR_SIZE": "384",
                 "QDRANT_TIMEOUT_SECONDS": "5",
                 "EMBEDDING_MAX_CHARS": "4000",
+                "RELATED_LIMIT": "7",
             }
         )
     )
@@ -310,6 +312,15 @@ def test_embedding_and_qdrant_values_trim_and_override() -> None:
     assert settings.qdrant_collection == "posts_v1"
     assert settings.qdrant_timeout_seconds == 5
     assert settings.embedding_max_chars == 4000
+    assert settings.related_limit == 7
+
+
+def test_related_limit_out_of_range_fails_validation() -> None:
+    for value in ("0", "101"):
+        with pytest.raises(ValidationError, match="related_limit"):
+            Settings.from_provider(
+                StubProvider({"API_KEY": "a" * 20, "RELATED_LIMIT": value})
+            )
 
 
 def test_inference_without_a_qdrant_api_key_fails_the_boot() -> None:

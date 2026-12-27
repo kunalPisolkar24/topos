@@ -56,16 +56,21 @@ class RecordingClient:
         fail_upsert: bool = False,
         fail_delete: bool = False,
         fail_query: bool = False,
+        fail_retrieve: bool = False,
         search_results: list[str] | None = None,
+        retrieve_results: list[Any] | None = None,
     ) -> None:
         self.upserts: list[dict[str, Any]] = []
         self.deletes: list[dict[str, Any]] = []
         self.queries: list[dict[str, Any]] = []
+        self.retrieves: list[dict[str, Any]] = []
         self.closed = False
         self._fail_upsert = fail_upsert
         self._fail_delete = fail_delete
         self._fail_query = fail_query
+        self._fail_retrieve = fail_retrieve
         self._search_results = search_results or []
+        self._retrieve_results = retrieve_results or []
 
     def collection_exists(self, collection_name: str) -> bool:
         return False
@@ -85,6 +90,12 @@ class RecordingClient:
         if self._fail_delete:
             raise RuntimeError("delete exploded")
         self.deletes.append(kwargs)
+
+    def retrieve(self, **kwargs: Any) -> Any:
+        if self._fail_retrieve:
+            raise RuntimeError("retrieve exploded")
+        self.retrieves.append(kwargs)
+        return self._retrieve_results
 
     def query_points(self, **kwargs: Any) -> Any:
         if self._fail_query:
@@ -120,6 +131,7 @@ def _index(
     *,
     sparse_enabled: bool = True,
     max_chars: int = 8000,
+    related_limit: int = 3,
 ) -> QdrantPostIndex:
     return QdrantPostIndex(
         client,
@@ -128,6 +140,7 @@ def _index(
         vector_size=384,
         sparse_enabled=sparse_enabled,
         max_chars=max_chars,
+        related_limit=related_limit,
     )
 
 
@@ -301,6 +314,99 @@ def test_search_round_trips_through_an_in_memory_collection() -> None:
     assert len(index.search("rust", offset=0, limit=1)) == 1
 
 
+def test_related_hybrid_query_uses_retrieved_vectors_and_excludes_self() -> None:
+    dense = [0.25] * 384
+    client = RecordingClient(
+        retrieve_results=[
+            SimpleNamespace(
+                vector={
+                    "dense": dense,
+                    "sparse": {"indices": [1, 4], "values": [1.0, 2.0]},
+                }
+            )
+        ],
+        search_results=["post-9"],
+    )
+    index = _index(client, StubEmbedder(), related_limit=2)
+
+    assert index.related("post-1") == ["post-9"]
+
+    retrieve_call = client.retrieves[0]
+    assert retrieve_call["collection_name"] == "posts"
+    assert retrieve_call["ids"] == [to_point_id("post-1")]
+    assert retrieve_call["with_vectors"] is True
+
+    call = client.queries[0]
+    assert call["limit"] == 2
+    assert call["offset"] == 0
+    assert call["with_payload"] == ["post_id"]
+    assert call["query_filter"].must_not[0].has_id == [to_point_id("post-1")]
+    assert call["query"].fusion == models.Fusion.RRF
+    prefetches = call["prefetch"]
+    assert [prefetch.using for prefetch in prefetches] == ["dense", "sparse"]
+    assert prefetches[0].query == dense
+    assert prefetches[1].query.indices == [1, 4]
+    assert prefetches[1].query.values == [1.0, 2.0]
+
+
+def test_related_dense_only_query_skips_prefetch() -> None:
+    dense = [0.25] * 384
+    client = RecordingClient(
+        retrieve_results=[SimpleNamespace(vector={"dense": dense})],
+        search_results=["post-3"],
+    )
+    index = _index(
+        client,
+        StubEmbedder(sparse_enabled=False),
+        sparse_enabled=False,
+        related_limit=2,
+    )
+
+    assert index.related("post-1") == ["post-3"]
+
+    call = client.queries[0]
+    assert call["query"] == dense
+    assert call["using"] == "dense"
+    assert "prefetch" not in call
+    assert call["query_filter"].must_not[0].has_id == [to_point_id("post-1")]
+
+
+def test_related_returns_empty_when_post_is_not_indexed() -> None:
+    client = RecordingClient(retrieve_results=[])
+    index = _index(client, StubEmbedder())
+
+    assert index.related("post-404") == []
+    assert client.queries == []
+
+
+def test_related_excludes_the_post_itself() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(_post())
+    index.index_post(_post(post_id="post-2", title="Other"))
+    index.index_post(_post(post_id="post-3", title="Third"))
+
+    related = index.related("post-1")
+
+    assert "post-1" not in related
+    assert set(related) == {"post-2", "post-3"}
+
+
+def test_related_limit_comes_from_configuration() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder(), related_limit=1)
+    index.ensure_collection()
+    index.index_post(_post())
+    index.index_post(_post(post_id="post-2", title="Other"))
+    index.index_post(_post(post_id="post-3", title="Third"))
+
+    related = index.related("post-1")
+
+    assert len(related) == 1
+    assert related[0] != "post-1"
+
+
 def test_store_failures_are_wrapped() -> None:
     failing_upsert = _index(RecordingClient(fail_upsert=True), StubEmbedder())
     failing_delete = _index(RecordingClient(fail_delete=True), StubEmbedder())
@@ -312,6 +418,20 @@ def test_store_failures_are_wrapped() -> None:
         failing_delete.delete_post("post-1")
     with pytest.raises(VectorStoreError, match="failed to search posts"):
         failing_search.search("rust", offset=0, limit=10)
+
+    failing_retrieve = _index(RecordingClient(fail_retrieve=True), StubEmbedder())
+    with pytest.raises(VectorStoreError, match="failed to fetch related posts"):
+        failing_retrieve.related("post-1")
+
+    failing_related_query = _index(
+        RecordingClient(
+            fail_query=True,
+            retrieve_results=[SimpleNamespace(vector={"dense": [0.25] * 384})],
+        ),
+        StubEmbedder(),
+    )
+    with pytest.raises(VectorStoreError, match="failed to fetch related posts"):
+        failing_related_query.related("post-1")
 
 
 def test_close_delegates_to_the_client() -> None:

@@ -64,4 +64,5 @@ def build_post_index(settings: Settings, embedder: EmbeddingProvider) -> PostInd
         vector_size=settings.qdrant_vector_size,
         sparse_enabled=bool(settings.embedding_sparse_model),
         max_chars=settings.embedding_max_chars,
+        related_limit=settings.related_limit,
     )

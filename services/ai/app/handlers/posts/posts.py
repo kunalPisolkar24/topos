@@ -56,6 +56,9 @@ def search_posts(request: SearchRequest, http_request: Request) -> SearchRespons
     return SearchResponse(post_ids=post_ids, total=len(post_ids))
 
 
-def related_posts(post_id: str) -> RelatedResponse:
-    post_ids = ["dummy-related-1", "dummy-related-2", "dummy-related-3"]
+def related_posts(post_id: str, http_request: Request) -> RelatedResponse:
+    try:
+        post_ids = post_index_provider(http_request).related(post_id)
+    except VectorStoreError as exc:
+        raise store_unavailable() from exc
     return RelatedResponse(post_ids=post_ids, total=len(post_ids))

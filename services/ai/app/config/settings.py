@@ -22,6 +22,7 @@ from .constants import (
     DEFAULT_QDRANT_TIMEOUT_SECONDS,
     DEFAULT_QDRANT_URL,
     DEFAULT_QDRANT_VECTOR_SIZE,
+    DEFAULT_RELATED_LIMIT,
     DEFAULT_SPARSE_EMBEDDING_MODEL,
     NEW_RELIC_LICENSE_KEY_MIN_LENGTH,
 )
@@ -66,6 +67,7 @@ class Settings(BaseModel):
     qdrant_collection: str = Field(default=DEFAULT_QDRANT_COLLECTION, min_length=1)
     qdrant_vector_size: int = Field(default=DEFAULT_QDRANT_VECTOR_SIZE, gt=0)
     qdrant_timeout_seconds: int = Field(default=DEFAULT_QDRANT_TIMEOUT_SECONDS, gt=0)
+    related_limit: int = Field(default=DEFAULT_RELATED_LIMIT, ge=1, le=100)
 
     @field_validator("embedding_mode", mode="before")
     @classmethod
