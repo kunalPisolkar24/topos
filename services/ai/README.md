@@ -1,6 +1,6 @@
 # AI
 
-Stateless FastAPI service. Config resolves once at boot from the dev (dotenv) or prod (AWS SSM/Secrets Manager) plane; observability emits traces, metrics, and logs. Post embeddings are indexed in Qdrant: locally via FastEmbed (model cache on a Docker volume), in prod via Qdrant Cloud inference.
+FastAPI service backed by Postgres (local Docker Postgres in dev, Aurora behind RDS Proxy in prod; migrations run through the direct writer endpoint). Config resolves once at boot from the dev (dotenv) or prod (AWS SSM/Secrets Manager) plane; observability emits traces, metrics, and logs. Post embeddings are indexed in Qdrant: locally via FastEmbed (model cache on a Docker volume), in prod via Qdrant Cloud inference.
 
 - `GET /api/v1/health`, `GET /api/v1/ready` — open probes.
 
@@ -14,6 +14,9 @@ make env
 Edit `API_KEY` in `infra/environments/.env` (minimum 16 characters), then:
 
 ```sh
+make dbmate-install   # once: pinned dbmate CLI into .bin/
+make db-up            # shared local postgres (iac stack) + ensures the ai_db database and ai role
+make migrate-up       # apply database/migrations (DATABASE_URL_MIGRATE, direct endpoint)
 make run
 ```
 
@@ -58,7 +61,8 @@ services/ai/
 │   ├── handlers/           controllers by domain (generation/, posts/, chat/, users/, probes/); middlewares/ key guard and request telemetry; utils/ llm provider accessor
 │   ├── models/             request/response DTOs by domain (generation/, posts/, chat/, users/)
 │   ├── config/             config planes, typed settings, factories
-│   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · observability/ OTel facade: traces, metrics, logs
+│   └── platform/           llm/ Bedrock provider, prompts, output handling · embedding/ strategies+adapters · vector/ Qdrant post index · postgres/ psycopg pool + sqlc queries · observability/ OTel facade: traces, metrics, logs
+├── database/               dbmate migrations (SQL functions) + sqlc queries/schema
 ├── infra/                  env files (environments/) and compose files
 ├── mk/                     make command groups (local, docker, tests)
 └── tests/                  unit + integration

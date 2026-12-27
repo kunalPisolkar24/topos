@@ -18,6 +18,11 @@ from .constants import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
+    DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS,
+    DEFAULT_POSTGRES_MAX_CONNS,
+    DEFAULT_POSTGRES_MAX_IDLE_SECONDS,
+    DEFAULT_POSTGRES_MAX_LIFETIME_SECONDS,
+    DEFAULT_POSTGRES_MIN_IDLE_CONNS,
     DEFAULT_QDRANT_COLLECTION,
     DEFAULT_QDRANT_TIMEOUT_SECONDS,
     DEFAULT_QDRANT_URL,
@@ -69,6 +74,19 @@ class Settings(BaseModel):
     qdrant_timeout_seconds: int = Field(default=DEFAULT_QDRANT_TIMEOUT_SECONDS, gt=0)
     related_limit: int = Field(default=DEFAULT_RELATED_LIMIT, ge=1, le=100)
 
+    database_url: str = Field(min_length=1)
+    postgres_max_conns: int = Field(default=DEFAULT_POSTGRES_MAX_CONNS, ge=1)
+    postgres_min_idle_conns: int = Field(default=DEFAULT_POSTGRES_MIN_IDLE_CONNS, ge=0)
+    postgres_max_idle_seconds: int = Field(
+        default=DEFAULT_POSTGRES_MAX_IDLE_SECONDS, gt=0
+    )
+    postgres_max_lifetime_seconds: int = Field(
+        default=DEFAULT_POSTGRES_MAX_LIFETIME_SECONDS, gt=0
+    )
+    postgres_connect_timeout_seconds: int = Field(
+        default=DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS, gt=0
+    )
+
     @field_validator("embedding_mode", mode="before")
     @classmethod
     def _trimmed_embedding_mode(cls, value: object) -> object:
@@ -96,6 +114,24 @@ class Settings(BaseModel):
         if not trimmed.startswith(("http://", "https://")):
             raise ValueError("QDRANT_URL must start with http:// or https://")
         return trimmed
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _postgres_database_url(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("DATABASE_URL is required")
+        trimmed = value.strip()
+        if not trimmed.startswith(("postgres://", "postgresql://")):
+            raise ValueError("DATABASE_URL must be a postgres:// or postgresql:// URL")
+        return trimmed
+
+    @model_validator(mode="after")
+    def _gate_postgres_pool(self) -> "Settings":
+        if self.postgres_min_idle_conns > self.postgres_max_conns:
+            raise ValueError(
+                "POSTGRES_MIN_IDLE_CONNS must not exceed POSTGRES_MAX_CONNS"
+            )
+        return self
 
     @model_validator(mode="after")
     def _gate_embedding(self) -> "Settings":

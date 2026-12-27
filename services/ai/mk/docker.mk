@@ -16,7 +16,7 @@ help-docker:
 build:
 	docker build -t $(PROJECT) .
 
-up:
+up: db-up migrate-up
 	mkdir -p .cache/fastembed && chmod 777 .cache/fastembed
 	$(COMPOSE) up --build -d
 	$(COMPOSE) ps

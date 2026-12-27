@@ -1,6 +1,7 @@
 from fastapi import Request
 
 from ...platform.llm.interfaces import LLMProvider
+from ...platform.postgres.interfaces import Postgres
 from ...platform.vector.interfaces import PostIndex
 
 
@@ -10,3 +11,7 @@ def llm_provider(http_request: Request) -> LLMProvider:
 
 def post_index_provider(http_request: Request) -> PostIndex:
     return http_request.app.state.post_index
+
+
+def postgres_provider(http_request: Request) -> Postgres:
+    return http_request.app.state.postgres

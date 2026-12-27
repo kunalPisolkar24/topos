@@ -29,9 +29,22 @@ class SpyObservability(NullObservability):
         self.shutdowns += 1
 
 
+_DATABASE_URL = "postgresql://ai:secret@localhost:5432/ai_db?sslmode=disable"
+
+
 class _SettingsFactory:
     def __call__(self) -> Settings:
-        return Settings.model_validate({"api_key": "a" * 20})
+        return Settings.model_validate(
+            {"api_key": "a" * 20, "database_url": _DATABASE_URL}
+        )
+
+
+class _StubPostgres:
+    def ping(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
 
 
 class _StubPostIndex:
@@ -57,6 +70,7 @@ class _StubPostIndex:
 @pytest.fixture(autouse=True)
 def _stub_vector_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(boot, "build_embedding_provider", lambda settings: object())
+    monkeypatch.setattr(boot, "build_postgres", lambda settings: _StubPostgres())
     monkeypatch.setattr(
         boot, "build_post_index", lambda settings, embedder: _StubPostIndex()
     )
@@ -73,7 +87,11 @@ def test_settings_come_from_the_config_plane(monkeypatch: pytest.MonkeyPatch) ->
         "ConfigFactory",
         SimpleNamespace(
             create=lambda flick: StubProvider(
-                {"API_KEY": "a" * 20, "LOG_LEVEL": "debug"}
+                {
+                    "API_KEY": "a" * 20,
+                    "LOG_LEVEL": "debug",
+                    "DATABASE_URL": _DATABASE_URL,
+                }
             )
         ),
     )
@@ -98,6 +116,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.settings is resolved
             assert app.state.observability is obs
             assert app.state.llm is not None
+            assert app.state.postgres is not None
             assert app.state.post_index is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
@@ -237,6 +256,7 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
     settings = Settings.model_validate(
         {
             "api_key": "a" * 20,
+            "database_url": _DATABASE_URL,
             "bedrock_model_id": "global.anthropic.claude-haiku-5-5",
             "aws_region": "ap-south-1",
             "aws_endpoint_url": "http://localhost:4566",
@@ -276,7 +296,7 @@ def test_build_embedding_provider_dispatches_on_mode(
         lambda adapter, **kwargs: ("inference-strategy", adapter, kwargs),
     )
 
-    local = Settings.model_validate({"api_key": "a" * 20})
+    local = Settings.model_validate({"api_key": "a" * 20, "database_url": _DATABASE_URL})
     assert wiring.build_embedding_provider(local) == (
         "fastembed-strategy",
         (
@@ -289,6 +309,7 @@ def test_build_embedding_provider_dispatches_on_mode(
     prod = Settings.model_validate(
         {
             "api_key": "a" * 20,
+            "database_url": _DATABASE_URL,
             "embedding_mode": "inference",
             "qdrant_api_key": "qdrant-key-000001",
             "embedding_sparse_model": "",
@@ -316,7 +337,7 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
     )
     embedder = cast(EmbeddingProvider, object())
 
-    local = Settings.model_validate({"api_key": "a" * 20})
+    local = Settings.model_validate({"api_key": "a" * 20, "database_url": _DATABASE_URL})
     _, _, kwargs = cast(
         tuple[object, object, dict[str, object]],
         cast(object, wiring.build_post_index(local, embedder)),
@@ -338,6 +359,7 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
     prod = Settings.model_validate(
         {
             "api_key": "a" * 20,
+            "database_url": _DATABASE_URL,
             "embedding_mode": "inference",
             "qdrant_api_key": "qdrant-key-000001",
             "qdrant_url": "https://cluster.example:6333",

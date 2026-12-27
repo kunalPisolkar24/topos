@@ -9,10 +9,17 @@ from app.config.provider import DevConfig
 from app.config.settings import Settings, deployment_flick
 from app.config.types import EmbeddingMode
 
+_DATABASE_URL = "postgresql://ai:secret@localhost:5432/ai_db?sslmode=disable"
+
 
 class StubProvider:
-    def __init__(self, values: dict[str, str]) -> None:
-        self._values = values
+    def __init__(
+        self, values: dict[str, str], *, with_database_url: bool = True
+    ) -> None:
+        seeded = dict(values)
+        if with_database_url:
+            seeded.setdefault("DATABASE_URL", _DATABASE_URL)
+        self._values = seeded
 
     def get(self, key: str, default: str | None = None) -> str | None:
         return self._values.get(key, default)
@@ -36,6 +43,7 @@ def test_a_dev_plane_off_the_process_env_fills_the_required_key(
         dotenv_module, "_DEFAULT_DOTENV_PATH", tmp_path / "absent" / ".env"
     )
     monkeypatch.setenv("API_KEY", "a" * 20)
+    monkeypatch.setenv("DATABASE_URL", _DATABASE_URL)
 
     settings = Settings.from_provider(DevConfig(DotEnvAdapter()))
 
@@ -365,4 +373,111 @@ def test_a_blank_embedding_model_fails_the_boot() -> None:
     with pytest.raises(ValidationError):
         Settings.from_provider(
             StubProvider({"API_KEY": "a" * 20, "EMBEDDING_MODEL": " "})
+        )
+
+
+def test_the_database_url_defaults_come_from_the_provider() -> None:
+    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20}))
+
+    assert settings.database_url == _DATABASE_URL
+
+
+def test_a_missing_database_url_fails_the_boot() -> None:
+    with pytest.raises(ValidationError, match="database_url"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20}, with_database_url=False)
+        )
+
+
+@pytest.mark.parametrize("seeded", ["", "   "])
+def test_a_blank_database_url_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="DATABASE_URL"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "DATABASE_URL": seeded})
+        )
+
+
+@pytest.mark.parametrize(
+    "seeded", ["mysql://localhost/db", "http://localhost/db", "localhost:5432/ai_db"]
+)
+def test_a_non_postgres_database_url_fails_the_boot(seeded: str) -> None:
+    with pytest.raises(ValidationError, match="DATABASE_URL"):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "DATABASE_URL": seeded})
+        )
+
+
+def test_the_database_url_trims_and_accepts_the_short_scheme() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "DATABASE_URL": " postgres://ai:secret@localhost:5432/ai_db ",
+            }
+        )
+    )
+
+    assert settings.database_url == "postgres://ai:secret@localhost:5432/ai_db"
+
+
+def test_the_postgres_pool_defaults_match_the_users_service() -> None:
+    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20}))
+
+    assert settings.postgres_max_conns == 10
+    assert settings.postgres_min_idle_conns == 2
+    assert settings.postgres_max_idle_seconds == 900
+    assert settings.postgres_max_lifetime_seconds == 3600
+    assert settings.postgres_connect_timeout_seconds == 5
+
+
+def test_the_postgres_pool_values_override() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "POSTGRES_MAX_CONNS": "25",
+                "POSTGRES_MIN_IDLE_CONNS": "5",
+                "POSTGRES_MAX_IDLE_SECONDS": "600",
+                "POSTGRES_MAX_LIFETIME_SECONDS": "7200",
+                "POSTGRES_CONNECT_TIMEOUT_SECONDS": "3",
+            }
+        )
+    )
+
+    assert settings.postgres_max_conns == 25
+    assert settings.postgres_min_idle_conns == 5
+    assert settings.postgres_max_idle_seconds == 600
+    assert settings.postgres_max_lifetime_seconds == 7200
+    assert settings.postgres_connect_timeout_seconds == 3
+
+
+def test_a_min_idle_above_the_max_conns_fails_the_boot() -> None:
+    with pytest.raises(ValidationError, match="POSTGRES_MIN_IDLE_CONNS"):
+        Settings.from_provider(
+            StubProvider(
+                {
+                    "API_KEY": "a" * 20,
+                    "POSTGRES_MAX_CONNS": "2",
+                    "POSTGRES_MIN_IDLE_CONNS": "5",
+                }
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "POSTGRES_MAX_CONNS",
+        "POSTGRES_MAX_IDLE_SECONDS",
+        "POSTGRES_MAX_LIFETIME_SECONDS",
+        "POSTGRES_CONNECT_TIMEOUT_SECONDS",
+    ],
+)
+@pytest.mark.parametrize("seeded", ["0", "-1", "not-a-number"])
+def test_a_non_positive_postgres_pool_value_fails_the_boot(
+    key: str, seeded: str
+) -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, key: seeded})
         )

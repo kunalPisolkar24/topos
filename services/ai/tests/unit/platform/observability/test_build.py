@@ -52,6 +52,7 @@ def receiver() -> Iterator[str]:
 def _settings(**overrides: object) -> Settings:
     base = {
         "api_key": "a" * 20,
+        "database_url": "postgresql://ai:secret@localhost:5432/ai_db?sslmode=disable",
         "otel_exporter_otlp_endpoint": "http://localhost:4318",
         "new_relic_license_key": "d" * 20,
     }
