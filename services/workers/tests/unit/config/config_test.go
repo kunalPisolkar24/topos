@@ -16,6 +16,7 @@ func (m mapSource) Get(key string) (string, bool) {
 
 func validSource() mapSource {
 	return mapSource{
+		"KAFKA_BROKERS":         "localhost:9092",
 		"NEW_RELIC_LICENSE_KEY": "dummy-dev-license-key-16",
 	}
 }
@@ -27,6 +28,11 @@ func TestResolveDefaults(t *testing.T) {
 	}
 	if cfg.Port != 8096 || cfg.DrainTimeout != 5*time.Second {
 		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" || cfg.KafkaAuth != "plain" ||
+		cfg.KafkaDLQTopic != "posts-dlq" || cfg.KafkaGroupID != "workers" ||
+		cfg.KafkaProcessTimeout != 30*time.Second || cfg.KafkaMaxAttempts != 3 || cfg.KafkaRetryBackoff != time.Second {
+		t.Fatalf("unexpected kafka defaults: %+v", cfg)
 	}
 	if cfg.OTelName != "workers" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected observability defaults: %+v", cfg)
@@ -40,6 +46,13 @@ func TestResolveOverrides(t *testing.T) {
 	source := validSource()
 	source["PORT"] = "9123"
 	source["DRAIN_TIMEOUT"] = "9s"
+	source["KAFKA_BROKERS"] = " b-1:9098, b-2:9098,, "
+	source["KAFKA_AUTH"] = "IAM"
+	source["KAFKA_DLQ_TOPIC"] = "custom-dlq"
+	source["KAFKA_GROUP_ID"] = "custom-group"
+	source["KAFKA_PROCESS_TIMEOUT"] = "9s"
+	source["KAFKA_MAX_ATTEMPTS"] = "5"
+	source["KAFKA_RETRY_BACKOFF"] = "2s"
 	cfg, err := config.Resolve(source)
 	if err != nil {
 		t.Fatal(err)
@@ -47,14 +60,24 @@ func TestResolveOverrides(t *testing.T) {
 	if cfg.Port != 9123 || cfg.DrainTimeout != 9*time.Second {
 		t.Fatalf("overrides not applied: %+v", cfg)
 	}
+	if len(cfg.KafkaBrokers) != 2 || cfg.KafkaBrokers[0] != "b-1:9098" || cfg.KafkaBrokers[1] != "b-2:9098" ||
+		cfg.KafkaAuth != "iam" || cfg.KafkaDLQTopic != "custom-dlq" || cfg.KafkaGroupID != "custom-group" ||
+		cfg.KafkaProcessTimeout != 9*time.Second || cfg.KafkaMaxAttempts != 5 || cfg.KafkaRetryBackoff != 2*time.Second {
+		t.Fatalf("kafka overrides not applied: %+v", cfg)
+	}
 }
 
 func TestResolveRejects(t *testing.T) {
 	cases := map[string]func(mapSource){
-		"bad port":          func(s mapSource) { s["PORT"] = "99999" },
-		"bad duration":      func(s mapSource) { s["DRAIN_TIMEOUT"] = "later" },
-		"negative duration": func(s mapSource) { s["DRAIN_TIMEOUT"] = "-1s" },
-		"bad log level":     func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
+		"bad port":               func(s mapSource) { s["PORT"] = "99999" },
+		"bad duration":           func(s mapSource) { s["DRAIN_TIMEOUT"] = "later" },
+		"negative duration":      func(s mapSource) { s["DRAIN_TIMEOUT"] = "-1s" },
+		"bad log level":          func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
+		"missing brokers":        func(s mapSource) { s["KAFKA_BROKERS"] = "" },
+		"blank brokers":          func(s mapSource) { s["KAFKA_BROKERS"] = " , ," },
+		"bad kafka auth":         func(s mapSource) { s["KAFKA_AUTH"] = "oauth" },
+		"zero kafka attempts":    func(s mapSource) { s["KAFKA_MAX_ATTEMPTS"] = "0" },
+		"negative kafka timeout": func(s mapSource) { s["KAFKA_PROCESS_TIMEOUT"] = "-1s" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

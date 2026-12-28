@@ -5,7 +5,7 @@ help-local:
 	@echo "  tidy      resolve and update go.mod/go.sum"
 	@echo "  vet       go vet ./..."
 	@echo "  env       create infra/environments/.env from .env.example if missing"
-	@echo "  run       run service mode locally (probes; env repainted to localhost)"
+	@echo "  run       run service mode locally (probes + kafka consumers; env repainted to localhost)"
 	@echo ""
 
 tidy:
@@ -20,4 +20,6 @@ env:
 
 run:
 	@set -a; if [ -f infra/environments/.env ]; then . infra/environments/.env; fi; set +a; \
+	KAFKA_BROKERS=`echo "$$KAFKA_BROKERS" | sed 's/host\.docker\.internal/localhost/g'`; \
+	export KAFKA_BROKERS; \
 	go run ./cmd/workers

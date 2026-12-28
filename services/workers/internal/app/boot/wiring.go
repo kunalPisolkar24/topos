@@ -8,14 +8,24 @@ import (
 
 	"go.uber.org/zap"
 
+	segmentiokafka "github.com/segmentio/kafka-go"
+
 	"github.com/kunalPisolkar24/topos/services/workers/internal/config"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers/stub"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/kafka"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/kafka/mskauth"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability/otel"
 )
 
 type Core struct {
-	Obs    observability.Telemetry
-	Logger *zap.Logger
+	Registry  *consumers.Registry
+	DLQ       kafka.DLQPublisher
+	Transport *segmentiokafka.Transport
+	Dialer    *segmentiokafka.Dialer
+	Obs       observability.Telemetry
+	Logger    *zap.Logger
 }
 
 func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Lifecycle) (*Core, error) {
@@ -23,7 +33,39 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 	if err != nil {
 		return nil, fmt.Errorf("boot: observability: %w", err)
 	}
-	return &Core{Obs: obs, Logger: logger}, nil
+	transportDeps := kafka.TransportDependencies{Auth: cfg.KafkaAuth}
+	if cfg.KafkaAuth == kafka.AuthIAM {
+		mechanism, err := mskauth.New(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("boot: kafka sasl mechanism: %w", err)
+		}
+		transportDeps.SASLMechanism = mechanism
+	}
+	transport, err := kafka.NewTransport(transportDeps)
+	if err != nil {
+		return nil, fmt.Errorf("boot: kafka transport: %w", err)
+	}
+	dialer, err := kafka.NewDialer(transportDeps)
+	if err != nil {
+		return nil, fmt.Errorf("boot: kafka dialer: %w", err)
+	}
+	dlq := kafka.NewDLQWriter(kafka.DLQDependencies{
+		Brokers:   cfg.KafkaBrokers,
+		Topic:     cfg.KafkaDLQTopic,
+		Transport: transport,
+		Telemetry: obs,
+	})
+	if lifecycle != nil {
+		lifecycle.Add("kafka dlq writer close", kafkaBudget, func(context.Context) error {
+			return dlq.Close()
+		})
+	}
+	registry := consumers.NewRegistry([]consumers.Registration{{
+		Topic:    kafka.TopicPosts,
+		GroupID:  cfg.KafkaGroupID,
+		Consumer: stub.NewStub(logger),
+	}})
+	return &Core{Registry: registry, DLQ: dlq, Transport: transport, Dialer: dialer, Obs: obs, Logger: logger}, nil
 }
 func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
 	obs, logger, err := otel.Boot(otel.Config{
