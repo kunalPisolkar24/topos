@@ -22,6 +22,7 @@ from app.repository.interaction_events.postgres import (
     PostgresInteractionEventRepository,
 )
 from app.repository.post_index_events.postgres import PostgresPostIndexEventRepository
+from app.repository.user_taste.postgres import PostgresUserTasteRepository
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations"
 
@@ -600,5 +601,55 @@ def test_interaction_event_repository_round_trip(postgres_url: str) -> None:
 
         cutoff = datetime.now(UTC) - timedelta(days=30)
         assert repository.cleanup(1000, cutoff) == 0
+    finally:
+        postgres.close()
+
+
+def test_user_taste_profiles_fold_accumulates(postgres_url: str) -> None:
+    _apply(postgres_url, "up")
+
+    postgres = build_postgres(_settings(postgres_url))
+    try:
+        repository = PostgresUserTasteRepository(
+            postgres,
+            embedding_model="model-a",
+            tag_weight_cap=10.0,
+            max_tags=64,
+            seen_cap=200,
+        )
+
+        assert repository.get("taste-user-1") is None
+
+        first = repository.fold("taste-user-1", "post-1", (1.0, 0.0), ("go",), 3.0)
+        assert first.total_weight == 3.0
+        assert first.dense_vector == (1.0, 0.0)
+        assert first.tag_weights == {"go": 3.0}
+        assert first.seen_post_ids == ("post-1",)
+
+        second = repository.fold(
+            "taste-user-1", "post-2", (0.0, 1.0), ("go", "rust"), 5.0
+        )
+        assert second.total_weight == 8.0
+        assert sum(component**2 for component in second.dense_vector) == pytest.approx(
+            1.0
+        )
+        assert second.tag_weights == {"go": 8.0, "rust": 5.0}
+        assert second.seen_post_ids == ("post-1", "post-2")
+
+        fetched = repository.get("taste-user-1")
+        assert fetched is not None
+        assert fetched.total_weight == 8.0
+        assert fetched.tag_weights == {"go": 8.0, "rust": 5.0}
+        assert fetched.seen_post_ids == ("post-1", "post-2")
+        assert fetched.embedding_model == "model-a"
+
+        repository.fold("taste-user-2", "post-9", (0.0, 1.0), ("rust",), 1.0)
+        other = repository.get("taste-user-2")
+        assert other is not None
+        assert other.seen_post_ids == ("post-9",)
+
+        still = repository.get("taste-user-1")
+        assert still is not None
+        assert still.seen_post_ids == ("post-1", "post-2")
     finally:
         postgres.close()
