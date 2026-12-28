@@ -16,9 +16,9 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability/adapters"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability/utils"
 )
 
-// TelemetryService realizes the Telemetry seam on the started SDK providers.
 type TelemetryService struct {
 	serviceName string
 	traces      *adapters.TracesAdapter
@@ -65,7 +65,6 @@ func newTelemetryService(serviceName string, traces *adapters.TracesAdapter, met
 	return s, nil
 }
 
-// TrackJob opens the app span that frames one execution.
 func (s *TelemetryService) TrackJob(ctx context.Context, job string) (context.Context, func()) {
 	ctx, span := s.tracer.Start(ctx, "job", oteltrace.WithAttributes(attribute.String("job", job)))
 	return ctx, func() { span.End() }
@@ -96,14 +95,12 @@ func (s *TelemetryService) RecordDownstream(procedure string, code DownstreamCod
 		otelmetric.WithAttributes(attribute.String("procedure", procedure)))
 }
 
-// Flush pushes pending telemetry without tearing the providers down.
 func (s *TelemetryService) Flush(ctx context.Context) error {
-	drain, cancel := context.WithTimeout(ctx, adapters.FlushTimeout)
+	drain, cancel := context.WithTimeout(ctx, utils.FlushTimeout)
 	defer cancel()
 	return errors.Join(s.traces.Flush(drain), s.metrics.Flush(drain), s.logs.Flush(drain))
 }
 
-// Shutdown drains each adapter and restores the plain stdout logger without failing the process.
 func (s *TelemetryService) Shutdown(ctx context.Context) error {
 	err := errors.Join(s.traces.Shutdown(ctx), s.metrics.Shutdown(ctx), s.logs.Shutdown(ctx))
 	if s.plainLogger != nil {
@@ -112,7 +109,6 @@ func (s *TelemetryService) Shutdown(ctx context.Context) error {
 	return err
 }
 
-// InstrumentEngine joins otelgin; its route spans frame every app span.
 func (s *TelemetryService) InstrumentEngine(engine *gin.Engine) {
 	engine.Use(otelgin.Middleware(s.serviceName, otelgin.WithTracerProvider(s.traces.Provider())))
 }
