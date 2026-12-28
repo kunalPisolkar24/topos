@@ -3,9 +3,8 @@ package config
 import "time"
 
 const (
-	defaultPort        = 8096
-	defaultDrain       = 5 * time.Second
-	minCredentialChars = 16
+	defaultPort  = 8096
+	defaultDrain = 5 * time.Second
 
 	defaultKafkaAuth           = "plain"
 	defaultKafkaDLQTopic       = "posts-dlq"

@@ -84,7 +84,7 @@ services/workers/
 │   ├── handlers/probes/     static /health + /ready
 │   ├── consumers/           registry + contracts/; payments/ = the one consumer
 │   ├── platform/            queue/ (poller, SQS) · processor/ · usersclient/ · observability/
-│   └── config/              typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
+│   └── config/              typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/, utils/)
 ├── infra/                   compose/ stack, environments/ env templates
 ├── tests/unit/              the only suite (black-box, faked)
 └── docs/                    this documentation

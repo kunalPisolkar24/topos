@@ -3,10 +3,11 @@ package config
 import (
 	"fmt"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kunalPisolkar24/topos/services/workers/internal/config/utils"
 )
 
 type Config struct {
@@ -31,8 +32,8 @@ type Config struct {
 	LogLevel            string
 }
 
-func Resolve(source Source) (Config, error) {
-	cfg := Config{
+func defaultConfig() Config {
+	return Config{
 		Port:                defaultPort,
 		DrainTimeout:        defaultDrain,
 		KafkaAuth:           defaultKafkaAuth,
@@ -46,6 +47,10 @@ func Resolve(source Source) (Config, error) {
 		OTelSampleRatio:     defaultSampleRatio,
 		LogLevel:            defaultLogLevel,
 	}
+}
+
+func Resolve(source Source) (Config, error) {
+	cfg := defaultConfig()
 	if raw, ok := source.Get("PORT"); ok {
 		port, err := strconv.Atoi(strings.TrimSpace(raw))
 		if err != nil || port < 1 || port > 65535 {
@@ -53,7 +58,7 @@ func Resolve(source Source) (Config, error) {
 		}
 		cfg.Port = port
 	}
-	if err := resolveDuration(source, "DRAIN_TIMEOUT", &cfg.DrainTimeout); err != nil {
+	if err := utils.Duration(source, "DRAIN_TIMEOUT", &cfg.DrainTimeout); err != nil {
 		return Config{}, err
 	}
 	if err := resolveUpstreams(source, &cfg); err != nil {
@@ -72,37 +77,19 @@ func Resolve(source Source) (Config, error) {
 }
 
 func resolveUpstreams(source Source, cfg *Config) error {
-	contentBase, contentKey, err := upstream(source, "CONTENT_BASE_URL", "CONTENT_API_KEY", "content API key")
+	contentBase, contentKey, err := utils.Upstream(source, "CONTENT_BASE_URL", "CONTENT_API_KEY", "content API key")
 	if err != nil {
 		return err
 	}
 	cfg.ContentBaseURL = contentBase
 	cfg.ContentAPIKey = contentKey
-	aiBase, aiKey, err := upstream(source, "AI_BASE_URL", "AI_API_KEY", "ai API key")
+	aiBase, aiKey, err := utils.Upstream(source, "AI_BASE_URL", "AI_API_KEY", "ai API key")
 	if err != nil {
 		return err
 	}
 	cfg.AIBaseURL = aiBase
 	cfg.AIAPIKey = aiKey
 	return nil
-}
-
-func upstream(source Source, urlKey, credentialKey, purpose string) (string, string, error) {
-	rawBase, _ := source.Get(urlKey)
-	parsed, err := url.Parse(strings.TrimSpace(rawBase))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return "", "", fmt.Errorf("config: %s must be an http(s) URL; got %q", urlKey, rawBase)
-	}
-	base := strings.TrimSuffix(parsed.String(), "/")
-	rawKey, _ := source.Get(credentialKey)
-	key := strings.TrimSpace(rawKey)
-	if key == "" {
-		return "", "", fmt.Errorf("config: %s is mandatory in every plane; export the %s before the boot", credentialKey, purpose)
-	}
-	if len(key) < minCredentialChars {
-		return "", "", fmt.Errorf("config: %s must be at least %d characters", credentialKey, minCredentialChars)
-	}
-	return base, key, nil
 }
 
 func resolveLogging(source Source, cfg *Config) error {
@@ -128,10 +115,10 @@ func resolveObservability(source Source, cfg *Config) error {
 		if endpoint != "" {
 			key, _ := source.Get("NEW_RELIC_LICENSE_KEY")
 			key = strings.TrimSpace(key)
-			if len(key) < minCredentialChars {
+			if len(key) < utils.MinCredentialChars {
 				return fmt.Errorf(
 					"config: OTEL_EXPORTER_OTLP_ENDPOINT is set, so NEW_RELIC_LICENSE_KEY must be at least %d characters (the ingest license key)",
-					minCredentialChars)
+					utils.MinCredentialChars)
 			}
 			cfg.OTelEndpoint = endpoint
 			cfg.NewRelicKey = key
@@ -158,29 +145,10 @@ func resolveObservability(source Source, cfg *Config) error {
 	return nil
 }
 
-func resolveDuration(source Source, key string, target *time.Duration) error {
-	raw, ok := source.Get(key)
-	if !ok {
-		return nil
-	}
-	value, err := time.ParseDuration(strings.TrimSpace(raw))
-	if err != nil || value <= 0 {
-		return fmt.Errorf("config: %s must be a positive Go duration; got %q", key, raw)
-	}
-	*target = value
-	return nil
-}
-
 func resolveKafka(source Source, cfg *Config) error {
-	rawBrokers, _ := source.Get("KAFKA_BROKERS")
-	brokers := make([]string, 0)
-	for _, broker := range strings.Split(rawBrokers, ",") {
-		if broker = strings.TrimSpace(broker); broker != "" {
-			brokers = append(brokers, broker)
-		}
-	}
-	if len(brokers) == 0 {
-		return fmt.Errorf("config: KAFKA_BROKERS is required; set it in infra/environments/.env (dev) or the SSM plane (prod)")
+	brokers, err := utils.Brokers(source, "KAFKA_BROKERS")
+	if err != nil {
+		return err
 	}
 	cfg.KafkaBrokers = brokers
 	if raw, ok := source.Get("KAFKA_AUTH"); ok {
@@ -192,38 +160,22 @@ func resolveKafka(source Source, cfg *Config) error {
 			cfg.KafkaAuth = auth
 		}
 	}
-	if raw, ok := source.Get("KAFKA_DLQ_TOPIC"); ok {
-		if topic := strings.TrimSpace(raw); topic != "" {
-			cfg.KafkaDLQTopic = topic
-		}
+	if topic := utils.Trimmed(source, "KAFKA_DLQ_TOPIC"); topic != "" {
+		cfg.KafkaDLQTopic = topic
 	}
-	if raw, ok := source.Get("KAFKA_GROUP_ID"); ok {
-		if group := strings.TrimSpace(raw); group != "" {
-			cfg.KafkaGroupID = group
-		}
+	if group := utils.Trimmed(source, "KAFKA_GROUP_ID"); group != "" {
+		cfg.KafkaGroupID = group
 	}
-	if err := resolveDuration(source, "KAFKA_PROCESS_TIMEOUT", &cfg.KafkaProcessTimeout); err != nil {
+	if err := utils.Duration(source, "KAFKA_PROCESS_TIMEOUT", &cfg.KafkaProcessTimeout); err != nil {
 		return err
 	}
-	if err := resolveDuration(source, "KAFKA_RETRY_BACKOFF", &cfg.KafkaRetryBackoff); err != nil {
+	if err := utils.Duration(source, "KAFKA_RETRY_BACKOFF", &cfg.KafkaRetryBackoff); err != nil {
 		return err
 	}
-	attempts, err := resolvePositiveInt(source, "KAFKA_MAX_ATTEMPTS", cfg.KafkaMaxAttempts)
+	attempts, err := utils.PositiveInt(source, "KAFKA_MAX_ATTEMPTS", cfg.KafkaMaxAttempts)
 	if err != nil {
 		return err
 	}
 	cfg.KafkaMaxAttempts = attempts
 	return nil
-}
-
-func resolvePositiveInt(source Source, key string, fallback int) (int, error) {
-	raw, ok := source.Get(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback, nil
-	}
-	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 32)
-	if err != nil || value <= 0 {
-		return 0, fmt.Errorf("config: %s must be a positive integer; got %q", key, raw)
-	}
-	return int(value), nil
 }
