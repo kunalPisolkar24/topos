@@ -117,7 +117,7 @@ func clientsFor(url string, pub jobs.Publisher) jobs.Clients {
 }
 
 const sampleBatch = `{"events":[` +
-	`{"id":"evt-1","type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":1,"payload":"{\"postId\":\"post-1\",\"eventType\":\"post.created\",\"title\":\"T\",\"body\":\"B\"}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""},` +
+	`{"id":"evt-1","type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":1,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""},` +
 	`{"id":"evt-2","type":"post.deleted","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":2,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:01Z","published_at":""},` +
 	`{"id":"evt-3","type":"user.interacted","topic":"user-interacted","key":"user-1","aggregate_id":"user-1","seq":1,"payload":"{\"userId\":\"user-1\",\"postId\":\"post-1\",\"kind\":\"view\"}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:02Z","published_at":""}` +
 	`]}`
@@ -184,8 +184,7 @@ func TestOutboxRelayPublishesAndMarksBatch(t *testing.T) {
 		t.Fatalf("publish attempts = %d, want 3", len(pub.attempts))
 	}
 	first := pub.attempts[0]
-	if first.Topic != "posts" || string(first.Key) != "post-1" ||
-		string(first.Value) != `{"postId":"post-1","eventType":"post.created","title":"T","body":"B"}` {
+	if first.Topic != "posts" || string(first.Key) != "post-1" || string(first.Value) != "post-1" {
 		t.Fatalf("unexpected first message: %+v", first)
 	}
 	if got := headerValue(first, "outbox_id"); got != "evt-1" {
@@ -199,7 +198,8 @@ func TestOutboxRelayPublishesAndMarksBatch(t *testing.T) {
 		t.Fatalf("post.deleted must publish a tombstone, got value %q", second.Value)
 	}
 	third := pub.attempts[2]
-	if third.Topic != "user-interacted" || string(third.Key) != "user-1" {
+	if third.Topic != "user-interacted" || string(third.Key) != "user-1" ||
+		string(third.Value) != `{"userId":"user-1","postId":"post-1","kind":"view"}` {
 		t.Fatalf("unexpected third message: %+v", third)
 	}
 
@@ -345,9 +345,9 @@ func TestOutboxRelayMarkPublishedFailureStopsBatch(t *testing.T) {
 
 func TestOutboxRelayInvalidEventMarksFailedWithoutPublish(t *testing.T) {
 	cases := map[string]string{
-		"unknown topic": `{"id":"evt-9","type":"post.created","topic":"bogus","key":"post-9","aggregate_id":"post-9","seq":1,"payload":"{}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
-		"empty key":     `{"id":"evt-9","type":"post.created","topic":"posts","key":"","aggregate_id":"post-9","seq":1,"payload":"{}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
-		"empty payload": `{"id":"evt-9","type":"post.created","topic":"posts","key":"post-9","aggregate_id":"post-9","seq":1,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
+		"unknown topic":                         `{"id":"evt-9","type":"post.created","topic":"bogus","key":"post-9","aggregate_id":"post-9","seq":1,"payload":"{}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
+		"empty key":                             `{"id":"evt-9","type":"post.created","topic":"posts","key":"","aggregate_id":"post-9","seq":1,"payload":"{}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
+		"empty payload on an interaction event": `{"id":"evt-9","type":"user.interacted","topic":"user-interacted","key":"user-9","aggregate_id":"user-9","seq":1,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`,
 	}
 	for name, event := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -374,9 +374,8 @@ func TestOutboxRelayInvalidEventMarksFailedWithoutPublish(t *testing.T) {
 }
 
 func drainEvent(id string, seq int) string {
-	payload := `{"postId":"post-1","eventType":"post.created","title":"T","body":"B"}`
 	return `{"id":` + jsonString(id) + `,"type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":` + jsonNumber(seq) +
-		`,"payload":` + jsonString(payload) + `,"status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`
+		`,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}`
 }
 
 func jsonString(value string) string {

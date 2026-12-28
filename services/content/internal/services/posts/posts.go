@@ -54,7 +54,7 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 				return err
 			}
 			created = stored
-			return s.appendPostEvent(txCtx, eventmodels.EventTypePostCreated, stored)
+			return s.appendPostEvent(txCtx, eventmodels.EventTypePostCreated, stored.ID)
 		})
 		if err == nil {
 			s.ensureTags(ctx, created.Tags)
@@ -68,12 +68,12 @@ func (s *postService) CreatePost(ctx context.Context, authorID string, in Create
 	return postmodels.Post{}, fmt.Errorf("create post: slug did not settle after %d attempts: %w", maxSlugAttempts, lastErr)
 }
 
-func (s *postService) appendPostEvent(ctx context.Context, eventType eventmodels.EventType, post postmodels.Post) error {
-	seq, err := s.events.NextSeq(ctx, post.ID)
+func (s *postService) appendPostEvent(ctx context.Context, eventType eventmodels.EventType, postID string) error {
+	seq, err := s.events.NextSeq(ctx, postID)
 	if err != nil {
 		return err
 	}
-	event, err := eventmodels.NewPostEvent(eventType, post, uuid.NewString(), seq, s.clock())
+	event, err := eventmodels.NewPostEvent(eventType, postID, uuid.NewString(), seq, s.clock())
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (s *postService) UpdatePost(ctx context.Context, authorID, id string, in Up
 			return err
 		}
 		updated = stored
-		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, stored)
+		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, stored.ID)
 	})
 	if err != nil {
 		return postmodels.Post{}, err
@@ -228,7 +228,7 @@ func (s *postService) DeletePost(ctx context.Context, authorID, id string) error
 		if err != nil {
 			return err
 		}
-		event, err := eventmodels.NewPostDeletedEvent(id, uuid.NewString(), seq, s.clock())
+		event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostDeleted, id, uuid.NewString(), seq, s.clock())
 		if err != nil {
 			return err
 		}
@@ -241,16 +241,12 @@ func (s *postService) SetSummary(ctx context.Context, id string, in SetSummaryIn
 	if err := validateID(id); err != nil {
 		return false, err
 	}
-	existing, err := s.posts.Post(ctx, id)
-	if err != nil {
+	if _, err := s.posts.Post(ctx, id); err != nil {
 		return false, err
 	}
-	snapshot := existing
-	snapshot.Summary = strings.TrimSpace(in.Summary)
-	snapshot.SummaryStatus = postmodels.SummaryStatusCompleted
 
 	applied := false
-	err = s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+	err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
 		done, err := s.posts.SetSummary(txCtx, id, postsrepo.SetSummaryInput{
 			Summary:       in.Summary,
 			BaseUpdatedAt: in.BaseUpdatedAt,
@@ -262,7 +258,7 @@ func (s *postService) SetSummary(ctx context.Context, id string, in SetSummaryIn
 		if !done {
 			return nil
 		}
-		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, snapshot)
+		return s.appendPostEvent(txCtx, eventmodels.EventTypePostUpdated, id)
 	})
 	return applied, err
 }

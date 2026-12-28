@@ -65,7 +65,7 @@ func (s *contentStub) marked() (string, string) {
 
 func TestOutboxRelayPublishesToRealKafka(t *testing.T) {
 	brokers := support.StartRedpanda(t)
-	stub := &contentStub{claimJSON: `{"events":[{"id":"evt-1","type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":1,"payload":"{\"postId\":\"post-1\",\"title\":\"T\",\"body\":\"B\"}","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}]}`}
+	stub := &contentStub{claimJSON: `{"events":[{"id":"evt-1","type":"post.created","topic":"posts","key":"post-1","aggregate_id":"post-1","seq":1,"payload":"","status":"CLAIMED","attempts":0,"replay_count":0,"next_attempt_at":"2026-12-26T10:00:00Z","claimed_by":"scheduler","lease_expires_at":"2026-12-26T10:02:00Z","last_error":"","created_at":"2026-12-26T10:00:00Z","published_at":""}]}`}
 	server := httptest.NewServer(stub)
 	defer server.Close()
 
@@ -106,7 +106,7 @@ func TestOutboxRelayPublishesToRealKafka(t *testing.T) {
 
 	messages := support.ConsumeKeys(t, brokers, "posts", map[string]bool{"post-1": true})
 	posted := messages["post-1"]
-	if string(posted.Value) != `{"postId":"post-1","title":"T","body":"B"}` {
+	if string(posted.Value) != "post-1" {
 		t.Fatalf("consumed value = %q", posted.Value)
 	}
 	for key, want := range map[string]string{

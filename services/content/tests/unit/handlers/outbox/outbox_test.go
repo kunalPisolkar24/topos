@@ -135,12 +135,11 @@ func sampleEvent() eventmodels.OutboxEvent {
 	lease := now.Add(30 * time.Second)
 	return eventmodels.OutboxEvent{
 		ID:             "evt-1",
-		Type:           eventmodels.EventTypePostDeleted,
+		Type:           eventmodels.EventTypePostCreated,
 		Topic:          eventmodels.TopicPosts,
 		Key:            "post-1",
 		AggregateID:    "post-1",
 		Seq:            3,
-		PayloadJSON:    `{"postId":"post-1"}`,
 		Status:         eventmodels.OutboxStatusClaimed,
 		Attempts:       1,
 		NextAttemptAt:  now,
@@ -183,8 +182,8 @@ func TestClaimMapsEvents(t *testing.T) {
 		t.Fatalf("events = %+v, want one", resp.Events)
 	}
 	got := resp.Events[0]
-	if got.ID != "evt-1" || got.Type != "post.deleted" || got.Topic != "posts" || got.Key != "post-1" ||
-		got.Seq != 3 || got.Payload != `{"postId":"post-1"}` || got.Status != "CLAIMED" {
+	if got.ID != "evt-1" || got.Type != "post.created" || got.Topic != "posts" || got.Key != "post-1" ||
+		got.Seq != 3 || got.Payload != "" || got.Status != "CLAIMED" {
 		t.Fatalf("unexpected event: %+v", got)
 	}
 }

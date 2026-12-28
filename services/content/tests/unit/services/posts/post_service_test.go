@@ -2,7 +2,6 @@ package services_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -615,15 +614,6 @@ func TestUpdateAndDeleteRejectNonAuthorAndMissing(t *testing.T) {
 	}
 }
 
-func decodePostPayload(t *testing.T, event eventmodels.OutboxEvent) eventmodels.PostEventPayload {
-	t.Helper()
-	var payload eventmodels.PostEventPayload
-	if err := json.Unmarshal([]byte(event.PayloadJSON), &payload); err != nil {
-		t.Fatalf("decode payload %q: %v", event.PayloadJSON, err)
-	}
-	return payload
-}
-
 func TestCreatePostAppendsCreatedEvent(t *testing.T) {
 	events := &fakeEventRepository{}
 	posts := &fakePostRepository{
@@ -647,9 +637,8 @@ func TestCreatePostAppendsCreatedEvent(t *testing.T) {
 		event.Status != eventmodels.OutboxStatusPending {
 		t.Errorf("event = %+v, want pending post.created seq 1 for %s", event, created.ID)
 	}
-	payload := decodePostPayload(t, event)
-	if payload.PostID != created.ID || payload.Title != "T" || payload.SummaryStatus != postmodels.SummaryStatusPending {
-		t.Errorf("payload = %+v, want the created post snapshot", payload)
+	if event.PayloadJSON != "" {
+		t.Errorf("event payload = %q, want empty", event.PayloadJSON)
 	}
 }
 
@@ -695,9 +684,8 @@ func TestUpdateAndDeleteAppendEvents(t *testing.T) {
 		t.Fatalf("appended events = %+v, want update + tombstone", events.appended)
 	}
 	updated := events.appended[0]
-	if updated.Type != eventmodels.EventTypePostUpdated || updated.Seq != 1 ||
-		decodePostPayload(t, updated).Title != "A New Title" {
-		t.Errorf("update event = %+v, want post.updated seq 1 with the new title", updated)
+	if updated.Type != eventmodels.EventTypePostUpdated || updated.Seq != 1 || updated.PayloadJSON != "" {
+		t.Errorf("update event = %+v, want empty-payload post.updated seq 1", updated)
 	}
 	tombstone := events.appended[1]
 	if tombstone.Type != eventmodels.EventTypePostDeleted || tombstone.Seq != 2 || tombstone.PayloadJSON != "" {
@@ -722,10 +710,8 @@ func TestSetSummaryAppendsOnlyWhenApplied(t *testing.T) {
 		t.Fatalf("appended events = %d, want 1", len(events.appended))
 	}
 	event := events.appended[0]
-	payload := decodePostPayload(t, event)
-	if event.Type != eventmodels.EventTypePostUpdated || payload.Summary != "Generated summary." ||
-		payload.SummaryStatus != postmodels.SummaryStatusCompleted {
-		t.Errorf("event = %+v payload = %+v, want post.updated carrying the settled summary", event, payload)
+	if event.Type != eventmodels.EventTypePostUpdated || event.PayloadJSON != "" {
+		t.Errorf("event = %+v, want empty-payload post.updated", event)
 	}
 
 	noopEvents := &fakeEventRepository{}

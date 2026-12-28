@@ -49,15 +49,6 @@ func listEvents(t *testing.T, dbClient *db.Client, aggregateID string) []eventmo
 	return events
 }
 
-func decodePostPayload(t *testing.T, event eventmodels.OutboxEvent) eventmodels.PostEventPayload {
-	t.Helper()
-	var payload eventmodels.PostEventPayload
-	if err := json.Unmarshal([]byte(event.PayloadJSON), &payload); err != nil {
-		t.Fatalf("decode payload %q: %v", event.PayloadJSON, err)
-	}
-	return payload
-}
-
 func TestPostWritesAppendOutboxEvents(t *testing.T) {
 	repo, dbClient, _ := newStack(t)
 	ctx := support.TestContext(t)
@@ -76,8 +67,8 @@ func TestPostWritesAppendOutboxEvents(t *testing.T) {
 		events[0].Seq != 1 || events[0].Status != eventmodels.OutboxStatusPending {
 		t.Fatalf("after create: events = %+v, want one pending post.created seq 1", events)
 	}
-	if payload := decodePostPayload(t, events[0]); payload.PostID != created.ID || payload.Title != "Hello Outbox" {
-		t.Fatalf("created payload = %+v, want the post snapshot", payload)
+	if events[0].PayloadJSON != "" || events[0].AggregateID != created.ID {
+		t.Fatalf("created event = %+v, want empty payload keyed by the post id", events[0])
 	}
 
 	title := "Hello Outbox Updated"
@@ -87,8 +78,8 @@ func TestPostWritesAppendOutboxEvents(t *testing.T) {
 	}
 	events = listEvents(t, dbClient, created.ID)
 	if len(events) != 2 || events[1].Type != eventmodels.EventTypePostUpdated || events[1].Seq != 2 ||
-		decodePostPayload(t, events[1]).Title != "Hello Outbox Updated" {
-		t.Fatalf("after update: events = %+v, want post.updated seq 2 with the new title", events)
+		events[1].PayloadJSON != "" {
+		t.Fatalf("after update: events = %+v, want empty-payload post.updated seq 2", events)
 	}
 
 	applied, err := service.SetSummary(ctx, created.ID, postservice.SetSummaryInput{
@@ -99,8 +90,8 @@ func TestPostWritesAppendOutboxEvents(t *testing.T) {
 	}
 	events = listEvents(t, dbClient, created.ID)
 	if len(events) != 3 || events[2].Type != eventmodels.EventTypePostUpdated || events[2].Seq != 3 ||
-		decodePostPayload(t, events[2]).Summary != "A handy summary." {
-		t.Fatalf("after summary: events = %+v, want post.updated seq 3 carrying the summary", events)
+		events[2].PayloadJSON != "" {
+		t.Fatalf("after summary: events = %+v, want empty-payload post.updated seq 3", events)
 	}
 
 	applied, err = service.SetSummary(ctx, created.ID, postservice.SetSummaryInput{

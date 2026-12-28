@@ -7,7 +7,6 @@ import (
 	"time"
 
 	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
-	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 )
 
 type EventType string
@@ -46,19 +45,6 @@ func (s OutboxStatus) Valid() bool {
 	}
 }
 
-type PostEventPayload struct {
-	PostID        string                   `json:"postId"`
-	EventType     EventType                `json:"eventType"`
-	Title         string                   `json:"title"`
-	Body          string                   `json:"body"`
-	ImageURL      *string                  `json:"imageUrl,omitempty"`
-	Summary       string                   `json:"summary,omitempty"`
-	SummaryStatus postmodels.SummaryStatus `json:"summaryStatus,omitempty"`
-	Tags          []string                 `json:"tags,omitempty"`
-	CreatedAt     time.Time                `json:"createdAt"`
-	UpdatedAt     time.Time                `json:"updatedAt"`
-}
-
 type UserInteractedPayload struct {
 	UserID string                 `json:"userId"`
 	PostID string                 `json:"postId"`
@@ -89,47 +75,13 @@ type OutboxCounter struct {
 	Seq int64  `bson:"seq"`
 }
 
-func NewPostEvent(eventType EventType, post postmodels.Post, eventID string, seq int64, now time.Time) (OutboxEvent, error) {
-	if eventType != EventTypePostCreated && eventType != EventTypePostUpdated {
-		return OutboxEvent{}, newValidationError("type", fmt.Sprintf("NewPostEvent requires post.created or post.updated; got %q", eventType))
-	}
-	payload, err := marshalPayload(PostEventPayload{
-		PostID:        post.ID,
-		EventType:     eventType,
-		Title:         post.Title,
-		Body:          post.Body,
-		ImageURL:      post.ImageURL,
-		Summary:       post.Summary,
-		SummaryStatus: post.SummaryStatus,
-		Tags:          post.Tags,
-		CreatedAt:     post.CreatedAt,
-		UpdatedAt:     post.UpdatedAt,
-	})
-	if err != nil {
-		return OutboxEvent{}, err
+func NewPostEvent(eventType EventType, postID, eventID string, seq int64, now time.Time) (OutboxEvent, error) {
+	if eventType != EventTypePostCreated && eventType != EventTypePostUpdated && eventType != EventTypePostDeleted {
+		return OutboxEvent{}, newValidationError("type", fmt.Sprintf("NewPostEvent requires a post event type; got %q", eventType))
 	}
 	event := OutboxEvent{
 		ID:            eventID,
 		Type:          eventType,
-		Topic:         TopicPosts,
-		Key:           post.ID,
-		AggregateID:   post.ID,
-		Seq:           seq,
-		PayloadJSON:   payload,
-		Status:        OutboxStatusPending,
-		NextAttemptAt: now,
-		CreatedAt:     now,
-	}
-	if err := event.Validate(); err != nil {
-		return OutboxEvent{}, err
-	}
-	return event, nil
-}
-
-func NewPostDeletedEvent(postID, eventID string, seq int64, now time.Time) (OutboxEvent, error) {
-	event := OutboxEvent{
-		ID:            eventID,
-		Type:          EventTypePostDeleted,
 		Topic:         TopicPosts,
 		Key:           postID,
 		AggregateID:   postID,

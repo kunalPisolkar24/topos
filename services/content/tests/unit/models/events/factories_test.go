@@ -6,7 +6,6 @@ import (
 
 	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
-	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 )
 
 func TestNewPostEvent(t *testing.T) {
@@ -24,50 +23,26 @@ func TestNewPostEvent(t *testing.T) {
 	if !event.CreatedAt.Equal(testNow) || !event.NextAttemptAt.Equal(testNow) {
 		t.Errorf("times = (%v, %v), want both %v", event.CreatedAt, event.NextAttemptAt, testNow)
 	}
-	wantPayload := `{"postId":"post-1","eventType":"post.created","title":"Hello","body":"Body text","imageUrl":"https://example.com/cover.png","summary":"Sum","summaryStatus":"COMPLETED","tags":["go"],"createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
-	if event.PayloadJSON != wantPayload {
-		t.Errorf("payload = %s, want %s", event.PayloadJSON, wantPayload)
-	}
-}
-
-func TestNewPostEventOmitsEmptyPayloadFields(t *testing.T) {
-	post := samplePost()
-	post.ImageURL = nil
-	post.Summary = ""
-	post.SummaryStatus = postmodels.SummaryStatusPending
-	post.Tags = nil
-
-	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostUpdated, post, "event-9", 4, testNow)
-	if err != nil {
-		t.Fatalf("NewPostEvent() err = %v, want nil", err)
-	}
-	for _, absent := range []string{`"imageUrl"`, `"summary":`, `"tags"`} {
-		if strings.Contains(event.PayloadJSON, absent) {
-			t.Errorf("payload %s contains %s, want it omitted", event.PayloadJSON, absent)
-		}
-	}
-	if !strings.Contains(event.PayloadJSON, `"summaryStatus":"PENDING"`) {
-		t.Errorf("payload %s does not carry the pending summary status", event.PayloadJSON)
+	if event.PayloadJSON != "" {
+		t.Errorf("payload = %q, want empty", event.PayloadJSON)
 	}
 }
 
 func TestNewPostEventRejectsWrongType(t *testing.T) {
-	_, err := eventmodels.NewPostEvent(eventmodels.EventTypePostDeleted, samplePost(), "event-1", 1, testNow)
-	if err == nil || !strings.Contains(err.Error(), "NewPostEvent requires post.created or post.updated") {
-		t.Errorf("NewPostEvent(post.deleted) err = %v, want a type refusal", err)
+	_, err := eventmodels.NewPostEvent(eventmodels.EventTypeUserInteracted, "post-1", "event-1", 1, testNow)
+	if err == nil || !strings.Contains(err.Error(), "NewPostEvent requires a post event type") {
+		t.Errorf("NewPostEvent(user.interacted) err = %v, want a type refusal", err)
 	}
 }
 
 func TestNewPostEventRejectsEmptyPostID(t *testing.T) {
-	post := samplePost()
-	post.ID = ""
-	_, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, post, "event-1", 1, testNow)
+	_, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, "", "event-1", 1, testNow)
 	if err == nil || !strings.Contains(err.Error(), "aggregate_id must not be empty") {
 		t.Errorf("NewPostEvent(empty post id) err = %v, want an aggregate refusal", err)
 	}
 }
 
-func TestNewPostDeletedEvent(t *testing.T) {
+func TestNewPostEventDeleted(t *testing.T) {
 	event := validDeletedEvent(t)
 
 	if event.Type != eventmodels.EventTypePostDeleted || event.Topic != eventmodels.TopicPosts {

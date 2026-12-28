@@ -732,7 +732,7 @@ func TestOutboxEndpointsEndToEnd(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 
-	event, err := eventmodels.NewPostDeletedEvent("post-1", "evt-1", 1, now)
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostDeleted, "post-1", "evt-1", 1, now)
 	if err != nil {
 		t.Fatalf("build event: %v", err)
 	}
@@ -769,7 +769,7 @@ func TestOutboxEndpointsEndToEnd(t *testing.T) {
 		t.Fatalf("published event must never claim: %v", events)
 	}
 
-	event, err = eventmodels.NewPostDeletedEvent("post-2", "evt-2", 1, now)
+	event, err = eventmodels.NewPostEvent(eventmodels.EventTypePostDeleted, "post-2", "evt-2", 1, now)
 	if err != nil {
 		t.Fatalf("build event: %v", err)
 	}

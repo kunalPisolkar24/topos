@@ -101,9 +101,11 @@ func toMessage(event claimedEvent) (contracts.Message, error) {
 	}
 
 	var value []byte
-	if event.Type == eventTypePostDeleted {
-		value = nil
-	} else {
+	switch {
+	case event.Type == eventTypePostDeleted:
+	case event.Topic == topicPosts:
+		value = []byte(event.Key)
+	default:
 		if strings.TrimSpace(event.Payload) == "" {
 			return contracts.Message{}, fmt.Errorf("event %s has empty payload for type %s", event.ID, event.Type)
 		}

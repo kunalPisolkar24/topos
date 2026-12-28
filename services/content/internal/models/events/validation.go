@@ -48,17 +48,12 @@ func (e OutboxEvent) validateRouting() error {
 		return newValidationError("key", "must equal aggregate_id")
 	}
 	switch e.Type {
-	case EventTypePostCreated, EventTypePostUpdated:
-		if e.Topic != TopicPosts {
-			return newValidationError("topic", fmt.Sprintf("must be %q for post events; got %q", TopicPosts, e.Topic))
-		}
-		return e.validatePostPayload()
-	case EventTypePostDeleted:
+	case EventTypePostCreated, EventTypePostUpdated, EventTypePostDeleted:
 		if e.Topic != TopicPosts {
 			return newValidationError("topic", fmt.Sprintf("must be %q for post events; got %q", TopicPosts, e.Topic))
 		}
 		if strings.TrimSpace(e.PayloadJSON) != "" {
-			return newValidationError("payload", "must be empty for the post.deleted tombstone")
+			return newValidationError("payload", "must be empty for post events")
 		}
 		return nil
 	case EventTypeUserInteracted:
@@ -69,29 +64,6 @@ func (e OutboxEvent) validateRouting() error {
 	default:
 		return newValidationError("type", fmt.Sprintf("must be a known event type; got %q", e.Type))
 	}
-}
-
-func (e OutboxEvent) validatePostPayload() error {
-	payload, err := decodePostPayload(e.PayloadJSON)
-	if err != nil {
-		return err
-	}
-	if payload.PostID != e.AggregateID {
-		return newValidationError("payload", "postId must equal aggregate_id")
-	}
-	if payload.EventType != e.Type {
-		return newValidationError("payload", fmt.Sprintf("eventType must equal the event type %q; got %q", e.Type, payload.EventType))
-	}
-	if strings.TrimSpace(payload.Title) == "" {
-		return newValidationError("payload", "title must not be empty")
-	}
-	if strings.TrimSpace(payload.Body) == "" {
-		return newValidationError("payload", "body must not be empty")
-	}
-	if payload.CreatedAt.IsZero() || payload.UpdatedAt.IsZero() {
-		return newValidationError("payload", "createdAt and updatedAt must not be zero")
-	}
-	return nil
 }
 
 func (e OutboxEvent) validateInteractedPayload() error {
@@ -143,17 +115,6 @@ func (e OutboxEvent) validateStatus() error {
 		}
 	}
 	return nil
-}
-
-func decodePostPayload(raw string) (PostEventPayload, error) {
-	if strings.TrimSpace(raw) == "" {
-		return PostEventPayload{}, newValidationError("payload", "must not be empty")
-	}
-	var payload PostEventPayload
-	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
-		return PostEventPayload{}, newValidationError("payload", fmt.Sprintf("must be a post event payload: %v", err))
-	}
-	return payload, nil
 }
 
 func decodeUserInteractedPayload(raw string) (UserInteractedPayload, error) {

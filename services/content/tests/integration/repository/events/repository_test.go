@@ -13,7 +13,6 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
-	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
 	eventsrepo "github.com/kunalPisolkar24/topos/services/content/internal/repository/events"
@@ -35,18 +34,6 @@ func newRepository(t *testing.T) (*repository.Mongo, string) {
 	return repo, database
 }
 
-func samplePost(aggregateID string, at time.Time) postmodels.Post {
-	return postmodels.Post{
-		ID:            aggregateID,
-		Title:         "Title of " + aggregateID,
-		Body:          "body of " + aggregateID,
-		Tags:          []string{"golang"},
-		SummaryStatus: postmodels.SummaryStatusPending,
-		CreatedAt:     at,
-		UpdatedAt:     at,
-	}
-}
-
 func insertEvent(t *testing.T, repo *repository.Mongo, aggregateID string, at time.Time) eventmodels.OutboxEvent {
 	t.Helper()
 	ctx := support.TestContext(t)
@@ -54,7 +41,7 @@ func insertEvent(t *testing.T, repo *repository.Mongo, aggregateID string, at ti
 	if err != nil {
 		t.Fatalf("NextSeq(%s): %v", aggregateID, err)
 	}
-	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost(aggregateID, at), uuid.NewString(), seq, at)
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, aggregateID, uuid.NewString(), seq, at)
 	if err != nil {
 		t.Fatalf("NewPostEvent: %v", err)
 	}
@@ -472,7 +459,7 @@ func TestAppendFillsDefaultsAndRejectsInvalidEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NextSeq: %v", err)
 	}
-	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-defaults", now), uuid.NewString(), seq, now)
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, "post-defaults", uuid.NewString(), seq, now)
 	if err != nil {
 		t.Fatalf("NewPostEvent: %v", err)
 	}
@@ -487,7 +474,7 @@ func TestAppendFillsDefaultsAndRejectsInvalidEvents(t *testing.T) {
 		t.Errorf("Append defaults = (id %q, created %v, next %v), want all filled", stored.ID, stored.CreatedAt, stored.NextAttemptAt)
 	}
 
-	invalid, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-defaults", now), uuid.NewString(), seq, now)
+	invalid, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, "post-defaults", uuid.NewString(), seq, now)
 	if err != nil {
 		t.Fatalf("NewPostEvent: %v", err)
 	}
@@ -552,7 +539,7 @@ func TestCancelledContextSurfacesWrapErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost("post-cancelled", time.Now()), uuid.NewString(), 1, time.Now())
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, "post-cancelled", uuid.NewString(), 1, time.Now())
 	if err != nil {
 		t.Fatalf("NewPostEvent: %v", err)
 	}

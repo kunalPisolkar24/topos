@@ -8,32 +8,13 @@ import (
 
 	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
 	interactionmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/interactions"
-	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 )
 
 var testNow = time.Date(2026, 12, 24, 10, 15, 30, 123000000, time.UTC)
 
-func strPtr(value string) *string {
-	return &value
-}
-
-func samplePost() postmodels.Post {
-	return postmodels.Post{
-		ID:            "post-1",
-		Title:         "Hello",
-		Body:          "Body text",
-		ImageURL:      strPtr("https://example.com/cover.png"),
-		Tags:          []string{"go"},
-		Summary:       "Sum",
-		SummaryStatus: postmodels.SummaryStatusCompleted,
-		CreatedAt:     testNow,
-		UpdatedAt:     testNow,
-	}
-}
-
 func validPostEvent(t *testing.T) eventmodels.OutboxEvent {
 	t.Helper()
-	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, samplePost(), "event-1", 1, testNow)
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostCreated, "post-1", "event-1", 1, testNow)
 	if err != nil {
 		t.Fatalf("NewPostEvent() err = %v, want nil", err)
 	}
@@ -42,9 +23,9 @@ func validPostEvent(t *testing.T) eventmodels.OutboxEvent {
 
 func validDeletedEvent(t *testing.T) eventmodels.OutboxEvent {
 	t.Helper()
-	event, err := eventmodels.NewPostDeletedEvent("post-1", "event-2", 2, testNow)
+	event, err := eventmodels.NewPostEvent(eventmodels.EventTypePostDeleted, "post-1", "event-2", 2, testNow)
 	if err != nil {
-		t.Fatalf("NewPostDeletedEvent() err = %v, want nil", err)
+		t.Fatalf("NewPostEvent(post.deleted) err = %v, want nil", err)
 	}
 	return event
 }
@@ -159,25 +140,13 @@ func TestOutboxEventValidate(t *testing.T) {
 		"an empty aggregate fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			e.AggregateID = "  "
 		}, wantErr: "aggregate_id must not be empty"},
-		"an empty payload on a post event fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = ""
-		}, wantErr: "payload must not be empty"},
-		"a malformed payload fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = "{nope"
-		}, wantErr: "payload must be a post event payload"},
-		"a payload for another post fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = `{"postId":"post-2","eventType":"post.created","title":"Hello","body":"Body text","createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
-		}, wantErr: "payload postId must equal aggregate_id"},
-		"a payload of another type fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = `{"postId":"post-1","eventType":"post.updated","title":"Hello","body":"Body text","createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
-		}, wantErr: "payload eventType must equal"},
-		"a payload without a title fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = `{"postId":"post-1","eventType":"post.created","title":"","body":"Body text","createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
-		}, wantErr: "payload title must not be empty"},
+		"a payload on a post event fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
+			e.PayloadJSON = "{}"
+		}, wantErr: "payload must be empty for post events"},
 		"a tombstone carrying a payload fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			*e = validDeletedEvent(t)
 			e.PayloadJSON = "{}"
-		}, wantErr: "payload must be empty for the post.deleted tombstone"},
+		}, wantErr: "payload must be empty for post events"},
 		"an interaction payload for another user fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			*e = validInteractedEvent(t)
 			e.PayloadJSON = `{"userId":"user-2","postId":"post-1","kind":"like"}`
@@ -211,12 +180,6 @@ func TestOutboxEventValidate(t *testing.T) {
 			e.Status = eventmodels.OutboxStatusDead
 			e.Attempts = eventmodels.MaxAttempts
 		}, wantErr: "last_error must not be empty while DEAD"},
-		"a payload without a body fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = `{"postId":"post-1","eventType":"post.created","title":"Hello","body":"","createdAt":"2026-12-24T10:15:30.123Z","updatedAt":"2026-12-24T10:15:30.123Z"}`
-		}, wantErr: "payload body must not be empty"},
-		"a payload without timestamps fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
-			e.PayloadJSON = `{"postId":"post-1","eventType":"post.created","title":"Hello","body":"Body text"}`
-		}, wantErr: "payload createdAt and updatedAt must not be zero"},
 		"a tombstone on the wrong topic fails": {mutate: func(t *testing.T, e *eventmodels.OutboxEvent) {
 			*e = validDeletedEvent(t)
 			e.Topic = eventmodels.TopicUserInteracted
