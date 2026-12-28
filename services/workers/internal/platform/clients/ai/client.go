@@ -18,9 +18,10 @@ type Dependencies = clients.Dependencies
 type Error = clients.Error
 
 const (
-	procedureCreateSummary = "ai_create_summary"
-	procedureIndexPost     = "ai_index_post"
-	procedureDeletePost    = "ai_delete_post"
+	procedureCreateSummary     = "ai_create_summary"
+	procedureIndexPost         = "ai_index_post"
+	procedureDeletePost        = "ai_delete_post"
+	procedureRecordInteraction = "ai_record_interaction"
 )
 
 func New(deps Dependencies) *Client {
@@ -59,6 +60,20 @@ func (c *Client) IndexPost(ctx context.Context, in IndexInput, idempotencyKey st
 			Summary:   in.Summary,
 			Tags:      tags,
 			CreatedAt: in.CreatedAt,
+		},
+		Headers: map[string]string{"Idempotency-Key": idempotencyKey},
+	})
+	return err
+}
+
+func (c *Client) RecordInteraction(ctx context.Context, in InteractionInput, idempotencyKey string) error {
+	_, err := c.Do(ctx, clients.Request{
+		Method:    http.MethodPost,
+		Procedure: procedureRecordInteraction,
+		Path:      "/api/v1/ai/users/" + url.PathEscape(in.UserID) + "/interactions",
+		Body: interactionRequest{
+			PostID: in.PostID,
+			Kind:   in.Kind,
 		},
 		Headers: map[string]string{"Idempotency-Key": idempotencyKey},
 	})

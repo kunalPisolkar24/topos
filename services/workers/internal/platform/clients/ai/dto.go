@@ -11,6 +11,12 @@ type IndexInput struct {
 	CreatedAt time.Time
 }
 
+type InteractionInput struct {
+	UserID string
+	PostID string
+	Kind   string
+}
+
 type summaryRequest struct {
 	Text string `json:"text"`
 }
@@ -25,4 +31,9 @@ type indexRequest struct {
 	Summary   string    `json:"summary"`
 	Tags      []string  `json:"tags"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type interactionRequest struct {
+	PostID string `json:"post_id"`
+	Kind   string `json:"kind"`
 }

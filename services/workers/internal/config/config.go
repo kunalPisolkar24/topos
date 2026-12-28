@@ -11,41 +11,43 @@ import (
 )
 
 type Config struct {
-	Port                int
-	DrainTimeout        time.Duration
-	ContentBaseURL      string
-	ContentAPIKey       string
-	AIBaseURL           string
-	AIAPIKey            string
-	KafkaBrokers        []string
-	KafkaAuth           string
-	KafkaDLQTopic       string
-	KafkaGroupID        string
-	KafkaProcessTimeout time.Duration
-	KafkaMaxAttempts    int
-	KafkaRetryBackoff   time.Duration
-	OTelEndpoint        string
-	NewRelicKey         string
-	OTelName            string
-	OTelVersion         string
-	OTelSampleRatio     float64
-	LogLevel            string
+	Port                       int
+	DrainTimeout               time.Duration
+	ContentBaseURL             string
+	ContentAPIKey              string
+	AIBaseURL                  string
+	AIAPIKey                   string
+	KafkaBrokers               []string
+	KafkaAuth                  string
+	KafkaDLQTopic              string
+	KafkaGroupID               string
+	KafkaUserInteractedGroupID string
+	KafkaProcessTimeout        time.Duration
+	KafkaMaxAttempts           int
+	KafkaRetryBackoff          time.Duration
+	OTelEndpoint               string
+	NewRelicKey                string
+	OTelName                   string
+	OTelVersion                string
+	OTelSampleRatio            float64
+	LogLevel                   string
 }
 
 func defaultConfig() Config {
 	return Config{
-		Port:                defaultPort,
-		DrainTimeout:        defaultDrain,
-		KafkaAuth:           defaultKafkaAuth,
-		KafkaDLQTopic:       defaultKafkaDLQTopic,
-		KafkaGroupID:        defaultKafkaGroupID,
-		KafkaProcessTimeout: defaultKafkaProcessTimeout,
-		KafkaMaxAttempts:    defaultKafkaMaxAttempts,
-		KafkaRetryBackoff:   defaultKafkaRetryBackoff,
-		OTelName:            defaultOTelName,
-		OTelVersion:         defaultOTelVersion,
-		OTelSampleRatio:     defaultSampleRatio,
-		LogLevel:            defaultLogLevel,
+		Port:                       defaultPort,
+		DrainTimeout:               defaultDrain,
+		KafkaAuth:                  defaultKafkaAuth,
+		KafkaDLQTopic:              defaultKafkaDLQTopic,
+		KafkaGroupID:               defaultKafkaGroupID,
+		KafkaUserInteractedGroupID: defaultKafkaUserInteractedGroupID,
+		KafkaProcessTimeout:        defaultKafkaProcessTimeout,
+		KafkaMaxAttempts:           defaultKafkaMaxAttempts,
+		KafkaRetryBackoff:          defaultKafkaRetryBackoff,
+		OTelName:                   defaultOTelName,
+		OTelVersion:                defaultOTelVersion,
+		OTelSampleRatio:            defaultSampleRatio,
+		LogLevel:                   defaultLogLevel,
 	}
 }
 
@@ -165,6 +167,9 @@ func resolveKafka(source Source, cfg *Config) error {
 	}
 	if group := utils.Trimmed(source, "KAFKA_GROUP_ID"); group != "" {
 		cfg.KafkaGroupID = group
+	}
+	if group := utils.Trimmed(source, "KAFKA_USER_INTERACTED_GROUP_ID"); group != "" {
+		cfg.KafkaUserInteractedGroupID = group
 	}
 	if err := utils.Duration(source, "KAFKA_PROCESS_TIMEOUT", &cfg.KafkaProcessTimeout); err != nil {
 		return err

@@ -134,6 +134,62 @@ func TestIndexPostConflictIsTypedError(t *testing.T) {
 	}
 }
 
+func TestRecordInteraction(t *testing.T) {
+	client := newAIClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodPost || req.URL.Path != "/api/v1/ai/users/user-1/interactions" {
+			t.Errorf("unexpected request: %s %s", req.Method, req.URL.Path)
+			return
+		}
+		if got := req.Header.Get("x-api-key"); got != "ai-api-key-0123456789abcde" {
+			t.Errorf("x-api-key = %q", got)
+		}
+		if got := req.Header.Get("Idempotency-Key"); got != "evt-11" {
+			t.Errorf("Idempotency-Key = %q, want evt-11", got)
+			return
+		}
+		raw, _ := io.ReadAll(req.Body)
+		var body struct {
+			PostID string `json:"post_id"`
+			Kind   string `json:"kind"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Errorf("decode body: %v", err)
+			return
+		}
+		if body.PostID != "post-1" || body.Kind != "save" {
+			t.Errorf("unexpected body: %+v", body)
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	})
+
+	err := client.RecordInteraction(context.Background(), aiclient.InteractionInput{
+		UserID: "user-1",
+		PostID: "post-1",
+		Kind:   "save",
+	}, "evt-11")
+	if err != nil {
+		t.Fatalf("RecordInteraction: %v", err)
+	}
+}
+
+func TestRecordInteractionConflictIsTypedError(t *testing.T) {
+	client := newAIClient(t, func(w http.ResponseWriter, req *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"detail":"post not indexed yet"}`))
+	})
+
+	err := client.RecordInteraction(context.Background(), aiclient.InteractionInput{
+		UserID: "user-1",
+		PostID: "post-1",
+		Kind:   "view",
+	}, "evt-12")
+	var clientErr *clients.Error
+	if !errors.As(err, &clientErr) || clientErr.StatusCode != http.StatusConflict {
+		t.Fatalf("err = %v, want typed 409", err)
+	}
+}
+
 func TestDeletePost(t *testing.T) {
 	client := newAIClient(t, func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodDelete || req.URL.Path != "/api/v1/ai/posts/post-1" {

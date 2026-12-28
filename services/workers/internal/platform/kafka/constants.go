@@ -7,7 +7,10 @@ const (
 	AuthIAM   = "iam"
 )
 
-const TopicPosts = "posts"
+const (
+	TopicPosts          = "posts"
+	TopicUserInteracted = "user-interacted"
+)
 
 const (
 	readerMinBytes      = 1

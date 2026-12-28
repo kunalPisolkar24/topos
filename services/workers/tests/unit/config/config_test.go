@@ -38,7 +38,7 @@ func TestResolveDefaults(t *testing.T) {
 		t.Fatalf("unexpected upstream defaults: %+v", cfg)
 	}
 	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" || cfg.KafkaAuth != "plain" ||
-		cfg.KafkaDLQTopic != "posts-dlq" || cfg.KafkaGroupID != "workers" ||
+		cfg.KafkaDLQTopic != "posts-dlq" || cfg.KafkaGroupID != "workers" || cfg.KafkaUserInteractedGroupID != "workers-user-interacted" ||
 		cfg.KafkaProcessTimeout != 120*time.Second || cfg.KafkaMaxAttempts != 3 || cfg.KafkaRetryBackoff != time.Second {
 		t.Fatalf("unexpected kafka defaults: %+v", cfg)
 	}
@@ -58,6 +58,7 @@ func TestResolveOverrides(t *testing.T) {
 	source["KAFKA_AUTH"] = "IAM"
 	source["KAFKA_DLQ_TOPIC"] = "custom-dlq"
 	source["KAFKA_GROUP_ID"] = "custom-group"
+	source["KAFKA_USER_INTERACTED_GROUP_ID"] = " custom-interacted-group "
 	source["KAFKA_PROCESS_TIMEOUT"] = "9s"
 	source["KAFKA_MAX_ATTEMPTS"] = "5"
 	source["KAFKA_RETRY_BACKOFF"] = "2s"
@@ -70,6 +71,7 @@ func TestResolveOverrides(t *testing.T) {
 	}
 	if len(cfg.KafkaBrokers) != 2 || cfg.KafkaBrokers[0] != "b-1:9098" || cfg.KafkaBrokers[1] != "b-2:9098" ||
 		cfg.KafkaAuth != "iam" || cfg.KafkaDLQTopic != "custom-dlq" || cfg.KafkaGroupID != "custom-group" ||
+		cfg.KafkaUserInteractedGroupID != "custom-interacted-group" ||
 		cfg.KafkaProcessTimeout != 9*time.Second || cfg.KafkaMaxAttempts != 5 || cfg.KafkaRetryBackoff != 2*time.Second {
 		t.Fatalf("kafka overrides not applied: %+v", cfg)
 	}

@@ -72,6 +72,34 @@ func TestLambdaHandlerProcessesKnownTopic(t *testing.T) {
 	}
 }
 
+func interactedKafkaEvent() events.KafkaEvent {
+	return events.KafkaEvent{Records: map[string][]events.KafkaRecord{
+		"user-interacted-0": {{
+			Topic:     "user-interacted",
+			Partition: 0,
+			Offset:    3,
+			Key:       base64.StdEncoding.EncodeToString([]byte("user-1")),
+			Value:     base64.StdEncoding.EncodeToString([]byte(`{"userId":"user-1","postId":"post-1","kind":"like"}`)),
+			Headers: []map[string]events.JSONNumberBytes{
+				{"outbox_id": []byte("evt-2")},
+				{"event_type": []byte("user.interacted")},
+				{"aggregate_id": []byte("user-1")},
+			},
+		}},
+	}}
+}
+
+func TestLambdaHandlerProcessesUserInteractedTopic(t *testing.T) {
+	setDevEnv(t)
+	resp, err := boot.LambdaHandler()(context.Background(), interactedKafkaEvent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.BatchItemFailures) != 0 {
+		t.Fatalf("failures = %+v, want none", resp.BatchItemFailures)
+	}
+}
+
 func TestLambdaHandlerUnknownTopicFailsPartition(t *testing.T) {
 	setDevEnv(t)
 	resp, err := boot.LambdaHandler()(context.Background(), kafkaEvent("unknown", 2, 11))

@@ -13,6 +13,7 @@ import (
 	"github.com/kunalPisolkar24/topos/services/workers/internal/config"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers"
 	postconsumer "github.com/kunalPisolkar24/topos/services/workers/internal/consumers/posts"
+	userinteractionsconsumer "github.com/kunalPisolkar24/topos/services/workers/internal/consumers/userinteractions"
 	aiclient "github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/ai"
 	contentclient "github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/content"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/kafka"
@@ -77,11 +78,22 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 		AI:      ai,
 		Logger:  logger,
 	})
-	registry := consumers.NewRegistry([]consumers.Registration{{
-		Topic:    kafka.TopicPosts,
-		GroupID:  cfg.KafkaGroupID,
-		Consumer: posts,
-	}})
+	userInteractions := userinteractionsconsumer.New(userinteractionsconsumer.Dependencies{
+		AI:     ai,
+		Logger: logger,
+	})
+	registry := consumers.NewRegistry([]consumers.Registration{
+		{
+			Topic:    kafka.TopicPosts,
+			GroupID:  cfg.KafkaGroupID,
+			Consumer: posts,
+		},
+		{
+			Topic:    kafka.TopicUserInteracted,
+			GroupID:  cfg.KafkaUserInteractedGroupID,
+			Consumer: userInteractions,
+		},
+	})
 	return &Core{Registry: registry, DLQ: dlq, Transport: transport, Dialer: dialer, Obs: obs, Logger: logger}, nil
 }
 func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
