@@ -10,7 +10,7 @@ const (
 	defaultKafkaAuth           = "plain"
 	defaultKafkaDLQTopic       = "posts-dlq"
 	defaultKafkaGroupID        = "workers"
-	defaultKafkaProcessTimeout = 30 * time.Second
+	defaultKafkaProcessTimeout = 120 * time.Second
 	defaultKafkaMaxAttempts    = 3
 	defaultKafkaRetryBackoff   = 1 * time.Second
 

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -22,8 +24,24 @@ var errLifecycle = errors.New("drain failed")
 
 func setDevEnv(t *testing.T) {
 	t.Helper()
+	downstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(req.URL.Path, "/ai/summary"):
+			_, _ = w.Write([]byte(`{"summary":"Generated summary."}`))
+		case strings.Contains(req.URL.Path, "/posts/"):
+			_, _ = w.Write([]byte(`{"id":"post-1","title":"Hello","body":"Body text","tags":["go"],"summary":"Stored summary.","summary_status":"COMPLETED","created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}`))
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	t.Cleanup(downstream.Close)
 	t.Setenv("ENV_TYPE", "dev")
 	t.Setenv("KAFKA_BROKERS", "localhost:9092")
+	t.Setenv("CONTENT_BASE_URL", downstream.URL)
+	t.Setenv("CONTENT_API_KEY", "content-api-key-0123456789")
+	t.Setenv("AI_BASE_URL", downstream.URL)
+	t.Setenv("AI_API_KEY", "ai-api-key-0123456789abcde")
 }
 
 func kafkaEvent(topic string, partition int64, offset int64) events.KafkaEvent {
@@ -36,6 +54,8 @@ func kafkaEvent(topic string, partition int64, offset int64) events.KafkaEvent {
 			Value:     base64.StdEncoding.EncodeToString([]byte(`{}`)),
 			Headers: []map[string]events.JSONNumberBytes{
 				{"outbox_id": []byte("evt-1")},
+				{"event_type": []byte("post.created")},
+				{"aggregate_id": []byte("post-1")},
 			},
 		}},
 	}}

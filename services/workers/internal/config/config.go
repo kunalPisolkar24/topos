@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,10 @@ import (
 type Config struct {
 	Port                int
 	DrainTimeout        time.Duration
+	ContentBaseURL      string
+	ContentAPIKey       string
+	AIBaseURL           string
+	AIAPIKey            string
 	KafkaBrokers        []string
 	KafkaAuth           string
 	KafkaDLQTopic       string
@@ -51,6 +56,9 @@ func Resolve(source Source) (Config, error) {
 	if err := resolveDuration(source, "DRAIN_TIMEOUT", &cfg.DrainTimeout); err != nil {
 		return Config{}, err
 	}
+	if err := resolveUpstreams(source, &cfg); err != nil {
+		return Config{}, err
+	}
 	if err := resolveKafka(source, &cfg); err != nil {
 		return Config{}, err
 	}
@@ -61,6 +69,40 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func resolveUpstreams(source Source, cfg *Config) error {
+	contentBase, contentKey, err := upstream(source, "CONTENT_BASE_URL", "CONTENT_API_KEY", "content API key")
+	if err != nil {
+		return err
+	}
+	cfg.ContentBaseURL = contentBase
+	cfg.ContentAPIKey = contentKey
+	aiBase, aiKey, err := upstream(source, "AI_BASE_URL", "AI_API_KEY", "ai API key")
+	if err != nil {
+		return err
+	}
+	cfg.AIBaseURL = aiBase
+	cfg.AIAPIKey = aiKey
+	return nil
+}
+
+func upstream(source Source, urlKey, credentialKey, purpose string) (string, string, error) {
+	rawBase, _ := source.Get(urlKey)
+	parsed, err := url.Parse(strings.TrimSpace(rawBase))
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", "", fmt.Errorf("config: %s must be an http(s) URL; got %q", urlKey, rawBase)
+	}
+	base := strings.TrimSuffix(parsed.String(), "/")
+	rawKey, _ := source.Get(credentialKey)
+	key := strings.TrimSpace(rawKey)
+	if key == "" {
+		return "", "", fmt.Errorf("config: %s is mandatory in every plane; export the %s before the boot", credentialKey, purpose)
+	}
+	if len(key) < minCredentialChars {
+		return "", "", fmt.Errorf("config: %s must be at least %d characters", credentialKey, minCredentialChars)
+	}
+	return base, key, nil
 }
 
 func resolveLogging(source Source, cfg *Config) error {

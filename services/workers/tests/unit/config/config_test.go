@@ -16,6 +16,10 @@ func (m mapSource) Get(key string) (string, bool) {
 
 func validSource() mapSource {
 	return mapSource{
+		"CONTENT_BASE_URL":      "http://localhost:8091",
+		"CONTENT_API_KEY":       "content-api-key-0123456789",
+		"AI_BASE_URL":           "http://localhost:8000",
+		"AI_API_KEY":            "ai-api-key-0123456789abcde",
 		"KAFKA_BROKERS":         "localhost:9092",
 		"NEW_RELIC_LICENSE_KEY": "dummy-dev-license-key-16",
 	}
@@ -29,9 +33,13 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.Port != 8096 || cfg.DrainTimeout != 5*time.Second {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
+	if cfg.ContentBaseURL != "http://localhost:8091" || cfg.ContentAPIKey != "content-api-key-0123456789" ||
+		cfg.AIBaseURL != "http://localhost:8000" || cfg.AIAPIKey != "ai-api-key-0123456789abcde" {
+		t.Fatalf("unexpected upstream defaults: %+v", cfg)
+	}
 	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" || cfg.KafkaAuth != "plain" ||
 		cfg.KafkaDLQTopic != "posts-dlq" || cfg.KafkaGroupID != "workers" ||
-		cfg.KafkaProcessTimeout != 30*time.Second || cfg.KafkaMaxAttempts != 3 || cfg.KafkaRetryBackoff != time.Second {
+		cfg.KafkaProcessTimeout != 120*time.Second || cfg.KafkaMaxAttempts != 3 || cfg.KafkaRetryBackoff != time.Second {
 		t.Fatalf("unexpected kafka defaults: %+v", cfg)
 	}
 	if cfg.OTelName != "workers" || cfg.OTelSampleRatio != 1.0 {
@@ -73,6 +81,10 @@ func TestResolveRejects(t *testing.T) {
 		"bad duration":           func(s mapSource) { s["DRAIN_TIMEOUT"] = "later" },
 		"negative duration":      func(s mapSource) { s["DRAIN_TIMEOUT"] = "-1s" },
 		"bad log level":          func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
+		"missing content url":    func(s mapSource) { s["CONTENT_BASE_URL"] = "" },
+		"bad ai url scheme":      func(s mapSource) { s["AI_BASE_URL"] = "ftp://localhost:8000" },
+		"short content key":      func(s mapSource) { s["CONTENT_API_KEY"] = "short" },
+		"missing ai key":         func(s mapSource) { delete(s, "AI_API_KEY") },
 		"missing brokers":        func(s mapSource) { s["KAFKA_BROKERS"] = "" },
 		"blank brokers":          func(s mapSource) { s["KAFKA_BROKERS"] = " , ," },
 		"bad kafka auth":         func(s mapSource) { s["KAFKA_AUTH"] = "oauth" },

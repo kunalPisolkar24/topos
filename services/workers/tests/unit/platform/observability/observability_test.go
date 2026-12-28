@@ -65,7 +65,13 @@ func (s source) Get(key string) (string, bool) {
 }
 
 func resolvePlane(extra map[string]string) config.Config {
-	values := source{"KAFKA_BROKERS": "localhost:9092"}
+	values := source{
+		"CONTENT_BASE_URL": "http://localhost:8091",
+		"CONTENT_API_KEY":  "content-api-key-0123456789",
+		"AI_BASE_URL":      "http://localhost:8000",
+		"AI_API_KEY":       "ai-api-key-0123456789abcde",
+		"KAFKA_BROKERS":    "localhost:9092",
+	}
 	for key, value := range extra {
 		values[key] = value
 	}

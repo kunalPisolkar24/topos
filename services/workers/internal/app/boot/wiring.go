@@ -12,7 +12,9 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/workers/internal/config"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers"
-	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers/stub"
+	postconsumer "github.com/kunalPisolkar24/topos/services/workers/internal/consumers/posts"
+	aiclient "github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/ai"
+	contentclient "github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/content"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/kafka"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/kafka/mskauth"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
@@ -60,10 +62,25 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 			return dlq.Close()
 		})
 	}
+	content := contentclient.New(contentclient.Dependencies{
+		BaseURL:   cfg.ContentBaseURL,
+		APIKey:    cfg.ContentAPIKey,
+		Telemetry: obs,
+	})
+	ai := aiclient.New(aiclient.Dependencies{
+		BaseURL:   cfg.AIBaseURL,
+		APIKey:    cfg.AIAPIKey,
+		Telemetry: obs,
+	})
+	posts := postconsumer.New(postconsumer.Dependencies{
+		Content: content,
+		AI:      ai,
+		Logger:  logger,
+	})
 	registry := consumers.NewRegistry([]consumers.Registration{{
 		Topic:    kafka.TopicPosts,
 		GroupID:  cfg.KafkaGroupID,
-		Consumer: stub.NewStub(logger),
+		Consumer: posts,
 	}})
 	return &Core{Registry: registry, DLQ: dlq, Transport: transport, Dialer: dialer, Obs: obs, Logger: logger}, nil
 }

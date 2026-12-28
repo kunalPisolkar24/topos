@@ -81,8 +81,12 @@ func TestLoadWrapsConfigErrors(t *testing.T) {
 
 func TestLoadSuccess(t *testing.T) {
 	setEnv := map[string]string{
-		"ENV_TYPE":      "dev",
-		"KAFKA_BROKERS": "localhost:9092",
+		"ENV_TYPE":         "dev",
+		"CONTENT_BASE_URL": "http://localhost:8091",
+		"CONTENT_API_KEY":  "content-api-key-0123456789",
+		"AI_BASE_URL":      "http://localhost:8000",
+		"AI_API_KEY":       "ai-api-key-0123456789abcde",
+		"KAFKA_BROKERS":    "localhost:9092",
 	}
 	for key, value := range setEnv {
 		t.Setenv(key, value)
