@@ -5,5 +5,4 @@ const (
 	contentTypeJSON   = "application/json"
 	maxResponseBytes  = 2 << 20
 	maxErrorBodyBytes = 256
-	maxIdleConns      = 4
 )

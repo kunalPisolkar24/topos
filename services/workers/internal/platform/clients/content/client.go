@@ -2,13 +2,12 @@ package content
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/utils"
 )
 
 type Client struct {
@@ -39,8 +38,8 @@ func (c *Client) GetPost(ctx context.Context, id string) (Post, error) {
 		return Post{}, err
 	}
 	var post Post
-	if err := json.Unmarshal(raw, &post); err != nil {
-		return Post{}, fmt.Errorf("content: decode get post response: %w", err)
+	if err := utils.DecodeResponse(raw, "content", "get post", &post); err != nil {
+		return Post{}, err
 	}
 	if post.Tags == nil {
 		post.Tags = []string{}
@@ -76,8 +75,8 @@ func (c *Client) MarkSummaryFailed(ctx context.Context, id string, baseUpdatedAt
 
 func decodeApplied(raw []byte) (bool, error) {
 	var resp summaryResponse
-	if err := json.Unmarshal(raw, &resp); err != nil {
-		return false, fmt.Errorf("content: decode summary response: %w", err)
+	if err := utils.DecodeResponse(raw, "content", "summary", &resp); err != nil {
+		return false, err
 	}
 	return resp.Applied, nil
 }

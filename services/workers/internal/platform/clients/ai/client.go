@@ -2,12 +2,11 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients"
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/utils"
 )
 
 type Client struct {
@@ -39,8 +38,8 @@ func (c *Client) CreateSummary(ctx context.Context, text string) (string, error)
 		return "", err
 	}
 	var resp summaryResponse
-	if err := json.Unmarshal(raw, &resp); err != nil {
-		return "", fmt.Errorf("ai: decode summary response: %w", err)
+	if err := utils.DecodeResponse(raw, "ai", "summary", &resp); err != nil {
+		return "", err
 	}
 	return resp.Summary, nil
 }

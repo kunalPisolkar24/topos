@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/clients/utils"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
 )
 
@@ -24,7 +25,7 @@ type Client struct {
 func New(name string, deps Dependencies) *Client {
 	httpClient := deps.HTTP
 	if httpClient == nil {
-		httpClient = newHTTPClient()
+		httpClient = utils.NewHTTPClient()
 	}
 	return &Client{
 		name:      name,
@@ -33,12 +34,6 @@ func New(name string, deps Dependencies) *Client {
 		http:      httpClient,
 		telemetry: deps.Telemetry,
 	}
-}
-
-func newHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.MaxIdleConnsPerHost = maxIdleConns
-	return &http.Client{Transport: transport}
 }
 
 func (c *Client) Do(ctx context.Context, req Request) ([]byte, error) {
@@ -89,7 +84,7 @@ func (c *Client) Do(ctx context.Context, req Request) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %s response exceeds %d bytes", c.name, req.Path, maxResponseBytes)
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		code = errorCodeOf(raw)
+		code = utils.ErrorCodeOf(raw)
 		detail := raw
 		if len(detail) > maxErrorBodyBytes {
 			detail = detail[:maxErrorBodyBytes]
@@ -105,14 +100,4 @@ func (c *Client) Do(ctx context.Context, req Request) ([]byte, error) {
 		}
 	}
 	return raw, nil
-}
-
-func errorCodeOf(raw []byte) observability.DownstreamCode {
-	var payload struct {
-		Code string `json:"code"`
-	}
-	if err := json.Unmarshal(raw, &payload); err == nil && payload.Code != "" {
-		return observability.DownstreamCode(payload.Code)
-	}
-	return observability.DownstreamError
 }
