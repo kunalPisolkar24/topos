@@ -10,6 +10,7 @@ from ..platform.observability.logger import configure_logging
 from ..platform.observability.otel.boot import build_observability_service
 from .wiring import (
     build_embedding_provider,
+    build_feed_service,
     build_interaction_event_service,
     build_llm,
     build_post_index,
@@ -52,6 +53,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             postgres, post_index, settings
         )
         app.state.interaction_events = interaction_events
+        feed = build_feed_service(postgres, post_index, settings)
+        app.state.feed = feed
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
@@ -75,6 +78,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         logger.info("postgres", realization=type(postgres).__name__)
         logger.info("post index events", realization=type(post_index_events).__name__)
         logger.info("interaction events", realization=type(interaction_events).__name__)
+        logger.info("feed", realization=type(feed).__name__)
         yield
     finally:
         if postgres is not None:

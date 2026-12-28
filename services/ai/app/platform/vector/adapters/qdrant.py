@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
@@ -5,7 +7,7 @@ from qdrant_client import QdrantClient, models
 
 from ...embedding.interfaces import EmbeddingProvider
 from ..errors import VectorStoreError
-from ..inputs import IndexedPostVector, PostIndexInput
+from ..inputs import FeedCandidate, IndexedPostVector, PostIndexInput
 from ..utils.text import embedding_text
 from .utils.errors import store_errors
 from .utils.point import (
@@ -148,6 +150,54 @@ class QdrantPostIndex:
                 limit=self._related_limit,
                 exclude_id=point_id,
             )
+
+    def feed_candidates(
+        self,
+        dense: Sequence[float],
+        *,
+        exclude_post_ids: Sequence[str],
+        created_after: datetime,
+        limit: int,
+    ) -> list[FeedCandidate]:
+        must_not: list[Any] = []
+        if exclude_post_ids:
+            must_not = [
+                models.HasIdCondition(
+                    has_id=[to_point_id(post_id) for post_id in exclude_post_ids]
+                )
+            ]
+        query_filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="created_at",
+                    range=models.DatetimeRange(gte=created_after),
+                )
+            ],
+            must_not=must_not,
+        )
+        with store_errors("failed to fetch feed candidates"):
+            response = self._client.query_points(
+                collection_name=self._collection,
+                query=list(dense),
+                using=DENSE_VECTOR,
+                query_filter=query_filter,
+                limit=limit,
+                with_payload=["post_id", "tags"],
+            )
+        candidates: list[FeedCandidate] = []
+        for point in response.points:
+            payload = point.payload or {}
+            post_id = payload.get("post_id")
+            if post_id is None:
+                continue
+            candidates.append(
+                FeedCandidate(
+                    post_id=str(post_id),
+                    tags=tuple(str(tag) for tag in payload.get("tags") or []),
+                    score=float(point.score),
+                )
+            )
+        return candidates
 
     def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
         point_id = to_point_id(post_id)

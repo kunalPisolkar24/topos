@@ -7,12 +7,18 @@ from fastapi.testclient import TestClient
 from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
-from app.models.users.users import InteractionKind
+from app.models.feed.feed import (
+    FeedCursor,
+    decode_feed_cursor,
+    encode_feed_cursor,
+)
+from app.models.users.users import InteractionKind, RecommendMode
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
+from app.services.feed.inputs import FeedPage
 from app.services.interaction_events.inputs import InteractionOutcome
 from app.services.post_index_events.inputs import PostIndexOutcome
 
@@ -114,6 +120,54 @@ class StubPostIndexEventService:
         return self.cleanup_result
 
 
+class StubFeedService:
+    def __init__(self) -> None:
+        self.ranked = [
+            ("post-1", 0.9),
+            ("post-2", 0.7),
+            ("post-3", 0.5),
+            ("post-4", 0.3),
+        ]
+        self.calls: list[tuple[str, RecommendMode, str | None, int]] = []
+
+    def recommend(
+        self,
+        user_id: str,
+        mode: RecommendMode,
+        cursor: str | None,
+        limit: int,
+    ) -> FeedPage:
+        self.calls.append((user_id, mode, cursor, limit))
+        anchor = decode_feed_cursor(cursor) if cursor is not None else None
+        if anchor is not None and anchor.mode is not mode:
+            raise ValueError("feed cursor mode does not match mode")
+        remaining = [
+            (post_id, score)
+            for post_id, score in self.ranked
+            if anchor is None
+            or score < anchor.score
+            or (score == anchor.score and post_id > anchor.post_id)
+        ]
+        page = remaining[:limit]
+        next_cursor = None
+        if len(remaining) > limit:
+            last_id, last_score = page[-1]
+            next_cursor = encode_feed_cursor(
+                FeedCursor(score=last_score, post_id=last_id, mode=mode)
+            )
+        reasons = (
+            {"post-1": "Because you engage with rust posts"}
+            if any(post_id == "post-1" for post_id, _ in page)
+            else {}
+        )
+        return FeedPage(
+            post_ids=[post_id for post_id, _ in page],
+            reasons=reasons,
+            next_cursor=next_cursor,
+            total=len(remaining),
+        )
+
+
 class StubInteractionEventService:
     def __init__(self) -> None:
         self.recorded: list[tuple[str, str, str, InteractionKind]] = []
@@ -140,6 +194,7 @@ def _app() -> FastAPI:
     app.state.post_index = post_index
     app.state.post_index_events = StubPostIndexEventService(post_index)
     app.state.interaction_events = StubInteractionEventService()
+    app.state.feed = StubFeedService()
     return app
 
 
@@ -328,15 +383,22 @@ def test_feed_cursor_walks_pages_and_ends() -> None:
         bogus = client.get(
             "/api/v1/ai/users/user-1/feed?limit=2&cursor=bogus", headers=_HEADERS
         )
+        explorer = client.get(
+            "/api/v1/ai/users/user-1/feed?mode=explorer&limit=2", headers=_HEADERS
+        )
 
     first_body = first.json()
     second_body = second.json()
     assert first.status_code == 200
+    assert first_body["post_ids"] == ["post-1", "post-2"]
+    assert first_body["total"] == 4
+    assert first_body["reasons"] == {"post-1": "Because you engage with rust posts"}
     assert cursor is not None
     assert set(first_body["post_ids"]).isdisjoint(second_body["post_ids"])
     assert second_body["next_cursor"] is None
-    assert all(isinstance(tag, str) for tag in first_body["reasons"].values())
-    assert bogus.json()["post_ids"] == first_body["post_ids"]
+    assert bogus.status_code == 422
+    assert bogus.json() == {"detail": "invalid feed cursor"}
+    assert explorer.status_code == 422
 
 
 def test_chat_streams_dummy_chunks_as_sse() -> None:

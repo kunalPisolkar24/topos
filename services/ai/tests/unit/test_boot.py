@@ -12,7 +12,7 @@ from app.config.types import DeploymentEnvironment
 from app.platform.embedding.interfaces import EmbeddingProvider
 from app.platform.observability.null import NullObservability
 from app.platform.postgres.interfaces import Postgres
-from app.platform.vector.inputs import IndexedPostVector
+from app.platform.vector.inputs import FeedCandidate, IndexedPostVector
 from app.platform.vector.interfaces import PostIndex
 
 
@@ -64,6 +64,16 @@ class _StubPostIndex:
         return []
 
     def related(self, post_id: str) -> list[str]:
+        return []
+
+    def feed_candidates(
+        self,
+        dense: object,
+        *,
+        exclude_post_ids: object,
+        created_after: object,
+        limit: int,
+    ) -> list[FeedCandidate]:
         return []
 
     def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
@@ -125,6 +135,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.postgres is not None
             assert app.state.post_index is not None
             assert app.state.interaction_events is not None
+            assert app.state.feed is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
 

@@ -21,3 +21,7 @@ def post_not_indexed() -> HTTPException:
 
 def store_unavailable() -> HTTPException:
     return HTTPException(status_code=503, detail="vector store unavailable")
+
+
+def profile_store_unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail="profile store unavailable")

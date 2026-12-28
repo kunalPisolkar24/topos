@@ -16,6 +16,9 @@ from .constants import (
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_FEED_FRESH_RECENCY_DAYS,
+    DEFAULT_FEED_RECENCY_DAYS,
+    DEFAULT_FEED_WINDOW,
     DEFAULT_INTERACTION_CLAIM_LEASE_SECONDS,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
@@ -106,6 +109,9 @@ class Settings(BaseModel):
     profile_tag_weight_cap: float = Field(default=DEFAULT_PROFILE_TAG_WEIGHT_CAP, gt=0)
     profile_max_tags: int = Field(default=DEFAULT_PROFILE_MAX_TAGS, ge=1)
     profile_seen_cap: int = Field(default=DEFAULT_PROFILE_SEEN_CAP, ge=1)
+    feed_recency_days: int = Field(default=DEFAULT_FEED_RECENCY_DAYS, ge=1)
+    feed_fresh_recency_days: int = Field(default=DEFAULT_FEED_FRESH_RECENCY_DAYS, ge=1)
+    feed_window: int = Field(default=DEFAULT_FEED_WINDOW, ge=1)
 
     @field_validator("embedding_mode", mode="before")
     @classmethod

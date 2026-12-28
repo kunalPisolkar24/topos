@@ -1,6 +1,8 @@
+from collections.abc import Sequence
+from datetime import datetime
 from typing import Protocol
 
-from .inputs import IndexedPostVector, PostIndexInput
+from .inputs import FeedCandidate, IndexedPostVector, PostIndexInput
 
 
 class PostIndex(Protocol):
@@ -13,6 +15,15 @@ class PostIndex(Protocol):
     def search(self, query: str, *, offset: int, limit: int) -> list[str]: ...
 
     def related(self, post_id: str) -> list[str]: ...
+
+    def feed_candidates(
+        self,
+        dense: Sequence[float],
+        *,
+        exclude_post_ids: Sequence[str],
+        created_after: datetime,
+        limit: int,
+    ) -> list[FeedCandidate]: ...
 
     def get_post_vector(self, post_id: str) -> IndexedPostVector | None: ...
 

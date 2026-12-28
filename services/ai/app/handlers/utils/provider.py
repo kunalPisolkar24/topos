@@ -3,6 +3,7 @@ from fastapi import Request
 from ...platform.llm.interfaces import LLMProvider
 from ...platform.postgres.interfaces import Postgres
 from ...platform.vector.interfaces import PostIndex
+from ...services.feed.interfaces import FeedService
 from ...services.interaction_events.interfaces import InteractionEventService
 from ...services.post_index_events.interfaces import PostIndexEventService
 
@@ -25,3 +26,7 @@ def post_index_event_provider(http_request: Request) -> PostIndexEventService:
 
 def interaction_event_provider(http_request: Request) -> InteractionEventService:
     return http_request.app.state.interaction_events
+
+
+def feed_provider(http_request: Request) -> FeedService:
+    return http_request.app.state.feed

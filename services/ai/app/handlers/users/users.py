@@ -4,12 +4,13 @@ from ...models.users.users import FeedResponse, InteractionRequest, RecommendMod
 from ...platform.postgres.errors import PostgresError
 from ...platform.vector.errors import PostNotIndexedError, VectorStoreError
 from ...services.interaction_events.inputs import InteractionOutcome
-from ..utils.provider import interaction_event_provider
+from ..utils.provider import feed_provider, interaction_event_provider
 from .errors import (
     idempotency_store_unavailable,
     interaction_in_progress,
     invalid_input,
     post_not_indexed,
+    profile_store_unavailable,
     store_unavailable,
 )
 
@@ -60,19 +61,23 @@ def record_interaction(
 
 def recommend_feed(
     user_id: str,
+    http_request: Request,
     mode: RecommendMode = RecommendMode.DEFAULT,
     cursor: str | None = None,
     limit: int = Query(default=10, ge=1, le=100),
 ) -> FeedResponse:
-    page = int(cursor) if cursor is not None and cursor.isdigit() else 0
-    start = page * limit
-    post_ids = [f"dummy-post-{start + index + 1}" for index in range(limit)]
-    next_cursor = str(page + 1) if page == 0 else None
-    total = len(post_ids) * (2 if next_cursor is not None else 1)
-    reasons = {post_ids[0]: "dummy"} if post_ids else {}
+    clean_user_id = _required_id(user_id, "user_id")
+    try:
+        page = feed_provider(http_request).recommend(clean_user_id, mode, cursor, limit)
+    except PostgresError as exc:
+        raise profile_store_unavailable() from exc
+    except VectorStoreError as exc:
+        raise store_unavailable() from exc
+    except ValueError as exc:
+        raise invalid_input(exc) from exc
     return FeedResponse(
-        post_ids=post_ids,
-        reasons=reasons,
-        next_cursor=next_cursor,
-        total=total,
+        post_ids=page.post_ids,
+        reasons=page.reasons,
+        next_cursor=page.next_cursor,
+        total=page.total,
     )

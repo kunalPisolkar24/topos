@@ -12,7 +12,6 @@ class InteractionKind(StrEnum):
 class RecommendMode(StrEnum):
     DEFAULT = "default"
     FRESH = "fresh"
-    EXPLORER = "explorer"
 
 
 class InteractionRequest(BaseModel):

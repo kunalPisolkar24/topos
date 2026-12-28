@@ -27,6 +27,9 @@ from ..platform.vector.interfaces import PostIndex
 from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
 from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
 from ..repository.user_taste.postgres import PostgresUserTasteRepository
+from ..services.feed.inputs import FeedDependencies
+from ..services.feed.interfaces import FeedService
+from ..services.feed.service import FeedServiceImpl
 from ..services.interaction_events.inputs import InteractionEventDependencies
 from ..services.interaction_events.interfaces import InteractionEventService
 from ..services.interaction_events.service import InteractionEventServiceImpl
@@ -137,6 +140,29 @@ def build_interaction_event_service(
             events=PostgresInteractionEventRepository(postgres),
             recorder=recorder,
             lease=timedelta(seconds=settings.interaction_claim_lease_seconds),
+        )
+    )
+
+
+def build_feed_service(
+    postgres: Postgres, post_index: PostIndex, settings: Settings
+) -> FeedService:
+    profiles = PostgresUserTasteRepository(
+        postgres,
+        embedding_model=settings.embedding_model,
+        tag_weight_cap=settings.profile_tag_weight_cap,
+        max_tags=settings.profile_max_tags,
+        seen_cap=settings.profile_seen_cap,
+    )
+    return FeedServiceImpl(
+        FeedDependencies(
+            profiles=profiles,
+            post_index=post_index,
+            embedding_model=settings.embedding_model,
+            vector_size=settings.qdrant_vector_size,
+            default_recency_days=settings.feed_recency_days,
+            fresh_recency_days=settings.feed_fresh_recency_days,
+            window=settings.feed_window,
         )
     )
 

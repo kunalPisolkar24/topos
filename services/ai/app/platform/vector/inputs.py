@@ -33,6 +33,13 @@ class IndexedPostVector:
 
 
 @dataclass(frozen=True)
+class FeedCandidate:
+    post_id: str
+    tags: tuple[str, ...]
+    score: float
+
+
+@dataclass(frozen=True)
 class PostIndexInput:
     post_id: str
     title: str

@@ -504,3 +504,43 @@ def test_get_post_vector_wraps_retrieve_failures() -> None:
 
     with pytest.raises(VectorStoreError, match="failed to fetch indexed post"):
         index.get_post_vector("post-1")
+
+
+def test_feed_candidates_filters_seen_and_recency() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(
+        _post(post_id="post-old", created_at=datetime(2025, 1, 1, tzinfo=UTC))
+    )
+    index.index_post(_post(post_id="post-seen"))
+    index.index_post(_post(post_id="post-fresh"))
+    index.index_post(_post(post_id="post-fresh-2", tags=("go",)))
+
+    candidates = index.feed_candidates(
+        [0.25] * 384,
+        exclude_post_ids=("post-seen",),
+        created_after=datetime(2026, 1, 1, tzinfo=UTC),
+        limit=10,
+    )
+
+    assert {candidate.post_id for candidate in candidates} == {
+        "post-fresh",
+        "post-fresh-2",
+    }
+    by_id = {candidate.post_id: candidate for candidate in candidates}
+    assert by_id["post-fresh"].tags == ("rust", "python")
+    assert by_id["post-fresh-2"].tags == ("go",)
+    assert all(candidate.score == pytest.approx(1.0) for candidate in candidates)
+
+
+def test_feed_candidates_wraps_query_failures() -> None:
+    index = _index(RecordingClient(fail_query=True), StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="failed to fetch feed candidates"):
+        index.feed_candidates(
+            [0.25] * 384,
+            exclude_post_ids=(),
+            created_after=datetime(2026, 1, 1, tzinfo=UTC),
+            limit=10,
+        )
