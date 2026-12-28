@@ -10,11 +10,13 @@ type Result struct {
 }
 
 type Parameters struct {
-	SessionCleanupBatchLimit      int
-	OutboxBatchLimit              int
-	OutboxClaimLease              time.Duration
-	PostIndexCleanupBatchLimit    int
-	PostIndexCleanupRetentionDays int
+	SessionCleanupBatchLimit        int
+	OutboxBatchLimit                int
+	OutboxClaimLease                time.Duration
+	PostIndexCleanupBatchLimit      int
+	PostIndexCleanupRetentionDays   int
+	InteractionCleanupBatchLimit    int
+	InteractionCleanupRetentionDays int
 }
 
 type Header struct {

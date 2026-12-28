@@ -74,11 +74,13 @@ func newCore(ctx context.Context, cfg config.Config, lifecycle *Lifecycle) (*Cor
 		logger.Warn("kafka topic ensure failed", zap.Error(err))
 	}
 	params := jobs.Parameters{
-		SessionCleanupBatchLimit:      cfg.SessionCleanupBatchLimit,
-		OutboxBatchLimit:              cfg.OutboxBatchLimit,
-		OutboxClaimLease:              cfg.OutboxClaimLease,
-		PostIndexCleanupBatchLimit:    cfg.PostIndexCleanupBatchLimit,
-		PostIndexCleanupRetentionDays: cfg.PostIndexCleanupRetentionDays,
+		SessionCleanupBatchLimit:        cfg.SessionCleanupBatchLimit,
+		OutboxBatchLimit:                cfg.OutboxBatchLimit,
+		OutboxClaimLease:                cfg.OutboxClaimLease,
+		PostIndexCleanupBatchLimit:      cfg.PostIndexCleanupBatchLimit,
+		PostIndexCleanupRetentionDays:   cfg.PostIndexCleanupRetentionDays,
+		InteractionCleanupBatchLimit:    cfg.InteractionCleanupBatchLimit,
+		InteractionCleanupRetentionDays: cfg.InteractionCleanupRetentionDays,
 	}
 	return &Core{
 		Runner: runner.New(runner.Dependencies{

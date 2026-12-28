@@ -20,6 +20,7 @@ func NewScheduler(cfg config.Config, run *runner.Runner) (*cron.Cron, error) {
 		{jobs.SessionCleanupName, cfg.SessionCleanupSpec},
 		{jobs.OutboxRelayName, cfg.OutboxRelaySpec},
 		{jobs.PostIndexCleanupName, cfg.PostIndexCleanupSpec},
+		{jobs.InteractionCleanupName, cfg.InteractionCleanupSpec},
 	}
 	for _, entry := range entries {
 		if entry.spec == "" {

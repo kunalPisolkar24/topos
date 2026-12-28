@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/interactionevents"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/outbox"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/postindex"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/sessions"
@@ -17,7 +18,8 @@ type (
 	Message    = contracts.Message
 	Header     = contracts.Header
 
-	SessionCleanup   = sessions.SessionCleanup
-	OutboxRelay      = outbox.OutboxRelay
-	PostIndexCleanup = postindex.PostIndexCleanup
+	SessionCleanup     = sessions.SessionCleanup
+	OutboxRelay        = outbox.OutboxRelay
+	PostIndexCleanup   = postindex.PostIndexCleanup
+	InteractionCleanup = interactionevents.InteractionCleanup
 )

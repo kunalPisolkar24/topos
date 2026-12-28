@@ -11,47 +11,52 @@ import (
 )
 
 type Config struct {
-	Port                          int
-	DrainTimeout                  time.Duration
-	UsersBaseURL                  string
-	UsersAPIKey                   string
-	ContentBaseURL                string
-	ContentAPIKey                 string
-	AIBaseURL                     string
-	AIAPIKey                      string
-	JobTimeout                    time.Duration
-	SessionCleanupBatchLimit      int
-	SessionCleanupSpec            string
-	OutboxBatchLimit              int
-	OutboxClaimLease              time.Duration
-	OutboxRelaySpec               string
-	PostIndexCleanupBatchLimit    int
-	PostIndexCleanupRetentionDays int
-	PostIndexCleanupSpec          string
-	KafkaBrokers                  []string
-	KafkaPostsPartitions          int
-	KafkaUserInteractedPartitions int
-	KafkaAuth                     string
-	OTelEndpoint                  string
-	NewRelicKey                   string
-	OTelName                      string
-	OTelVersion                   string
-	OTelSampleRatio               float64
-	LogLevel                      string
-	DeploymentEnvironment         string
+	Port                            int
+	DrainTimeout                    time.Duration
+	UsersBaseURL                    string
+	UsersAPIKey                     string
+	ContentBaseURL                  string
+	ContentAPIKey                   string
+	AIBaseURL                       string
+	AIAPIKey                        string
+	JobTimeout                      time.Duration
+	SessionCleanupBatchLimit        int
+	SessionCleanupSpec              string
+	OutboxBatchLimit                int
+	OutboxClaimLease                time.Duration
+	OutboxRelaySpec                 string
+	PostIndexCleanupBatchLimit      int
+	PostIndexCleanupRetentionDays   int
+	PostIndexCleanupSpec            string
+	InteractionCleanupBatchLimit    int
+	InteractionCleanupRetentionDays int
+	InteractionCleanupSpec          string
+	KafkaBrokers                    []string
+	KafkaPostsPartitions            int
+	KafkaUserInteractedPartitions   int
+	KafkaAuth                       string
+	OTelEndpoint                    string
+	NewRelicKey                     string
+	OTelName                        string
+	OTelVersion                     string
+	OTelSampleRatio                 float64
+	LogLevel                        string
+	DeploymentEnvironment           string
 }
 
 func defaultConfig() Config {
 	return Config{
-		Port:                          defaultPort,
-		DrainTimeout:                  defaultDrain,
-		JobTimeout:                    defaultJobTimeout,
-		SessionCleanupBatchLimit:      defaultSessionCleanupBatchLimit,
-		OutboxBatchLimit:              defaultOutboxBatchLimit,
-		OutboxClaimLease:              defaultOutboxClaimLease,
-		PostIndexCleanupBatchLimit:    defaultPostIndexCleanupBatchLimit,
-		PostIndexCleanupRetentionDays: defaultPostIndexCleanupRetention,
-		LogLevel:                      defaultLogLevel,
+		Port:                            defaultPort,
+		DrainTimeout:                    defaultDrain,
+		JobTimeout:                      defaultJobTimeout,
+		SessionCleanupBatchLimit:        defaultSessionCleanupBatchLimit,
+		OutboxBatchLimit:                defaultOutboxBatchLimit,
+		OutboxClaimLease:                defaultOutboxClaimLease,
+		PostIndexCleanupBatchLimit:      defaultPostIndexCleanupBatchLimit,
+		PostIndexCleanupRetentionDays:   defaultPostIndexCleanupRetention,
+		InteractionCleanupBatchLimit:    defaultInteractionCleanupBatchLimit,
+		InteractionCleanupRetentionDays: defaultInteractionCleanupRetention,
+		LogLevel:                        defaultLogLevel,
 
 		KafkaPostsPartitions:          defaultPostsPartitions,
 		KafkaUserInteractedPartitions: defaultUserInteractedPartitions,
@@ -158,6 +163,17 @@ func resolveJobs(source Source, cfg *Config) error {
 	}
 	cfg.PostIndexCleanupRetentionDays = retention
 	cfg.PostIndexCleanupSpec = utils.Trimmed(source, "POST_INDEX_CLEANUP_SPEC")
+	interactionLimit, err := utils.CappedInt(source, "INTERACTION_CLEANUP_BATCH_LIMIT", cfg.InteractionCleanupBatchLimit, maxBatchLimit)
+	if err != nil {
+		return err
+	}
+	cfg.InteractionCleanupBatchLimit = interactionLimit
+	interactionRetention, err := utils.CappedInt(source, "INTERACTION_CLEANUP_RETENTION_DAYS", cfg.InteractionCleanupRetentionDays, maxRetentionDays)
+	if err != nil {
+		return err
+	}
+	cfg.InteractionCleanupRetentionDays = interactionRetention
+	cfg.InteractionCleanupSpec = utils.Trimmed(source, "INTERACTION_CLEANUP_SPEC")
 	return nil
 }
 

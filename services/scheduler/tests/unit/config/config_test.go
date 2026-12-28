@@ -53,6 +53,9 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.PostIndexCleanupBatchLimit != 1000 || cfg.PostIndexCleanupRetentionDays != 30 {
 		t.Fatalf("unexpected post index cleanup defaults: %+v", cfg)
 	}
+	if cfg.InteractionCleanupBatchLimit != 1000 || cfg.InteractionCleanupRetentionDays != 30 {
+		t.Fatalf("unexpected interaction cleanup defaults: %+v", cfg)
+	}
 	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" {
 		t.Fatalf("unexpected kafka brokers: %v", cfg.KafkaBrokers)
 	}
@@ -68,7 +71,7 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.DeploymentEnvironment != "" {
 		t.Fatalf("Resolve must not stamp the deployment environment: %q", cfg.DeploymentEnvironment)
 	}
-	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" || cfg.PostIndexCleanupSpec != "" {
+	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" || cfg.PostIndexCleanupSpec != "" || cfg.InteractionCleanupSpec != "" {
 		t.Fatal("unset specs must not be scheduled")
 	}
 	if cfg.LogLevel != "info" {
@@ -153,6 +156,9 @@ func TestResolveCustomValues(t *testing.T) {
 	input["POST_INDEX_CLEANUP_BATCH_LIMIT"] = "2500"
 	input["POST_INDEX_CLEANUP_RETENTION_DAYS"] = "7"
 	input["POST_INDEX_CLEANUP_SPEC"] = " 0 3 * * * "
+	input["INTERACTION_CLEANUP_BATCH_LIMIT"] = "750"
+	input["INTERACTION_CLEANUP_RETENTION_DAYS"] = "21"
+	input["INTERACTION_CLEANUP_SPEC"] = " 30 3 * * * "
 	input["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318"
 	input["NEW_RELIC_LICENSE_KEY"] = "license-key-16-chars"
 	input["OTEL_SERVICE_NAME"] = "custom"
@@ -181,10 +187,13 @@ func TestResolveCustomValues(t *testing.T) {
 	if cfg.KafkaAuth != "iam" {
 		t.Fatalf("unexpected kafka auth: %q", cfg.KafkaAuth)
 	}
+	if cfg.InteractionCleanupBatchLimit != 750 || cfg.InteractionCleanupRetentionDays != 21 {
+		t.Fatalf("unexpected interaction cleanup values: %+v", cfg)
+	}
 	if cfg.PostIndexCleanupBatchLimit != 2500 || cfg.PostIndexCleanupRetentionDays != 7 {
 		t.Fatalf("unexpected post index cleanup values: %+v", cfg)
 	}
-	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" || cfg.PostIndexCleanupSpec != "0 3 * * *" {
+	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" || cfg.PostIndexCleanupSpec != "0 3 * * *" || cfg.InteractionCleanupSpec != "30 3 * * *" {
 		t.Fatalf("unexpected specs: %+v", cfg)
 	}
 	if cfg.OTelEndpoint != "http://localhost:4318" || cfg.NewRelicKey != "license-key-16-chars" ||
@@ -216,6 +225,10 @@ func TestResolveOptionalBranches(t *testing.T) {
 		{"POST_INDEX_CLEANUP_BATCH_LIMIT", "not-a-number"},
 		{"POST_INDEX_CLEANUP_RETENTION_DAYS", "366"},
 		{"POST_INDEX_CLEANUP_RETENTION_DAYS", "0"},
+		{"INTERACTION_CLEANUP_BATCH_LIMIT", "10001"},
+		{"INTERACTION_CLEANUP_BATCH_LIMIT", "not-a-number"},
+		{"INTERACTION_CLEANUP_RETENTION_DAYS", "366"},
+		{"INTERACTION_CLEANUP_RETENTION_DAYS", "0"},
 		{"KAFKA_POSTS_TOPIC_PARTITIONS", "10001"},
 	} {
 		input := valid()
@@ -239,9 +252,15 @@ func TestResolveOptionalBranches(t *testing.T) {
 	input["POST_INDEX_CLEANUP_BATCH_LIMIT"] = " "
 	input["POST_INDEX_CLEANUP_RETENTION_DAYS"] = ""
 	input["POST_INDEX_CLEANUP_SPEC"] = "   "
+	input["INTERACTION_CLEANUP_BATCH_LIMIT"] = " "
+	input["INTERACTION_CLEANUP_RETENTION_DAYS"] = ""
+	input["INTERACTION_CLEANUP_SPEC"] = "   "
 	cfg, err := config.Resolve(input)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.InteractionCleanupBatchLimit != 1000 || cfg.InteractionCleanupRetentionDays != 30 || cfg.InteractionCleanupSpec != "" {
+		t.Fatalf("unexpected interaction cleanup fallbacks: %+v", cfg)
 	}
 	if cfg.PostIndexCleanupBatchLimit != 1000 || cfg.PostIndexCleanupRetentionDays != 30 || cfg.PostIndexCleanupSpec != "" {
 		t.Fatalf("unexpected post index cleanup fallbacks: %+v", cfg)
