@@ -7,11 +7,13 @@ from fastapi.testclient import TestClient
 from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
+from app.models.users.users import InteractionKind
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import PostIndexInput
+from app.services.interaction_events.inputs import InteractionOutcome
 from app.services.post_index_events.inputs import PostIndexOutcome
 
 _KEY = "unit-test-key-000001"
@@ -109,6 +111,20 @@ class StubPostIndexEventService:
         return self.cleanup_result
 
 
+class StubInteractionEventService:
+    def __init__(self) -> None:
+        self.recorded: list[tuple[str, str, str, InteractionKind]] = []
+
+    def record_interaction(
+        self, event_id: str, user_id: str, post_id: str, kind: InteractionKind
+    ) -> InteractionOutcome:
+        self.recorded.append((event_id, user_id, post_id, kind))
+        return InteractionOutcome.RECORDED
+
+    def cleanup(self, batch_limit: int, retention_days: int) -> int:
+        return 0
+
+
 def _app() -> FastAPI:
     app = FastAPI()
     app.add_middleware(RequestTelemetryMiddleware)
@@ -120,6 +136,7 @@ def _app() -> FastAPI:
     post_index = StubPostIndex()
     app.state.post_index = post_index
     app.state.post_index_events = StubPostIndexEventService(post_index)
+    app.state.interaction_events = StubInteractionEventService()
     return app
 
 
@@ -286,12 +303,12 @@ def test_post_index_maps_failures_and_blank_title() -> None:
     assert store_related.status_code == 503
 
 
-def test_interaction_records_a_dummy_noop() -> None:
+def test_interaction_records_through_the_service() -> None:
     with TestClient(_app()) as client:
         response = client.post(
             "/api/v1/ai/users/user-1/interactions",
             json={"post_id": "post-1", "kind": "save"},
-            headers=_HEADERS,
+            headers=_INDEX_HEADERS,
         )
 
     assert response.status_code == 200

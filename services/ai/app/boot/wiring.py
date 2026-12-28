@@ -24,7 +24,14 @@ from ..platform.postgres.errors import PostgresError
 from ..platform.postgres.interfaces import Postgres
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
+from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
 from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
+from ..services.interaction_events.inputs import InteractionEventDependencies
+from ..services.interaction_events.interfaces import InteractionEventService
+from ..services.interaction_events.service import (
+    InteractionEventServiceImpl,
+    NoopInteractionRecorder,
+)
 from ..services.post_index_events.inputs import PostIndexEventDependencies
 from ..services.post_index_events.interfaces import PostIndexEventService
 from ..services.post_index_events.service import PostIndexEventServiceImpl
@@ -102,6 +109,18 @@ def build_post_index_event_service(
             events=PostgresPostIndexEventRepository(postgres),
             post_index=post_index,
             lease=timedelta(seconds=settings.post_index_claim_lease_seconds),
+        )
+    )
+
+
+def build_interaction_event_service(
+    postgres: Postgres, settings: Settings
+) -> InteractionEventService:
+    return InteractionEventServiceImpl(
+        InteractionEventDependencies(
+            events=PostgresInteractionEventRepository(postgres),
+            recorder=NoopInteractionRecorder(),
+            lease=timedelta(seconds=settings.interaction_claim_lease_seconds),
         )
     )
 

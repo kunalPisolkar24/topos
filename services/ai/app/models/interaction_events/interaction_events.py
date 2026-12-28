@@ -3,6 +3,8 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from pydantic import BaseModel, Field
+
 from ..users.users import InteractionKind
 
 
@@ -27,3 +29,12 @@ class InteractionEvent:
     last_error: str
     created_at: datetime
     updated_at: datetime
+
+
+class CleanupInteractionEventsRequest(BaseModel):
+    batch_limit: int = Field(default=1000, ge=1, le=10000)
+    retention_days: int = Field(default=30, ge=1, le=365)
+
+
+class CleanupInteractionEventsResponse(BaseModel):
+    deleted: int

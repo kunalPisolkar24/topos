@@ -16,6 +16,7 @@ from .constants import (
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_INTERACTION_CLAIM_LEASE_SECONDS,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
     DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS,
@@ -89,6 +90,9 @@ class Settings(BaseModel):
     )
     post_index_claim_lease_seconds: int = Field(
         default=DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS, gt=0
+    )
+    interaction_claim_lease_seconds: int = Field(
+        default=DEFAULT_INTERACTION_CLAIM_LEASE_SECONDS, gt=0
     )
 
     @field_validator("embedding_mode", mode="before")

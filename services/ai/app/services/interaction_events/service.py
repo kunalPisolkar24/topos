@@ -17,6 +17,11 @@ def _truncate_error(error: str) -> str:
     return error[:MAX_LAST_ERROR_CHARS]
 
 
+class NoopInteractionRecorder:
+    def record(self, user_id: str, post_id: str, kind: InteractionKind) -> None:
+        pass
+
+
 class InteractionEventServiceImpl:
     def __init__(self, dependencies: InteractionEventDependencies) -> None:
         self._events = dependencies.events

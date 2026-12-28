@@ -118,6 +118,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.llm is not None
             assert app.state.postgres is not None
             assert app.state.post_index is not None
+            assert app.state.interaction_events is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
 
@@ -296,7 +297,9 @@ def test_build_embedding_provider_dispatches_on_mode(
         lambda adapter, **kwargs: ("inference-strategy", adapter, kwargs),
     )
 
-    local = Settings.model_validate({"api_key": "a" * 20, "database_url": _DATABASE_URL})
+    local = Settings.model_validate(
+        {"api_key": "a" * 20, "database_url": _DATABASE_URL}
+    )
     assert wiring.build_embedding_provider(local) == (
         "fastembed-strategy",
         (
@@ -337,7 +340,9 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
     )
     embedder = cast(EmbeddingProvider, object())
 
-    local = Settings.model_validate({"api_key": "a" * 20, "database_url": _DATABASE_URL})
+    local = Settings.model_validate(
+        {"api_key": "a" * 20, "database_url": _DATABASE_URL}
+    )
     _, _, kwargs = cast(
         tuple[object, object, dict[str, object]],
         cast(object, wiring.build_post_index(local, embedder)),

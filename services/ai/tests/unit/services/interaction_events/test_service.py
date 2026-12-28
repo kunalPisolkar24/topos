@@ -14,7 +14,10 @@ from app.services.interaction_events.inputs import (
     InteractionEventDependencies,
     InteractionOutcome,
 )
-from app.services.interaction_events.service import InteractionEventServiceImpl
+from app.services.interaction_events.service import (
+    InteractionEventServiceImpl,
+    NoopInteractionRecorder,
+)
 
 _LEASE = timedelta(seconds=120)
 
@@ -387,3 +390,10 @@ def test_cleanup_deletes_rows_older_than_the_retention() -> None:
     assert repository.get("user-interactions", "evt-fresh") is not None
     assert repository.cleanup_calls[0][0] == 100
     assert before <= repository.cleanup_calls[0][1] <= after
+
+
+def test_noop_recorder_accepts_every_kind() -> None:
+    recorder = NoopInteractionRecorder()
+
+    for kind in InteractionKind:
+        assert recorder.record("user-1", "post-1", kind) is None

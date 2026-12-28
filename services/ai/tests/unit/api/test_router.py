@@ -25,6 +25,7 @@ def test_the_composed_router_publishes_only_the_versioned_paths() -> None:
     with TestClient(app):
         assert sorted(app.openapi()["paths"]) == [
             "/api/v1/ai/chat",
+            "/api/v1/ai/interaction-events/cleanup",
             "/api/v1/ai/post-index-events/cleanup",
             "/api/v1/ai/posts/generate",
             "/api/v1/ai/posts/{post_id}",
