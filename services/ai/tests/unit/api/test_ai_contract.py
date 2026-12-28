@@ -398,7 +398,8 @@ def test_feed_cursor_walks_pages_and_ends() -> None:
     assert second_body["next_cursor"] is None
     assert bogus.status_code == 422
     assert bogus.json() == {"detail": "invalid feed cursor"}
-    assert explorer.status_code == 422
+    assert explorer.status_code == 200
+    assert explorer.json()["post_ids"] == ["post-1", "post-2"]
 
 
 def test_chat_streams_dummy_chunks_as_sse() -> None:

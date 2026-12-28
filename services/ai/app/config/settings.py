@@ -16,6 +16,7 @@ from .constants import (
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_FEED_EXPLORER_INTERVAL,
     DEFAULT_FEED_FRESH_RECENCY_DAYS,
     DEFAULT_FEED_RECENCY_DAYS,
     DEFAULT_FEED_WINDOW,
@@ -112,6 +113,7 @@ class Settings(BaseModel):
     feed_recency_days: int = Field(default=DEFAULT_FEED_RECENCY_DAYS, ge=1)
     feed_fresh_recency_days: int = Field(default=DEFAULT_FEED_FRESH_RECENCY_DAYS, ge=1)
     feed_window: int = Field(default=DEFAULT_FEED_WINDOW, ge=1)
+    feed_explorer_interval: int = Field(default=DEFAULT_FEED_EXPLORER_INTERVAL, ge=1)
 
     @field_validator("embedding_mode", mode="before")
     @classmethod

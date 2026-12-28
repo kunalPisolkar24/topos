@@ -21,3 +21,4 @@ class FeedDependencies:
     default_recency_days: int
     fresh_recency_days: int
     window: int
+    explorer_interval: int

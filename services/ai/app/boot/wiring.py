@@ -163,6 +163,7 @@ def build_feed_service(
             default_recency_days=settings.feed_recency_days,
             fresh_recency_days=settings.feed_fresh_recency_days,
             window=settings.feed_window,
+            explorer_interval=settings.feed_explorer_interval,
         )
     )
 

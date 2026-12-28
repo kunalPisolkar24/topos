@@ -3,7 +3,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models.feed.feed import FeedCursor, encode_feed_cursor
+from app.models.feed.feed import (
+    ExplorerCursor,
+    FeedCursor,
+    encode_explorer_cursor,
+    encode_feed_cursor,
+)
 from app.models.user_taste.user_taste import UserTasteProfile
 from app.models.users.users import RecommendMode
 from app.platform.vector.inputs import FeedCandidate, PostIndexInput
@@ -53,8 +58,13 @@ class _FakeProfiles:
 
 
 class _FakePostIndex:
-    def __init__(self, candidates: list[FeedCandidate]) -> None:
+    def __init__(
+        self,
+        candidates: list[FeedCandidate],
+        explore_candidates: list[FeedCandidate] | None = None,
+    ) -> None:
         self.candidates = candidates
+        self.explore_candidates = explore_candidates
         self.calls: list[dict[str, object]] = []
 
     def ensure_collection(self) -> None:
@@ -94,15 +104,18 @@ class _FakePostIndex:
                 "limit": limit,
             }
         )
+        if tuple(dense) != (1.0, 0.0, 0.0) and self.explore_candidates is not None:
+            return list(self.explore_candidates)
         return list(self.candidates)
 
 
 def _service(
     profile: UserTasteProfile | None,
     candidates: list[FeedCandidate],
+    explore_candidates: list[FeedCandidate] | None = None,
 ) -> tuple[FeedServiceImpl, _FakeProfiles, _FakePostIndex]:
     profiles = _FakeProfiles(profile)
-    post_index = _FakePostIndex(candidates)
+    post_index = _FakePostIndex(candidates, explore_candidates)
     service = FeedServiceImpl(
         FeedDependencies(
             profiles=profiles,
@@ -112,6 +125,7 @@ def _service(
             default_recency_days=60,
             fresh_recency_days=14,
             window=500,
+            explorer_interval=4,
         )
     )
     return service, profiles, post_index
@@ -233,3 +247,107 @@ def test_cursor_mode_mismatch_raises() -> None:
 
     with pytest.raises(ValueError, match="mode does not match"):
         service.recommend("user-1", RecommendMode.DEFAULT, cursor, 2)
+
+
+def _explore_candidates() -> list[FeedCandidate]:
+    return [
+        FeedCandidate(post_id="wild-2", tags=("rust",), score=0.2),
+        FeedCandidate(post_id="wild-1", tags=("rust",), score=0.4),
+    ]
+
+
+def test_explorer_weaves_every_fourth_slot() -> None:
+    service, _, post_index = _service(_profile(), _candidates(), _explore_candidates())
+
+    first = service.recommend("user-1", RecommendMode.EXPLORER, None, 4)
+
+    assert first.post_ids == ["post-1", "post-2", "post-3", "wild-1"]
+    assert first.next_cursor is not None
+    assert first.reasons == {
+        "post-1": "Because you engage with rust posts",
+        "post-2": "Because you engage with go posts",
+    }
+    exploit_call, explore_call = post_index.calls[0], post_index.calls[1]
+    assert exploit_call["exclude_post_ids"] == ("seen-1",)
+    assert explore_call["exclude_post_ids"] == (
+        "seen-1",
+        "post-1",
+        "post-2",
+        "post-3",
+        "post-4",
+    )
+
+    second = service.recommend("user-1", RecommendMode.EXPLORER, first.next_cursor, 4)
+
+    assert second.post_ids == ["post-4", "wild-2"]
+    assert second.next_cursor is None
+    assert set(first.post_ids).isdisjoint(second.post_ids)
+
+
+def test_explorer_seed_is_stable_within_a_session_and_changes_on_refresh() -> None:
+    service, _, post_index = _service(_profile(), _candidates(), _explore_candidates())
+
+    first = service.recommend("user-1", RecommendMode.EXPLORER, None, 4)
+    service.recommend("user-1", RecommendMode.EXPLORER, first.next_cursor, 4)
+    refreshed = service.recommend("user-1", RecommendMode.EXPLORER, None, 4)
+
+    vectors = [call["dense"] for call in post_index.calls]
+    explore_vectors = [vectors[1], vectors[3], vectors[5]]
+    assert explore_vectors[0] == explore_vectors[1]
+    assert explore_vectors[0] != (1.0, 0.0, 0.0)
+    assert explore_vectors[2] != explore_vectors[0]
+    assert refreshed.post_ids == first.post_ids
+
+
+def test_explorer_backfills_from_exploit_when_explore_is_empty() -> None:
+    service, _, _ = _service(_profile(), _candidates(), [])
+
+    page = service.recommend("user-1", RecommendMode.EXPLORER, None, 4)
+
+    assert page.post_ids == ["post-1", "post-2", "post-3", "post-4"]
+    assert page.next_cursor is None
+    assert page.total == 4
+
+
+def test_explorer_stops_at_the_depth_cap() -> None:
+    service, _, _ = _service(_profile(), _candidates(), _explore_candidates())
+    cursor = encode_explorer_cursor(
+        ExplorerCursor(
+            seed=42,
+            depth=498,
+            exploit_score=None,
+            exploit_post_id=None,
+            explore_score=None,
+            explore_post_id=None,
+        )
+    )
+
+    page = service.recommend("user-1", RecommendMode.EXPLORER, cursor, 10)
+
+    assert page.post_ids == ["post-1", "wild-1"]
+    assert page.total == 2
+    assert page.next_cursor is None
+
+
+def test_explorer_cold_start_returns_an_empty_page() -> None:
+    service, _, post_index = _service(None, _candidates(), _explore_candidates())
+
+    page = service.recommend("user-1", RecommendMode.EXPLORER, None, 4)
+
+    assert page.post_ids == []
+    assert page.total == 0
+    assert page.next_cursor is None
+    assert post_index.calls == []
+
+
+def test_explorer_invalid_cursor_raises() -> None:
+    service, _, _ = _service(_profile(), _candidates(), _explore_candidates())
+
+    with pytest.raises(ValueError, match="invalid feed cursor"):
+        service.recommend("user-1", RecommendMode.EXPLORER, "bogus", 4)
+
+    default_cursor = encode_feed_cursor(
+        FeedCursor(score=0.9, post_id="post-1", mode=RecommendMode.DEFAULT)
+    )
+    with pytest.raises(ValueError, match="invalid feed cursor"):
+        service.recommend("user-1", RecommendMode.EXPLORER, default_cursor, 4)

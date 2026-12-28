@@ -4,9 +4,12 @@ import json
 import pytest
 
 from app.models.feed.feed import (
+    ExplorerCursor,
     FeedCursor,
     build_reasons,
+    decode_explorer_cursor,
     decode_feed_cursor,
+    encode_explorer_cursor,
     encode_feed_cursor,
 )
 from app.models.users.users import RecommendMode
@@ -41,6 +44,131 @@ def test_cursor_round_trips() -> None:
 def test_cursor_rejects_malformed_values(value: str) -> None:
     with pytest.raises(ValueError, match="invalid feed cursor"):
         decode_feed_cursor(value)
+
+
+def test_explorer_cursor_round_trips() -> None:
+    cursor = ExplorerCursor(
+        seed=42,
+        depth=8,
+        exploit_score=0.75,
+        exploit_post_id="post-1",
+        explore_score=None,
+        explore_post_id=None,
+    )
+
+    assert decode_explorer_cursor(encode_explorer_cursor(cursor)) == cursor
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "bogus",
+        _raw(
+            {
+                "mode": "default",
+                "seed": 1,
+                "depth": 0,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": -1,
+                "depth": 0,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": True,
+                "depth": 0,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": -2,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": 0.5,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": 0,
+                "exploit_score": 0.5,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": 0,
+                "exploit_score": None,
+                "exploit_post_id": "post-1",
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": 0,
+                "exploit_score": "0.5",
+                "exploit_post_id": "post-1",
+                "explore_score": None,
+                "explore_post_id": None,
+            }
+        ),
+        _raw(
+            {
+                "mode": "explorer",
+                "seed": 1,
+                "depth": 0,
+                "exploit_score": None,
+                "exploit_post_id": None,
+                "explore_score": None,
+                "explore_post_id": None,
+                "extra": 1,
+            }
+        ),
+    ],
+)
+def test_explorer_cursor_rejects_malformed_values(value: str) -> None:
+    with pytest.raises(ValueError, match="invalid feed cursor"):
+        decode_explorer_cursor(value)
 
 
 def test_reasons_pick_the_strongest_shared_tag() -> None:
