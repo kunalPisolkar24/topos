@@ -16,14 +16,14 @@ func (f fakeConsumer) Handle(context.Context, contracts.Message) error {
 }
 
 func TestRegistryLookupByARN(t *testing.T) {
-	payments := fakeConsumer{name: "payments"}
+	consumer := fakeConsumer{name: "consumer-a"}
 	registry := consumers.NewRegistry(map[string]contracts.Consumer{
-		"arn:payments": payments,
-		"":             fakeConsumer{name: "ignored"},
+		"arn:consumer-a": consumer,
+		"":               fakeConsumer{name: "ignored"},
 	})
-	got, ok := registry.Lookup("arn:payments")
-	if !ok || got.Name() != "payments" {
-		t.Fatalf("Lookup(payments) = (%v, %v)", got, ok)
+	got, ok := registry.Lookup("arn:consumer-a")
+	if !ok || got.Name() != "consumer-a" {
+		t.Fatalf("Lookup(consumer-a) = (%v, %v)", got, ok)
 	}
 	if _, ok := registry.Lookup("arn:unknown"); ok {
 		t.Fatal("unknown ARN must not resolve")

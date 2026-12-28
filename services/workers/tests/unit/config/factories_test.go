@@ -81,10 +81,7 @@ func TestLoadWrapsConfigErrors(t *testing.T) {
 
 func TestLoadSuccess(t *testing.T) {
 	setEnv := map[string]string{
-		"ENV_TYPE":           "dev",
-		"USERS_BASE_URL":     "http://localhost:8090",
-		"USERS_API_KEY":      "local-dev-api-key-16-chars",
-		"PAYMENTS_QUEUE_URL": "http://localhost:9324/000000000000/payment_events.fifo",
+		"ENV_TYPE": "dev",
 	}
 	for key, value := range setEnv {
 		t.Setenv(key, value)
@@ -93,7 +90,7 @@ func TestLoadSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.UsersBaseURL != "http://localhost:8090" || cfg.Port != 8096 {
+	if cfg.Port != 8096 {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 }

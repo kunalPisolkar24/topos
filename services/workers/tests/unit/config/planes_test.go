@@ -119,13 +119,13 @@ func TestDevSourceEnvironmentWins(t *testing.T) {
 }
 
 func TestProdSourceMergeAndOverlap(t *testing.T) {
-	secretBlob := `{"USERS_API_KEY":"local-dev-api-key-16-chars"}`
+	secretBlob := `{"EXAMPLE_SECRET":"local-dev-api-key-16-chars"}`
 	secrets := adapters.NewSecretsManagerAdapter(&fakeSecrets{body: secretBlob})
 	values, err := secrets.Fetch()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if values["USERS_API_KEY"] != "local-dev-api-key-16-chars" {
+	if values["EXAMPLE_SECRET"] != "local-dev-api-key-16-chars" {
 		t.Fatalf("unexpected secret values: %v", values)
 	}
 	parameters := adapters.NewParameterStoreAdapter(parameterFake())
@@ -143,7 +143,7 @@ func TestProdSourceMergeAndOverlap(t *testing.T) {
 	if got, _ := source.Get("PORT"); got != "8095" {
 		t.Fatalf("merged PORT: %q", got)
 	}
-	if got, _ := source.Get("USERS_API_KEY"); got != "local-dev-api-key-16-chars" {
+	if got, _ := source.Get("EXAMPLE_SECRET"); got != "local-dev-api-key-16-chars" {
 		t.Fatalf("merged key: %q", got)
 	}
 

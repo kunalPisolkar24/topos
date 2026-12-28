@@ -20,7 +20,5 @@ env:
 
 run:
 	@set -a; if [ -f infra/environments/.env ]; then . infra/environments/.env; fi; set +a; \
-	USERS_BASE_URL=`echo "$$USERS_BASE_URL" | sed 's/host\.docker\.internal/localhost/'`; \
-	PAYMENTS_QUEUE_URL=`echo "$$PAYMENTS_QUEUE_URL" | sed 's/host\.docker\.internal/localhost/'`; \
 	AWS_ENDPOINT_URL_SQS=`echo "$$AWS_ENDPOINT_URL_SQS" | sed 's/host\.docker\.internal/localhost/'`; \
 	go run ./cmd/workers

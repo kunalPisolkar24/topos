@@ -10,30 +10,21 @@ import (
 	"time"
 )
 
-// Config is the typed boot contract; plane keys without a field are ignored.
 type Config struct {
-	Port              int
-	DrainTimeout      time.Duration
-	UsersBaseURL      string
-	UsersAPIKey       string
-	PaddleEnvironment string
-	PaymentsQueueURL  string
-	PaymentsQueueARN  string
-	SQSEndpoint       string
-	PollWait          time.Duration
-	PollBatchSize     int
-	IngestTimeout     time.Duration
-	OTelEndpoint      string
-	NewRelicKey       string
-	OTelName          string
-	OTelVersion       string
-	OTelSampleRatio   float64
-	LogLevel          string
+	Port            int
+	DrainTimeout    time.Duration
+	SQSEndpoint     string
+	PollWait        time.Duration
+	PollBatchSize   int
+	IngestTimeout   time.Duration
+	OTelEndpoint    string
+	NewRelicKey     string
+	OTelName        string
+	OTelVersion     string
+	OTelSampleRatio float64
+	LogLevel        string
 }
 
-// Resolve reads one plane source: the users URL, API key and payments queue
-// URL are mandatory; malformed durations fail the boot; a set OTel endpoint
-// requires the ingest license key.
 func Resolve(source Source) (Config, error) {
 	cfg := Config{
 		Port:            defaultPort,
@@ -64,34 +55,6 @@ func Resolve(source Source) (Config, error) {
 	}
 	if err := resolveDuration(source, "INGEST_TIMEOUT", &cfg.IngestTimeout); err != nil {
 		return Config{}, err
-	}
-	base, err := usersURL(source)
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.UsersBaseURL = base
-	apiKey, err := credential(source, "USERS_API_KEY", "users API key")
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.UsersAPIKey = apiKey
-	cfg.PaddleEnvironment = "sandbox"
-	if raw, ok := source.Get("PADDLE_ENVIRONMENT"); ok {
-		environment := strings.TrimSpace(raw)
-		if environment != "" {
-			if environment != "sandbox" && environment != "production" {
-				return Config{}, fmt.Errorf("config: PADDLE_ENVIRONMENT must be sandbox or production; got %q", raw)
-			}
-			cfg.PaddleEnvironment = environment
-		}
-	}
-	queueURL, err := queueURL(source, "PAYMENTS_QUEUE_URL")
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.PaymentsQueueURL = queueURL
-	if raw, ok := source.Get("PAYMENTS_QUEUE_ARN"); ok {
-		cfg.PaymentsQueueARN = strings.TrimSpace(raw)
 	}
 	if raw, ok := source.Get("AWS_ENDPOINT_URL_SQS"); ok && strings.TrimSpace(raw) != "" {
 		endpoint, err := httpURL(raw)
@@ -169,40 +132,6 @@ func httpURL(raw string) (string, error) {
 		return "", fmt.Errorf("malformed URL %q", raw)
 	}
 	return strings.TrimSuffix(parsed.String(), "/"), nil
-}
-
-// usersURL accepts local and AWS endpoints alike; a missing or malformed URL fails the boot.
-func usersURL(source Source) (string, error) {
-	raw, _ := source.Get("USERS_BASE_URL")
-	parsed, err := httpURL(raw)
-	if err != nil {
-		return "", fmt.Errorf("config: USERS_BASE_URL must be an http(s) URL; got %q", raw)
-	}
-	return parsed, nil
-}
-
-// queueURL is mandatory in every plane: the dev poller consumes it and the
-// prod plane seeds it alongside the queue ARN the Lambda routes on.
-func queueURL(source Source, key string) (string, error) {
-	raw, _ := source.Get(key)
-	parsed, err := httpURL(raw)
-	if err != nil {
-		return "", fmt.Errorf("config: %s must be an http(s) queue URL like https://sqs.<region>.amazonaws.com/<account>/<queue>; got %q", key, raw)
-	}
-	return parsed, nil
-}
-
-// credential reads one mandatory secret; failures never echo the attempted value.
-func credential(source Source, key, purpose string) (string, error) {
-	raw, _ := source.Get(key)
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", fmt.Errorf("config: %s is mandatory in every plane; export the %s before the boot", key, purpose)
-	}
-	if len(trimmed) < minCredentialChars {
-		return "", fmt.Errorf("config: %s must be at least %d characters", key, minCredentialChars)
-	}
-	return trimmed, nil
 }
 
 func resolveDuration(source Source, key string, target *time.Duration) error {

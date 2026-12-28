@@ -16,10 +16,6 @@ func (m mapSource) Get(key string) (string, bool) {
 
 func validSource() mapSource {
 	return mapSource{
-		"USERS_BASE_URL":        "http://localhost:8090",
-		"USERS_API_KEY":         "local-dev-api-key-16-chars",
-		"PAYMENTS_QUEUE_URL":    "http://localhost:9324/000000000000/payment_events.fifo",
-		"PAYMENTS_QUEUE_ARN":    "arn:aws:sqs:ap-southeast-2:000000000000:payment_events.fifo",
 		"NEW_RELIC_LICENSE_KEY": "dummy-dev-license-key-16",
 	}
 }
@@ -36,11 +32,8 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.OTelName != "workers" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected observability defaults: %+v", cfg)
 	}
-	if cfg.UsersBaseURL != "http://localhost:8090" || cfg.SQSEndpoint != "" {
+	if cfg.SQSEndpoint != "" {
 		t.Fatalf("unexpected resolved values: %+v", cfg)
-	}
-	if cfg.PaddleEnvironment != "sandbox" {
-		t.Fatalf("unset PADDLE_ENVIRONMENT = %q, want sandbox default", cfg.PaddleEnvironment)
 	}
 	if cfg.LogLevel != "info" {
 		t.Fatalf("unset LOG_LEVEL = %q, want info default", cfg.LogLevel)
@@ -54,7 +47,6 @@ func TestResolveOverrides(t *testing.T) {
 	source["POLL_BATCH_SIZE"] = "3"
 	source["INGEST_TIMEOUT"] = "12s"
 	source["AWS_ENDPOINT_URL_SQS"] = "http://localhost:9324/"
-	source["PADDLE_ENVIRONMENT"] = "production"
 	cfg, err := config.Resolve(source)
 	if err != nil {
 		t.Fatal(err)
@@ -65,25 +57,15 @@ func TestResolveOverrides(t *testing.T) {
 	if cfg.SQSEndpoint != "http://localhost:9324" {
 		t.Fatalf("endpoint = %q, want trimmed slog", cfg.SQSEndpoint)
 	}
-	if cfg.PaddleEnvironment != "production" {
-		t.Fatalf("PADDLE_ENVIRONMENT = %q, want production", cfg.PaddleEnvironment)
-	}
 }
 
 func TestResolveRejects(t *testing.T) {
 	cases := map[string]func(mapSource){
-		"missing users url":      func(s mapSource) { s["USERS_BASE_URL"] = "" },
-		"bad users url":          func(s mapSource) { s["USERS_BASE_URL"] = "localhost" },
-		"missing api key":        func(s mapSource) { s["USERS_API_KEY"] = "" },
-		"short api key":          func(s mapSource) { s["USERS_API_KEY"] = "short" },
-		"missing queue url":      func(s mapSource) { s["PAYMENTS_QUEUE_URL"] = "" },
-		"bad queue url":          func(s mapSource) { s["PAYMENTS_QUEUE_URL"] = "nope" },
 		"bad port":               func(s mapSource) { s["PORT"] = "99999" },
 		"bad duration":           func(s mapSource) { s["POLL_WAIT"] = "later" },
 		"negative duration":      func(s mapSource) { s["INGEST_TIMEOUT"] = "-1s" },
 		"poll wait over ceiling": func(s mapSource) { s["POLL_WAIT"] = "21s" },
 		"bad sqs endpoint":       func(s mapSource) { s["AWS_ENDPOINT_URL_SQS"] = "nope" },
-		"bad paddle environment": func(s mapSource) { s["PADDLE_ENVIRONMENT"] = "staging" },
 		"bad log level":          func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
 	}
 	for name, mutate := range cases {
@@ -141,17 +123,5 @@ func TestResolveLogLevel(t *testing.T) {
 		if cfg.LogLevel != want {
 			t.Fatalf("LOG_LEVEL=%q resolved %q, want %q", raw, cfg.LogLevel, want)
 		}
-	}
-}
-
-func TestResolvePaddleEnvironmentBlankKeepsDefault(t *testing.T) {
-	source := validSource()
-	source["PADDLE_ENVIRONMENT"] = "  "
-	cfg, err := config.Resolve(source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.PaddleEnvironment != "sandbox" {
-		t.Fatalf("blank PADDLE_ENVIRONMENT = %q, want sandbox default", cfg.PaddleEnvironment)
 	}
 }
