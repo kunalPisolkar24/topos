@@ -25,15 +25,11 @@ func TestResolveDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Port != 8096 || cfg.DrainTimeout != 5*time.Second || cfg.PollWait != 20*time.Second ||
-		cfg.PollBatchSize != 10 || cfg.IngestTimeout != 30*time.Second {
+	if cfg.Port != 8096 || cfg.DrainTimeout != 5*time.Second {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	if cfg.OTelName != "workers" || cfg.OTelSampleRatio != 1.0 {
 		t.Fatalf("unexpected observability defaults: %+v", cfg)
-	}
-	if cfg.SQSEndpoint != "" {
-		t.Fatalf("unexpected resolved values: %+v", cfg)
 	}
 	if cfg.LogLevel != "info" {
 		t.Fatalf("unset LOG_LEVEL = %q, want info default", cfg.LogLevel)
@@ -43,30 +39,22 @@ func TestResolveDefaults(t *testing.T) {
 func TestResolveOverrides(t *testing.T) {
 	source := validSource()
 	source["PORT"] = "9123"
-	source["POLL_WAIT"] = "5s"
-	source["POLL_BATCH_SIZE"] = "3"
-	source["INGEST_TIMEOUT"] = "12s"
-	source["AWS_ENDPOINT_URL_SQS"] = "http://localhost:9324/"
+	source["DRAIN_TIMEOUT"] = "9s"
 	cfg, err := config.Resolve(source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Port != 9123 || cfg.PollWait != 5*time.Second || cfg.PollBatchSize != 3 || cfg.IngestTimeout != 12*time.Second {
+	if cfg.Port != 9123 || cfg.DrainTimeout != 9*time.Second {
 		t.Fatalf("overrides not applied: %+v", cfg)
-	}
-	if cfg.SQSEndpoint != "http://localhost:9324" {
-		t.Fatalf("endpoint = %q, want trimmed slog", cfg.SQSEndpoint)
 	}
 }
 
 func TestResolveRejects(t *testing.T) {
 	cases := map[string]func(mapSource){
-		"bad port":               func(s mapSource) { s["PORT"] = "99999" },
-		"bad duration":           func(s mapSource) { s["POLL_WAIT"] = "later" },
-		"negative duration":      func(s mapSource) { s["INGEST_TIMEOUT"] = "-1s" },
-		"poll wait over ceiling": func(s mapSource) { s["POLL_WAIT"] = "21s" },
-		"bad sqs endpoint":       func(s mapSource) { s["AWS_ENDPOINT_URL_SQS"] = "nope" },
-		"bad log level":          func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
+		"bad port":          func(s mapSource) { s["PORT"] = "99999" },
+		"bad duration":      func(s mapSource) { s["DRAIN_TIMEOUT"] = "later" },
+		"negative duration": func(s mapSource) { s["DRAIN_TIMEOUT"] = "-1s" },
+		"bad log level":     func(s mapSource) { s["LOG_LEVEL"] = "verbose" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -76,20 +64,6 @@ func TestResolveRejects(t *testing.T) {
 				t.Fatal("Resolve succeeded, want error")
 			}
 		})
-	}
-}
-
-func TestResolvePollBatchFallback(t *testing.T) {
-	for _, raw := range []string{"0", "11", "many"} {
-		source := validSource()
-		source["POLL_BATCH_SIZE"] = raw
-		cfg, err := config.Resolve(source)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.PollBatchSize != 10 {
-			t.Fatalf("POLL_BATCH_SIZE=%q resolved %d, want fallback 10", raw, cfg.PollBatchSize)
-		}
 	}
 }
 

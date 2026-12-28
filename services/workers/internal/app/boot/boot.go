@@ -3,7 +3,6 @@ package boot
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"go.uber.org/zap"
 
@@ -12,10 +11,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/router"
 )
-
-func IsLambdaEnvironment() bool {
-	return os.Getenv("AWS_LAMBDA_RUNTIME_API") != ""
-}
 
 func Run() error {
 	flick, err := config.DeploymentFlick()

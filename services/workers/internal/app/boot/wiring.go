@@ -9,16 +9,13 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/kunalPisolkar24/topos/services/workers/internal/config"
-	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers"
-	"github.com/kunalPisolkar24/topos/services/workers/internal/consumers/contracts"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/platform/observability/otel"
 )
 
 type Core struct {
-	Registry *consumers.Registry
-	Obs      observability.Telemetry
-	Logger   *zap.Logger
+	Obs    observability.Telemetry
+	Logger *zap.Logger
 }
 
 func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Lifecycle) (*Core, error) {
@@ -26,8 +23,7 @@ func newCore(ctx context.Context, cfg config.Config, flick string, lifecycle *Li
 	if err != nil {
 		return nil, fmt.Errorf("boot: observability: %w", err)
 	}
-	registry := consumers.NewRegistry(map[string]contracts.Consumer{})
-	return &Core{Registry: registry, Obs: obs, Logger: logger}, nil
+	return &Core{Obs: obs, Logger: logger}, nil
 }
 func BootObservability(cfg config.Config, flick string, lifecycle *Lifecycle) (observability.Telemetry, *zap.Logger, error) {
 	obs, logger, err := otel.Boot(otel.Config{

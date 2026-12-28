@@ -3,11 +3,9 @@ module github.com/kunalPisolkar24/topos/services/workers
 go 1.27.1
 
 require (
-	github.com/aws/aws-lambda-go v1.50.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.13
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.50.10
-	github.com/aws/aws-sdk-go-v2/service/sqs v1.53.4
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.81.4
 	github.com/gin-contrib/zap v1.1.12
 	github.com/gin-gonic/gin v1.12.0

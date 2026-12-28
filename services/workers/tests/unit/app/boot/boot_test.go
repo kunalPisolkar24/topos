@@ -11,62 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aws/aws-lambda-go/events"
-
 	"github.com/kunalPisolkar24/topos/services/workers/internal/app/boot"
 	"github.com/kunalPisolkar24/topos/services/workers/internal/config"
 )
-
-const queueARN = "arn:aws:sqs:ap-southeast-2:000000000000:events.fifo"
 
 var errLifecycle = errors.New("drain failed")
 
 func setDevEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("ENV_TYPE", "dev")
-}
-
-func sqsEvent(arn string) events.SQSEvent {
-	return events.SQSEvent{Records: []events.SQSMessage{{
-		MessageId:      "m1",
-		EventSourceARN: arn,
-		Body:           `{}`,
-	}}}
-}
-
-func TestLambdaHandlerUnregisteredQueueFailsAllItems(t *testing.T) {
-	setDevEnv(t)
-	handler := boot.LambdaHandler()
-	resp, err := handler(context.Background(), sqsEvent(queueARN))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(resp.BatchItemFailures) != 1 || resp.BatchItemFailures[0].ItemIdentifier != "m1" {
-		t.Fatalf("failures = %+v, want [m1]", resp.BatchItemFailures)
-	}
-}
-
-func TestLambdaHandlerEmptyBatchIsNoop(t *testing.T) {
-	setDevEnv(t)
-	resp, err := boot.LambdaHandler()(context.Background(), events.SQSEvent{})
-	if err != nil || len(resp.BatchItemFailures) != 0 {
-		t.Fatalf("empty batch = (%+v, %v)", resp, err)
-	}
-}
-
-func TestLambdaHandlerReportsBootFailure(t *testing.T) {
-	t.Setenv("ENV_TYPE", "unknown")
-	if _, err := boot.LambdaHandler()(context.Background(), sqsEvent(queueARN)); err == nil {
-		t.Fatal("a bad flick must fail the handler")
-	}
-}
-
-func TestLambdaHandlerReportsLoadFailure(t *testing.T) {
-	t.Setenv("ENV_TYPE", "dev")
-	t.Setenv("POLL_WAIT", "30s")
-	if _, err := boot.LambdaHandler()(context.Background(), sqsEvent(queueARN)); err == nil {
-		t.Fatal("an invalid config must fail the handler")
-	}
 }
 
 func TestRunReportsLoadFailure(t *testing.T) {
@@ -120,17 +73,6 @@ func TestRunServesUntilTermination(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not drain after SIGTERM")
-	}
-}
-
-func TestIsLambdaEnvironment(t *testing.T) {
-	t.Setenv("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001")
-	if !boot.IsLambdaEnvironment() {
-		t.Fatal("a set AWS_LAMBDA_RUNTIME_API must select Lambda mode")
-	}
-	t.Setenv("AWS_LAMBDA_RUNTIME_API", "")
-	if boot.IsLambdaEnvironment() {
-		t.Fatal("an empty AWS_LAMBDA_RUNTIME_API must select service mode")
 	}
 }
 

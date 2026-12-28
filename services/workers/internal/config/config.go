@@ -1,10 +1,8 @@
-// Package config resolves the boot config per deployment plane.
 package config
 
 import (
 	"fmt"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -13,10 +11,6 @@ import (
 type Config struct {
 	Port            int
 	DrainTimeout    time.Duration
-	SQSEndpoint     string
-	PollWait        time.Duration
-	PollBatchSize   int
-	IngestTimeout   time.Duration
 	OTelEndpoint    string
 	NewRelicKey     string
 	OTelName        string
@@ -29,9 +23,6 @@ func Resolve(source Source) (Config, error) {
 	cfg := Config{
 		Port:            defaultPort,
 		DrainTimeout:    defaultDrain,
-		PollWait:        defaultPollWait,
-		PollBatchSize:   defaultPollBatch,
-		IngestTimeout:   defaultIngest,
 		OTelName:        defaultOTelName,
 		OTelVersion:     defaultOTelVersion,
 		OTelSampleRatio: defaultSampleRatio,
@@ -47,23 +38,6 @@ func Resolve(source Source) (Config, error) {
 	if err := resolveDuration(source, "DRAIN_TIMEOUT", &cfg.DrainTimeout); err != nil {
 		return Config{}, err
 	}
-	if err := resolveDuration(source, "POLL_WAIT", &cfg.PollWait); err != nil {
-		return Config{}, err
-	}
-	if cfg.PollWait > 20*time.Second {
-		return Config{}, fmt.Errorf("config: POLL_WAIT must be at most 20s (the SQS long-poll ceiling); got %s", cfg.PollWait)
-	}
-	if err := resolveDuration(source, "INGEST_TIMEOUT", &cfg.IngestTimeout); err != nil {
-		return Config{}, err
-	}
-	if raw, ok := source.Get("AWS_ENDPOINT_URL_SQS"); ok && strings.TrimSpace(raw) != "" {
-		endpoint, err := httpURL(raw)
-		if err != nil {
-			return Config{}, fmt.Errorf("config: AWS_ENDPOINT_URL_SQS must be an http(s) URL; got %q", raw)
-		}
-		cfg.SQSEndpoint = endpoint
-	}
-	cfg.PollBatchSize = resolvePollBatch(source)
 	if err := resolveObservability(source, &cfg); err != nil {
 		return Config{}, err
 	}
@@ -126,14 +100,6 @@ func resolveObservability(source Source, cfg *Config) error {
 	return nil
 }
 
-func httpURL(raw string) (string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return "", fmt.Errorf("malformed URL %q", raw)
-	}
-	return strings.TrimSuffix(parsed.String(), "/"), nil
-}
-
 func resolveDuration(source Source, key string, target *time.Duration) error {
 	raw, ok := source.Get(key)
 	if !ok {
@@ -145,16 +111,4 @@ func resolveDuration(source Source, key string, target *time.Duration) error {
 	}
 	*target = value
 	return nil
-}
-
-func resolvePollBatch(source Source) int {
-	raw, ok := source.Get("POLL_BATCH_SIZE")
-	if !ok || strings.TrimSpace(raw) == "" {
-		return defaultPollBatch
-	}
-	value, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || value < 1 || value > 10 {
-		return defaultPollBatch
-	}
-	return value
 }
