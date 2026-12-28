@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from .inputs import PostIndexInput
+from .inputs import IndexedPostVector, PostIndexInput
 
 
 class PostIndex(Protocol):
@@ -13,5 +13,7 @@ class PostIndex(Protocol):
     def search(self, query: str, *, offset: int, limit: int) -> list[str]: ...
 
     def related(self, post_id: str) -> list[str]: ...
+
+    def get_post_vector(self, post_id: str) -> IndexedPostVector | None: ...
 
     def close(self) -> None: ...

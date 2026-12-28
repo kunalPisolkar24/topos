@@ -9,6 +9,7 @@ from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from app.models.users.users import InteractionKind
 from app.platform.observability.null import NullObservability
 from app.platform.postgres.errors import PostgresError
+from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.services.interaction_events.inputs import InteractionOutcome
 
 _KEY = "unit-test-key-000001"
@@ -168,6 +169,25 @@ def test_record_interaction_maps_service_errors() -> None:
     }
     assert store.status_code == 503
     assert store.json() == {"detail": "idempotency store unavailable"}
+
+
+def test_record_interaction_maps_taste_store_errors() -> None:
+    service = _StubService()
+    with TestClient(_app(service)) as client:
+        service.error = PostNotIndexedError("post 'post-1' is not indexed")
+        not_indexed = client.post(
+            _PATH, json={"post_id": "post-1", "kind": "like"}, headers=_HEADERS
+        )
+
+        service.error = VectorStoreError("boom")
+        store = client.post(
+            _PATH, json={"post_id": "post-1", "kind": "like"}, headers=_HEADERS
+        )
+
+    assert not_indexed.status_code == 409
+    assert not_indexed.json() == {"detail": "post not indexed yet"}
+    assert store.status_code == 503
+    assert store.json() == {"detail": "vector store unavailable"}
 
 
 def test_record_interaction_requires_the_api_key() -> None:

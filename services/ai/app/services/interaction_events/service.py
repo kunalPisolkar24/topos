@@ -3,6 +3,8 @@ from uuid import UUID, uuid4
 
 from ...models.interaction_events.interaction_events import InteractionEventStatus
 from ...models.users.users import InteractionKind
+from ...platform.postgres.errors import PostgresError
+from ...platform.vector.errors import VectorStoreError
 from .constants import (
     CONSUMER,
     MAX_CLEANUP_BATCH,
@@ -15,11 +17,6 @@ from .inputs import InteractionEventDependencies, InteractionOutcome
 
 def _truncate_error(error: str) -> str:
     return error[:MAX_LAST_ERROR_CHARS]
-
-
-class NoopInteractionRecorder:
-    def record(self, user_id: str, post_id: str, kind: InteractionKind) -> None:
-        pass
 
 
 class InteractionEventServiceImpl:
@@ -36,7 +33,7 @@ class InteractionEventServiceImpl:
             return claim
         try:
             self._recorder.record(user_id, post_id, kind)
-        except Exception as exc:
+        except (PostgresError, VectorStoreError) as exc:
             self._events.fail(CONSUMER, event_id, claim, _truncate_error(str(exc)))
             raise
         outcome = InteractionOutcome.RECORDED

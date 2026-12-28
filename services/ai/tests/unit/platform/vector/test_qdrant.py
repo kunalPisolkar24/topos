@@ -441,3 +441,66 @@ def test_close_delegates_to_the_client() -> None:
     index.close()
 
     assert client.closed is True
+
+
+def test_get_post_vector_returns_dense_and_tags() -> None:
+    client = RecordingClient(
+        retrieve_results=[
+            SimpleNamespace(
+                vector={"dense": [0.25] * 384},
+                payload={"post_id": "post-1", "tags": ["rust", "python"]},
+            )
+        ]
+    )
+    index = _index(client, StubEmbedder())
+
+    result = index.get_post_vector("post-1")
+
+    assert result is not None
+    assert result.dense == (0.25,) * 384
+    assert result.tags == ("rust", "python")
+    call = client.retrieves[0]
+    assert call["collection_name"] == "posts"
+    assert call["ids"] == [to_point_id("post-1")]
+    assert call["with_vectors"] is True
+    assert call["with_payload"] is True
+
+
+def test_get_post_vector_returns_none_when_not_indexed() -> None:
+    index = _index(RecordingClient(retrieve_results=[]), StubEmbedder())
+
+    assert index.get_post_vector("post-404") is None
+
+
+def test_get_post_vector_rejects_an_unusable_dense() -> None:
+    for vector in ({"dense": [0.25] * 3}, {"sparse": {}}, None):
+        index = _index(
+            RecordingClient(
+                retrieve_results=[SimpleNamespace(vector=vector, payload={})]
+            ),
+            StubEmbedder(),
+        )
+
+        with pytest.raises(VectorStoreError, match="no usable dense vector"):
+            index.get_post_vector("post-1")
+
+
+def test_get_post_vector_round_trips_through_an_in_memory_collection() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(_post())
+
+    result = index.get_post_vector("post-1")
+
+    assert result is not None
+    assert result.dense == pytest.approx((384**-0.5,) * 384)
+    assert result.tags == ("rust", "python")
+    assert index.get_post_vector("post-404") is None
+
+
+def test_get_post_vector_wraps_retrieve_failures() -> None:
+    index = _index(RecordingClient(fail_retrieve=True), StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="failed to fetch indexed post"):
+        index.get_post_vector("post-1")

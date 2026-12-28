@@ -11,6 +11,9 @@ from app.config.settings import Settings
 from app.config.types import DeploymentEnvironment
 from app.platform.embedding.interfaces import EmbeddingProvider
 from app.platform.observability.null import NullObservability
+from app.platform.postgres.interfaces import Postgres
+from app.platform.vector.inputs import IndexedPostVector
+from app.platform.vector.interfaces import PostIndex
 
 
 class StubProvider:
@@ -62,6 +65,9 @@ class _StubPostIndex:
 
     def related(self, post_id: str) -> list[str]:
         return []
+
+    def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
+        return None
 
     def close(self) -> None:
         pass
@@ -377,3 +383,40 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
         "timeout": 10,
         "cloud_inference": True,
     }
+
+
+def test_build_interaction_event_service_wires_the_taste_recorder(
+    monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeProfilesRepository:
+        def __init__(self, postgres: object, **kwargs: object) -> None:
+            captured["profiles_postgres"] = postgres
+            captured["profiles_kwargs"] = kwargs
+
+    class FakeRecorder:
+        def __init__(self, dependencies: object) -> None:
+            captured["recorder_dependencies"] = dependencies
+
+    monkeypatch.setattr(wiring, "PostgresUserTasteRepository", FakeProfilesRepository)
+    monkeypatch.setattr(wiring, "UserTasteRecorder", FakeRecorder)
+
+    resolved = settings()
+    postgres = cast(Postgres, cast(object, _StubPostgres()))
+    post_index = cast(PostIndex, cast(object, _StubPostIndex()))
+
+    service = wiring.build_interaction_event_service(postgres, post_index, resolved)
+
+    assert service is not None
+    assert captured["profiles_kwargs"] == {
+        "embedding_model": resolved.embedding_model,
+        "tag_weight_cap": 10.0,
+        "max_tags": 64,
+        "seen_cap": 200,
+    }
+    dependencies = captured["recorder_dependencies"]
+    assert dependencies.post_index is post_index
+    assert dependencies.view_weight == 1.0
+    assert dependencies.like_weight == 3.0
+    assert dependencies.save_weight == 5.0

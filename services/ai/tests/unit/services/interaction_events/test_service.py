@@ -10,14 +10,13 @@ from app.models.interaction_events.interaction_events import (
     InteractionEventStatus,
 )
 from app.models.users.users import InteractionKind
+from app.platform.postgres.errors import PostgresError
+from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.services.interaction_events.inputs import (
     InteractionEventDependencies,
     InteractionOutcome,
 )
-from app.services.interaction_events.service import (
-    InteractionEventServiceImpl,
-    NoopInteractionRecorder,
-)
+from app.services.interaction_events.service import InteractionEventServiceImpl
 
 _LEASE = timedelta(seconds=120)
 
@@ -310,10 +309,10 @@ def test_record_interaction_reports_in_progress_when_the_reclaim_races() -> None
 def test_record_interaction_marks_a_failed_attempt_and_reclaims_it_on_retry() -> None:
     repository = _FakeRepository()
     recorder = _FakeRecorder()
-    recorder.error = RuntimeError("x" * 600)
+    recorder.error = VectorStoreError("x" * 600)
     service = _service(repository, recorder)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(VectorStoreError):
         _record(service)
 
     event = repository.get("user-interactions", "evt-1")
@@ -392,8 +391,45 @@ def test_cleanup_deletes_rows_older_than_the_retention() -> None:
     assert before <= repository.cleanup_calls[0][1] <= after
 
 
-def test_noop_recorder_accepts_every_kind() -> None:
-    recorder = NoopInteractionRecorder()
+def test_record_interaction_marks_postgres_failures() -> None:
+    repository = _FakeRepository()
+    recorder = _FakeRecorder()
+    recorder.error = PostgresError("boom")
+    service = _service(repository, recorder)
 
-    for kind in InteractionKind:
-        assert recorder.record("user-1", "post-1", kind) is None
+    with pytest.raises(PostgresError):
+        _record(service)
+
+    event = repository.get("user-interactions", "evt-1")
+    assert event is not None
+    assert event.status is InteractionEventStatus.FAILED
+    assert event.last_error == "boom"
+
+
+def test_record_interaction_marks_unindexed_post_failures() -> None:
+    repository = _FakeRepository()
+    recorder = _FakeRecorder()
+    recorder.error = PostNotIndexedError("post 'post-1' is not indexed")
+    service = _service(repository, recorder)
+
+    with pytest.raises(PostNotIndexedError):
+        _record(service)
+
+    event = repository.get("user-interactions", "evt-1")
+    assert event is not None
+    assert event.status is InteractionEventStatus.FAILED
+
+
+def test_record_interaction_leaves_unexpected_failures_processing() -> None:
+    repository = _FakeRepository()
+    recorder = _FakeRecorder()
+    recorder.error = RuntimeError("boom")
+    service = _service(repository, recorder)
+
+    with pytest.raises(RuntimeError):
+        _record(service)
+
+    event = repository.get("user-interactions", "evt-1")
+    assert event is not None
+    assert event.status is InteractionEventStatus.PROCESSING
+    assert event.last_error == ""

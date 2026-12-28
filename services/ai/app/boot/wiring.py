@@ -26,15 +26,15 @@ from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
 from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
 from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
+from ..repository.user_taste.postgres import PostgresUserTasteRepository
 from ..services.interaction_events.inputs import InteractionEventDependencies
 from ..services.interaction_events.interfaces import InteractionEventService
-from ..services.interaction_events.service import (
-    InteractionEventServiceImpl,
-    NoopInteractionRecorder,
-)
+from ..services.interaction_events.service import InteractionEventServiceImpl
 from ..services.post_index_events.inputs import PostIndexEventDependencies
 from ..services.post_index_events.interfaces import PostIndexEventService
 from ..services.post_index_events.service import PostIndexEventServiceImpl
+from ..services.user_taste.inputs import UserTasteDependencies
+from ..services.user_taste.service import UserTasteRecorder
 
 _POSTGRES_CONNECT_BUDGET_SECONDS = 15.0
 _POSTGRES_CONNECT_RETRY_SECONDS = 1.0
@@ -114,12 +114,28 @@ def build_post_index_event_service(
 
 
 def build_interaction_event_service(
-    postgres: Postgres, settings: Settings
+    postgres: Postgres, post_index: PostIndex, settings: Settings
 ) -> InteractionEventService:
+    profiles = PostgresUserTasteRepository(
+        postgres,
+        embedding_model=settings.embedding_model,
+        tag_weight_cap=settings.profile_tag_weight_cap,
+        max_tags=settings.profile_max_tags,
+        seen_cap=settings.profile_seen_cap,
+    )
+    recorder = UserTasteRecorder(
+        UserTasteDependencies(
+            post_index=post_index,
+            profiles=profiles,
+            view_weight=settings.profile_view_weight,
+            like_weight=settings.profile_like_weight,
+            save_weight=settings.profile_save_weight,
+        )
+    )
     return InteractionEventServiceImpl(
         InteractionEventDependencies(
             events=PostgresInteractionEventRepository(postgres),
-            recorder=NoopInteractionRecorder(),
+            recorder=recorder,
             lease=timedelta(seconds=settings.interaction_claim_lease_seconds),
         )
     )

@@ -27,6 +27,12 @@ def _as_utc(value: datetime) -> datetime:
 
 
 @dataclass(frozen=True)
+class IndexedPostVector:
+    dense: tuple[float, ...]
+    tags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class PostIndexInput:
     post_id: str
     title: str

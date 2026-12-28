@@ -12,7 +12,7 @@ from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
 from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
-from app.platform.vector.inputs import PostIndexInput
+from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
 from app.services.interaction_events.inputs import InteractionOutcome
 from app.services.post_index_events.inputs import PostIndexOutcome
 
@@ -83,6 +83,9 @@ class StubPostIndex:
             raise VectorStoreError("stub store failure")
         self.related_calls.append(post_id)
         return self.related_results
+
+    def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
+        return None
 
     def close(self) -> None:
         pass

@@ -2,12 +2,15 @@ from fastapi import Header, Query, Request
 
 from ...models.users.users import FeedResponse, InteractionRequest, RecommendMode
 from ...platform.postgres.errors import PostgresError
+from ...platform.vector.errors import PostNotIndexedError, VectorStoreError
 from ...services.interaction_events.inputs import InteractionOutcome
 from ..utils.provider import interaction_event_provider
 from .errors import (
     idempotency_store_unavailable,
     interaction_in_progress,
     invalid_input,
+    post_not_indexed,
+    store_unavailable,
 )
 
 _MAX_IDEMPOTENCY_KEY_LENGTH = 255
@@ -42,8 +45,12 @@ def record_interaction(
         outcome = interaction_event_provider(http_request).record_interaction(
             event_id, clean_user_id, clean_post_id, request.kind
         )
+    except PostNotIndexedError as exc:
+        raise post_not_indexed() from exc
     except PostgresError as exc:
         raise idempotency_store_unavailable() from exc
+    except VectorStoreError as exc:
+        raise store_unavailable() from exc
     except ValueError as exc:
         raise invalid_input(exc) from exc
     if outcome is InteractionOutcome.IN_PROGRESS:

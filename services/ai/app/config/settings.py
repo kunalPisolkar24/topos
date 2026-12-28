@@ -25,6 +25,12 @@ from .constants import (
     DEFAULT_POSTGRES_MAX_IDLE_SECONDS,
     DEFAULT_POSTGRES_MAX_LIFETIME_SECONDS,
     DEFAULT_POSTGRES_MIN_IDLE_CONNS,
+    DEFAULT_PROFILE_LIKE_WEIGHT,
+    DEFAULT_PROFILE_MAX_TAGS,
+    DEFAULT_PROFILE_SAVE_WEIGHT,
+    DEFAULT_PROFILE_SEEN_CAP,
+    DEFAULT_PROFILE_TAG_WEIGHT_CAP,
+    DEFAULT_PROFILE_VIEW_WEIGHT,
     DEFAULT_QDRANT_COLLECTION,
     DEFAULT_QDRANT_TIMEOUT_SECONDS,
     DEFAULT_QDRANT_URL,
@@ -94,6 +100,12 @@ class Settings(BaseModel):
     interaction_claim_lease_seconds: int = Field(
         default=DEFAULT_INTERACTION_CLAIM_LEASE_SECONDS, gt=0
     )
+    profile_view_weight: float = Field(default=DEFAULT_PROFILE_VIEW_WEIGHT, gt=0)
+    profile_like_weight: float = Field(default=DEFAULT_PROFILE_LIKE_WEIGHT, gt=0)
+    profile_save_weight: float = Field(default=DEFAULT_PROFILE_SAVE_WEIGHT, gt=0)
+    profile_tag_weight_cap: float = Field(default=DEFAULT_PROFILE_TAG_WEIGHT_CAP, gt=0)
+    profile_max_tags: int = Field(default=DEFAULT_PROFILE_MAX_TAGS, ge=1)
+    profile_seen_cap: int = Field(default=DEFAULT_PROFILE_SEEN_CAP, ge=1)
 
     @field_validator("embedding_mode", mode="before")
     @classmethod

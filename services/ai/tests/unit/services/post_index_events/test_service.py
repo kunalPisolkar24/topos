@@ -12,7 +12,7 @@ from app.models.post_index_events.post_index_events import (
 )
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.vector.errors import VectorStoreError
-from app.platform.vector.inputs import PostIndexInput
+from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
 from app.platform.vector.interfaces import PostIndex
 from app.services.post_index_events.inputs import (
     PostIndexEventDependencies,
@@ -214,6 +214,9 @@ class _FakePostIndex:
 
     def related(self, post_id: str) -> list[str]:
         return []
+
+    def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
+        return None
 
     def close(self) -> None:
         pass

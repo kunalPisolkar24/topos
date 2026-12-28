@@ -323,6 +323,41 @@ def test_embedding_and_qdrant_values_trim_and_override() -> None:
     assert settings.related_limit == 7
 
 
+def test_profile_defaults_need_no_seeding() -> None:
+    settings = Settings.from_provider(StubProvider({"API_KEY": "a" * 20}))
+
+    assert settings.profile_view_weight == 1.0
+    assert settings.profile_like_weight == 3.0
+    assert settings.profile_save_weight == 5.0
+    assert settings.profile_tag_weight_cap == 10.0
+    assert settings.profile_max_tags == 64
+    assert settings.profile_seen_cap == 200
+
+
+def test_profile_values_override_and_validate() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "PROFILE_VIEW_WEIGHT": "2.5",
+                "PROFILE_MAX_TAGS": "32",
+                "PROFILE_SEEN_CAP": "50",
+            }
+        )
+    )
+
+    assert settings.profile_view_weight == 2.5
+    assert settings.profile_max_tags == 32
+    assert settings.profile_seen_cap == 50
+
+    for key in ("PROFILE_LIKE_WEIGHT", "PROFILE_TAG_WEIGHT_CAP"):
+        with pytest.raises(ValidationError):
+            Settings.from_provider(StubProvider({"API_KEY": "a" * 20, key: "0"}))
+    for key in ("PROFILE_MAX_TAGS", "PROFILE_SEEN_CAP"):
+        with pytest.raises(ValidationError):
+            Settings.from_provider(StubProvider({"API_KEY": "a" * 20, key: "0"}))
+
+
 def test_related_limit_out_of_range_fails_validation() -> None:
     for value in ("0", "101"):
         with pytest.raises(ValidationError, match="related_limit"):

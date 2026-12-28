@@ -48,7 +48,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             postgres, post_index, settings
         )
         app.state.post_index_events = post_index_events
-        interaction_events = build_interaction_event_service(postgres, settings)
+        interaction_events = build_interaction_event_service(
+            postgres, post_index, settings
+        )
         app.state.interaction_events = interaction_events
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)

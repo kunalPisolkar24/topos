@@ -1,11 +1,11 @@
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from qdrant_client import QdrantClient, models
 
 from ...embedding.interfaces import EmbeddingProvider
 from ..errors import VectorStoreError
-from ..inputs import PostIndexInput
+from ..inputs import IndexedPostVector, PostIndexInput
 from ..utils.text import embedding_text
 from .utils.errors import store_errors
 from .utils.point import (
@@ -148,6 +148,35 @@ class QdrantPostIndex:
                 limit=self._related_limit,
                 exclude_id=point_id,
             )
+
+    def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
+        point_id = to_point_id(post_id)
+        with store_errors(f"failed to fetch indexed post {post_id!r}"):
+            points = self._client.retrieve(
+                collection_name=self._collection,
+                ids=[point_id],
+                with_vectors=True,
+                with_payload=True,
+            )
+            if not points:
+                return None
+            vector = points[0].vector
+            dense = vector.get(DENSE_VECTOR) if isinstance(vector, dict) else None
+            if (
+                not isinstance(dense, list)
+                or len(dense) != self._vector_size
+                or not all(isinstance(component, (int, float)) for component in dense)
+            ):
+                raise VectorStoreError(
+                    f"indexed post {post_id!r} has no usable dense vector"
+                )
+            payload = points[0].payload or {}
+            tags = tuple(str(tag) for tag in payload.get("tags") or [])
+        dense_values = cast(list[Any], dense)
+        return IndexedPostVector(
+            dense=tuple(float(component) for component in dense_values),
+            tags=tags,
+        )
 
     def _query(
         self,
