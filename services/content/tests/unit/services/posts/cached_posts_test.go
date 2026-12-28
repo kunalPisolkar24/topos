@@ -366,12 +366,51 @@ func TestCachedPostWriteErrorsPropagate(t *testing.T) {
 		t.Errorf("SetSummary err = %v, want boom", err)
 	}
 
+	markFailedRepo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		markFailed: func(_ context.Context, _ string, _ postsrepo.MarkSummaryFailedInput) (bool, error) {
+			return false, boom
+		},
+	}
+	if _, err := newCachedPosts(markFailedRepo, newFakeCacheStore()).MarkSummaryFailed(ctx, stored.ID, postsrepo.MarkSummaryFailedInput{}); !errors.Is(err, boom) {
+		t.Errorf("MarkSummaryFailed err = %v, want boom", err)
+	}
+
 	deleteRepo := &fakePostRepository{
 		post:   func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
 		delete: func(_ context.Context, _, _ string) error { return boom },
 	}
 	if err := newCachedPosts(deleteRepo, newFakeCacheStore()).Delete(ctx, stored.AuthorID, stored.ID); !errors.Is(err, boom) {
 		t.Errorf("Delete err = %v, want boom", err)
+	}
+}
+
+func TestCachedMarkSummaryFailedInvalidatesAppliedPost(t *testing.T) {
+	ctx := context.Background()
+	stored := storedPost()
+	stored.SummaryStatus = postmodels.SummaryStatusPending
+	repo := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return stored, nil },
+		markFailed: func(_ context.Context, _ string, _ postsrepo.MarkSummaryFailedInput) (bool, error) {
+			stored.SummaryStatus = postmodels.SummaryStatusFailed
+			return true, nil
+		},
+	}
+	cached := newCachedPosts(repo, newFakeCacheStore())
+
+	if _, err := cached.Post(ctx, stored.ID); err != nil {
+		t.Fatalf("prime cache: %v", err)
+	}
+	applied, err := cached.MarkSummaryFailed(ctx, stored.ID, postsrepo.MarkSummaryFailedInput{BaseUpdatedAt: stored.UpdatedAt})
+	if err != nil || !applied {
+		t.Fatalf("MarkSummaryFailed = (%v, %v), want (true, nil)", applied, err)
+	}
+	got, err := cached.Post(ctx, stored.ID)
+	if err != nil {
+		t.Fatalf("Post after mark: %v", err)
+	}
+	if got.SummaryStatus != postmodels.SummaryStatusFailed {
+		t.Errorf("status after mark = %q, want FAILED (stale cache entry must be invalidated)", got.SummaryStatus)
 	}
 }
 

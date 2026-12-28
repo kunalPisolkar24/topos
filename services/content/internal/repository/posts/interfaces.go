@@ -13,6 +13,7 @@ type PostRepository interface {
 	Update(ctx context.Context, authorID, id string, in UpdateInput) (postmodels.Post, error)
 	Delete(ctx context.Context, authorID, id string) error
 	SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error)
+	MarkSummaryFailed(ctx context.Context, id string, in MarkSummaryFailedInput) (bool, error)
 	Posts(ctx context.Context, in ListInput) (postmodels.PostPage, error)
 	PostsByAuthor(ctx context.Context, in AuthorInput) (postmodels.PostPage, error)
 	PostsByTag(ctx context.Context, in TagInput) (postmodels.PostPage, error)

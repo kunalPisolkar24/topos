@@ -25,6 +25,7 @@ type fakePostRepository struct {
 	update        func(ctx context.Context, authorID, id string, in postsrepo.UpdateInput) (postmodels.Post, error)
 	delete        func(ctx context.Context, authorID, id string) error
 	setSummary    func(ctx context.Context, id string, in postsrepo.SetSummaryInput) (bool, error)
+	markFailed    func(ctx context.Context, id string, in postsrepo.MarkSummaryFailedInput) (bool, error)
 	posts         func(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error)
 	postsByAuthor func(ctx context.Context, in postsrepo.AuthorInput) (postmodels.PostPage, error)
 	postsByTag    func(ctx context.Context, in postsrepo.TagInput) (postmodels.PostPage, error)
@@ -112,6 +113,14 @@ func (f *fakePostRepository) SetSummary(ctx context.Context, id string, in posts
 		return false, nil
 	}
 	return f.setSummary(ctx, id, in)
+}
+
+func (f *fakePostRepository) MarkSummaryFailed(ctx context.Context, id string, in postsrepo.MarkSummaryFailedInput) (bool, error) {
+	f.calls = append(f.calls, "MarkSummaryFailed")
+	if f.markFailed == nil {
+		return false, nil
+	}
+	return f.markFailed(ctx, id, in)
 }
 
 func (f *fakePostRepository) Posts(ctx context.Context, in postsrepo.ListInput) (postmodels.PostPage, error) {
@@ -726,6 +735,52 @@ func TestSetSummaryAppendsOnlyWhenApplied(t *testing.T) {
 	}
 	if len(noopEvents.appended) != 0 {
 		t.Errorf("appended events = %+v, want none on a no-op redelivery", noopEvents.appended)
+	}
+}
+
+func TestMarkSummaryFailedNeverAppendsEvent(t *testing.T) {
+	ctx := context.Background()
+	base := time.Now()
+
+	events := &fakeEventRepository{}
+	appliedPosts := &fakePostRepository{
+		post: func(_ context.Context, _ string) (postmodels.Post, error) { return storedPost(), nil },
+		markFailed: func(_ context.Context, _ string, in postsrepo.MarkSummaryFailedInput) (bool, error) {
+			if !in.BaseUpdatedAt.Equal(base) {
+				t.Errorf("base_updated_at = %v, want %v", in.BaseUpdatedAt, base)
+			}
+			return true, nil
+		},
+	}
+	service := newPostServiceWithEvents(appliedPosts, &fakeTagRepository{}, events)
+	applied, err := service.MarkSummaryFailed(ctx, "post-1", postservice.MarkSummaryFailedInput{BaseUpdatedAt: base})
+	if err != nil || !applied {
+		t.Fatalf("MarkSummaryFailed = (%v, %v), want (true, nil)", applied, err)
+	}
+	if len(events.appended) != 0 {
+		t.Fatalf("appended events = %+v, want none", events.appended)
+	}
+
+	noopEvents := &fakeEventRepository{}
+	noopPosts := &fakePostRepository{
+		post:       func(_ context.Context, _ string) (postmodels.Post, error) { return storedPost(), nil },
+		markFailed: func(_ context.Context, _ string, _ postsrepo.MarkSummaryFailedInput) (bool, error) { return false, nil },
+	}
+	noopService := newPostServiceWithEvents(noopPosts, &fakeTagRepository{}, noopEvents)
+	applied, err = noopService.MarkSummaryFailed(ctx, "post-1", postservice.MarkSummaryFailedInput{BaseUpdatedAt: base})
+	if err != nil || applied {
+		t.Fatalf("MarkSummaryFailed redelivery = (%v, %v), want (false, nil)", applied, err)
+	}
+	if len(noopEvents.appended) != 0 {
+		t.Errorf("appended events = %+v, want none on a no-op redelivery", noopEvents.appended)
+	}
+
+	missing := newPostServiceWithEvents(&fakePostRepository{}, &fakeTagRepository{}, &fakeEventRepository{})
+	if _, err := missing.MarkSummaryFailed(ctx, "post-1", postservice.MarkSummaryFailedInput{BaseUpdatedAt: base}); err == nil {
+		t.Error("MarkSummaryFailed on a missing post = nil error, want refusal")
+	}
+	if _, err := service.MarkSummaryFailed(ctx, "  ", postservice.MarkSummaryFailedInput{BaseUpdatedAt: base}); err == nil {
+		t.Error("MarkSummaryFailed with a blank id = nil error, want a validation refusal")
 	}
 }
 

@@ -153,6 +153,40 @@ func (r *PostStore) setSummary(ctx context.Context, id string, in SetSummaryInpu
 	return false, fmt.Errorf("%w: stale summary base for post %s", models.ErrConflict, id)
 }
 
+func (r *PostStore) MarkSummaryFailed(ctx context.Context, id string, in MarkSummaryFailedInput) (bool, error) {
+	return utils.Recorded(r.telemetry, observability.DatastoreOperationMarkPostSummaryFailed, func() (bool, error) {
+		return r.markSummaryFailed(ctx, id, in)
+	})
+}
+
+func (r *PostStore) markSummaryFailed(ctx context.Context, id string, in MarkSummaryFailedInput) (bool, error) {
+	if in.BaseUpdatedAt.IsZero() {
+		return false, &postmodels.ValidationError{Field: "base_updated_at", Reason: "must not be zero"}
+	}
+	var updated postmodels.Post
+	err := r.posts.FindOneAndUpdate(ctx, bson.M{
+		"_id":            id,
+		"summary_status": string(postmodels.SummaryStatusPending),
+		"updated_at":     utils.Stamp(in.BaseUpdatedAt),
+	}, bson.M{"$set": bson.M{
+		"summary_status": string(postmodels.SummaryStatusFailed),
+	}}, options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&updated)
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, driver.ErrNoDocuments) {
+		return false, utils.Wrap("mark post summary failed", err)
+	}
+	stored, readErr := r.findOne(ctx, bson.M{"_id": id})
+	if readErr != nil {
+		return false, readErr
+	}
+	if stored.SummaryStatus == postmodels.SummaryStatusCompleted || stored.SummaryStatus == postmodels.SummaryStatusFailed {
+		return false, nil
+	}
+	return false, fmt.Errorf("%w: stale summary base for post %s", models.ErrConflict, id)
+}
+
 func (r *PostStore) Delete(ctx context.Context, authorID, id string) error {
 	_, err := utils.Recorded(r.telemetry, observability.DatastoreOperationDeletePost, func() (struct{}, error) {
 		return struct{}{}, r.delete(ctx, authorID, id)

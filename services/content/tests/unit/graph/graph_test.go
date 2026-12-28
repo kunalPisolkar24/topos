@@ -480,6 +480,10 @@ func (f fakePostService) SetSummary(_ context.Context, _ string, _ postsvc.SetSu
 	return false, nil
 }
 
+func (f fakePostService) MarkSummaryFailed(_ context.Context, _ string, _ postsvc.MarkSummaryFailedInput) (bool, error) {
+	return false, nil
+}
+
 type fakeTagService struct{}
 
 func (fakeTagService) GetTags(_ context.Context, _ tagsvc.GetTagsInput) (tagmodels.TagPage, error) {

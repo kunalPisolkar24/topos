@@ -263,6 +263,28 @@ func (s *postService) SetSummary(ctx context.Context, id string, in SetSummaryIn
 	return applied, err
 }
 
+func (s *postService) MarkSummaryFailed(ctx context.Context, id string, in MarkSummaryFailedInput) (bool, error) {
+	if err := validateID(id); err != nil {
+		return false, err
+	}
+	if _, err := s.posts.Post(ctx, id); err != nil {
+		return false, err
+	}
+
+	applied := false
+	err := s.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		done, err := s.posts.MarkSummaryFailed(txCtx, id, postsrepo.MarkSummaryFailedInput{
+			BaseUpdatedAt: in.BaseUpdatedAt,
+		})
+		if err != nil {
+			return err
+		}
+		applied = done
+		return nil
+	})
+	return applied, err
+}
+
 func validateID(id string) error {
 	if strings.TrimSpace(id) == "" {
 		return &postmodels.ValidationError{Field: "id", Reason: "must not be empty"}

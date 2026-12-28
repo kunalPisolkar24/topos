@@ -37,3 +37,7 @@ type SetSummaryInput struct {
 	Summary       string
 	BaseUpdatedAt time.Time
 }
+
+type MarkSummaryFailedInput struct {
+	BaseUpdatedAt time.Time
+}

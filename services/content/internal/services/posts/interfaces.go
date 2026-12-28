@@ -18,6 +18,7 @@ type PostService interface {
 	UpdatePost(ctx context.Context, authorID, id string, in UpdatePostInput) (postmodels.Post, error)
 	DeletePost(ctx context.Context, authorID, id string) error
 	SetSummary(ctx context.Context, id string, in SetSummaryInput) (bool, error)
+	MarkSummaryFailed(ctx context.Context, id string, in MarkSummaryFailedInput) (bool, error)
 }
 
 type CreatePostInput struct {
@@ -37,6 +38,10 @@ type UpdatePostInput struct {
 
 type SetSummaryInput struct {
 	Summary       string
+	BaseUpdatedAt time.Time
+}
+
+type MarkSummaryFailedInput struct {
 	BaseUpdatedAt time.Time
 }
 

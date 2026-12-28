@@ -2,13 +2,16 @@ package posts_test
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/kunalPisolkar24/topos/services/content/internal/models"
 	eventmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/events"
+	postmodels "github.com/kunalPisolkar24/topos/services/content/internal/models/posts"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/db"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 	"github.com/kunalPisolkar24/topos/services/content/internal/repository"
@@ -170,5 +173,70 @@ func TestInteractionWritesAppendOutboxEvents(t *testing.T) {
 	events = eventsFor()
 	if len(events) != 3 || events[2].Seq != 3 || decode(events[2]).Kind != "like" {
 		t.Fatalf("after re-like: events = %+v, want a fresh like event seq 3", events)
+	}
+}
+
+func TestMarkSummaryFailedTransitionsWithoutEvent(t *testing.T) {
+	repo, dbClient, _ := newStack(t)
+	ctx := support.TestContext(t)
+	service := postservice.NewPostService(postservice.PostDependencies{
+		Posts: repo, Tags: repo, Events: repo, Tx: dbClient,
+	})
+
+	created, err := service.CreatePost(ctx, "author-1", postservice.CreatePostInput{
+		Title: "Hello Failed", Body: "body text", Tags: []string{"golang"},
+	})
+	if err != nil {
+		t.Fatalf("CreatePost: %v", err)
+	}
+	if created.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Fatalf("created status = %q, want PENDING", created.SummaryStatus)
+	}
+
+	applied, err := service.MarkSummaryFailed(ctx, created.ID, postservice.MarkSummaryFailedInput{BaseUpdatedAt: created.UpdatedAt})
+	if err != nil || !applied {
+		t.Fatalf("MarkSummaryFailed = (%v, %v), want (true, nil)", applied, err)
+	}
+	stored, err := repo.Post(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("Post after mark: %v", err)
+	}
+	if stored.SummaryStatus != postmodels.SummaryStatusFailed {
+		t.Fatalf("status after mark = %q, want FAILED", stored.SummaryStatus)
+	}
+	if events := listEvents(t, dbClient, created.ID); len(events) != 1 {
+		t.Fatalf("events after mark = %d, want still 1 (no event on mark-failed)", len(events))
+	}
+
+	applied, err = service.MarkSummaryFailed(ctx, created.ID, postservice.MarkSummaryFailedInput{BaseUpdatedAt: created.UpdatedAt})
+	if err != nil || applied {
+		t.Fatalf("MarkSummaryFailed redelivery = (%v, %v), want (false, nil)", applied, err)
+	}
+	applied, err = service.SetSummary(ctx, created.ID, postservice.SetSummaryInput{
+		Summary: "Late summary.", BaseUpdatedAt: created.UpdatedAt,
+	})
+	if err != nil || applied {
+		t.Fatalf("SetSummary after failed = (%v, %v), want (false, nil)", applied, err)
+	}
+
+	second, err := service.CreatePost(ctx, "author-1", postservice.CreatePostInput{
+		Title: "Hello Stale", Body: "body text", Tags: []string{"golang"},
+	})
+	if err != nil {
+		t.Fatalf("CreatePost second: %v", err)
+	}
+	title := "Hello Stale Updated"
+	if _, err := service.UpdatePost(ctx, "author-1", second.ID, postservice.UpdatePostInput{Title: &title}); err != nil {
+		t.Fatalf("UpdatePost second: %v", err)
+	}
+	if _, err := service.MarkSummaryFailed(ctx, second.ID, postservice.MarkSummaryFailedInput{BaseUpdatedAt: second.UpdatedAt}); !errors.Is(err, models.ErrConflict) {
+		t.Fatalf("MarkSummaryFailed stale base err = %v, want ErrConflict", err)
+	}
+	stored, err = repo.Post(ctx, second.ID)
+	if err != nil {
+		t.Fatalf("Post second after stale mark: %v", err)
+	}
+	if stored.SummaryStatus != postmodels.SummaryStatusPending {
+		t.Fatalf("second status after stale mark = %q, want still PENDING", stored.SummaryStatus)
 	}
 }

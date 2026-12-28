@@ -6,6 +6,7 @@ import (
 
 	auth "github.com/kunalPisolkar24/topos/services/content/internal/handlers/middlewares/auth"
 	outboxhandlers "github.com/kunalPisolkar24/topos/services/content/internal/handlers/outbox"
+	posthandlers "github.com/kunalPisolkar24/topos/services/content/internal/handlers/posts"
 	"github.com/kunalPisolkar24/topos/services/content/internal/handlers/probes"
 	"github.com/kunalPisolkar24/topos/services/content/internal/platform/observability"
 )
@@ -26,14 +27,22 @@ func New(deps Dependencies) *gin.Engine {
 	r.GET(healthPath, probes.Health)
 	r.GET(readyPath, probes.Ready(deps.Database))
 
-	if deps.Events != nil {
-		outbox := outboxhandlers.NewREST(deps.Events)
+	if deps.Events != nil || deps.Posts != nil {
 		internal := r.Group(apiPrefix, auth.NewAPIKeyMiddleware(deps.APIKey, telemetry))
-		internal.GET("/outbox/dead", outbox.Dead)
-		internal.POST("/outbox/claim", outbox.Claim)
-		internal.POST("/outbox/:id/mark-published", outbox.MarkPublished)
-		internal.POST("/outbox/:id/mark-failed", outbox.MarkFailed)
-		internal.POST("/outbox/:id/replay", outbox.Replay)
+		if deps.Events != nil {
+			outbox := outboxhandlers.NewREST(deps.Events)
+			internal.GET("/outbox/dead", outbox.Dead)
+			internal.POST("/outbox/claim", outbox.Claim)
+			internal.POST("/outbox/:id/mark-published", outbox.MarkPublished)
+			internal.POST("/outbox/:id/mark-failed", outbox.MarkFailed)
+			internal.POST("/outbox/:id/replay", outbox.Replay)
+		}
+		if deps.Posts != nil {
+			posts := posthandlers.NewREST(deps.Posts)
+			internal.GET("/posts/:id", posts.Get)
+			internal.PUT("/posts/:id/summary", posts.SetSummary)
+			internal.POST("/posts/:id/summary/mark-failed", posts.MarkSummaryFailed)
+		}
 	}
 
 	if deps.GraphQL != nil {
