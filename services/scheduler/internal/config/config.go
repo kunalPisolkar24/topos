@@ -17,12 +17,17 @@ type Config struct {
 	UsersAPIKey                   string
 	ContentBaseURL                string
 	ContentAPIKey                 string
+	AIBaseURL                     string
+	AIAPIKey                      string
 	JobTimeout                    time.Duration
 	SessionCleanupBatchLimit      int
 	SessionCleanupSpec            string
 	OutboxBatchLimit              int
 	OutboxClaimLease              time.Duration
 	OutboxRelaySpec               string
+	PostIndexCleanupBatchLimit    int
+	PostIndexCleanupRetentionDays int
+	PostIndexCleanupSpec          string
 	KafkaBrokers                  []string
 	KafkaPostsPartitions          int
 	KafkaUserInteractedPartitions int
@@ -38,13 +43,15 @@ type Config struct {
 
 func defaultConfig() Config {
 	return Config{
-		Port:                     defaultPort,
-		DrainTimeout:             defaultDrain,
-		JobTimeout:               defaultJobTimeout,
-		SessionCleanupBatchLimit: defaultSessionCleanupBatchLimit,
-		OutboxBatchLimit:         defaultOutboxBatchLimit,
-		OutboxClaimLease:         defaultOutboxClaimLease,
-		LogLevel:                 defaultLogLevel,
+		Port:                          defaultPort,
+		DrainTimeout:                  defaultDrain,
+		JobTimeout:                    defaultJobTimeout,
+		SessionCleanupBatchLimit:      defaultSessionCleanupBatchLimit,
+		OutboxBatchLimit:              defaultOutboxBatchLimit,
+		OutboxClaimLease:              defaultOutboxClaimLease,
+		PostIndexCleanupBatchLimit:    defaultPostIndexCleanupBatchLimit,
+		PostIndexCleanupRetentionDays: defaultPostIndexCleanupRetention,
+		LogLevel:                      defaultLogLevel,
 
 		KafkaPostsPartitions:          defaultPostsPartitions,
 		KafkaUserInteractedPartitions: defaultUserInteractedPartitions,
@@ -71,6 +78,9 @@ func Resolve(source Source) (Config, error) {
 		return Config{}, err
 	}
 	if err := resolveContent(source, &cfg); err != nil {
+		return Config{}, err
+	}
+	if err := resolveAI(source, &cfg); err != nil {
 		return Config{}, err
 	}
 	if err := resolveJobs(source, &cfg); err != nil {
@@ -108,6 +118,16 @@ func resolveContent(source Source, cfg *Config) error {
 	return nil
 }
 
+func resolveAI(source Source, cfg *Config) error {
+	base, apiKey, err := utils.Upstream(source, "AI_BASE_URL", "AI_API_KEY", "ai API key")
+	if err != nil {
+		return err
+	}
+	cfg.AIBaseURL = base
+	cfg.AIAPIKey = apiKey
+	return nil
+}
+
 func resolveJobs(source Source, cfg *Config) error {
 	if err := utils.Duration(source, "JOB_TIMEOUT", &cfg.JobTimeout); err != nil {
 		return err
@@ -127,6 +147,17 @@ func resolveJobs(source Source, cfg *Config) error {
 		return err
 	}
 	cfg.OutboxRelaySpec = utils.Trimmed(source, "OUTBOX_RELAY_SPEC")
+	postIndexLimit, err := utils.CappedInt(source, "POST_INDEX_CLEANUP_BATCH_LIMIT", cfg.PostIndexCleanupBatchLimit, maxBatchLimit)
+	if err != nil {
+		return err
+	}
+	cfg.PostIndexCleanupBatchLimit = postIndexLimit
+	retention, err := utils.CappedInt(source, "POST_INDEX_CLEANUP_RETENTION_DAYS", cfg.PostIndexCleanupRetentionDays, maxRetentionDays)
+	if err != nil {
+		return err
+	}
+	cfg.PostIndexCleanupRetentionDays = retention
+	cfg.PostIndexCleanupSpec = utils.Trimmed(source, "POST_INDEX_CLEANUP_SPEC")
 	return nil
 }
 

@@ -86,6 +86,8 @@ func TestLoadSuccess(t *testing.T) {
 		"USERS_API_KEY":    "local-dev-api-key-16-chars",
 		"CONTENT_BASE_URL": "http://localhost:8091",
 		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
+		"AI_BASE_URL":      "http://localhost:8000",
+		"AI_API_KEY":       "local-dev-api-key-16-chars",
 		"KAFKA_BROKERS":    "localhost:9092",
 	}
 	for key, value := range setEnv {

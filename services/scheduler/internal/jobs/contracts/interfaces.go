@@ -13,6 +13,7 @@ type Publisher interface {
 type Clients struct {
 	Users     Poster
 	Content   Poster
+	AI        Poster
 	Publisher Publisher
 }
 

@@ -8,13 +8,16 @@ const (
 	defaultJobTimeout = 30 * time.Second
 	defaultLogLevel   = "info"
 
-	defaultSessionCleanupBatchLimit = 1000
-	defaultOutboxBatchLimit         = 100
-	defaultOutboxClaimLease         = 2 * time.Minute
-	defaultPostsPartitions          = 2
-	defaultUserInteractedPartitions = 4
-	defaultKafkaAuth                = "plain"
-	maxBatchLimit                   = 10000
+	defaultSessionCleanupBatchLimit   = 1000
+	defaultOutboxBatchLimit           = 100
+	defaultOutboxClaimLease           = 2 * time.Minute
+	defaultPostIndexCleanupBatchLimit = 1000
+	defaultPostIndexCleanupRetention  = 30
+	defaultPostsPartitions            = 2
+	defaultUserInteractedPartitions   = 4
+	defaultKafkaAuth                  = "plain"
+	maxBatchLimit                     = 10000
+	maxRetentionDays                  = 365
 
 	kafkaAuthPlain = "plain"
 	kafkaAuthIAM   = "iam"

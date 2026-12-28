@@ -10,6 +10,7 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/config"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/ai"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/content"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/users"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/kafkaproducer"
@@ -40,6 +41,11 @@ func newCore(ctx context.Context, cfg config.Config, lifecycle *Lifecycle) (*Cor
 		APIKey:    cfg.ContentAPIKey,
 		Telemetry: obs,
 	})
+	aiClient := ai.New(ai.Dependencies{
+		BaseURL:   cfg.AIBaseURL,
+		APIKey:    cfg.AIAPIKey,
+		Telemetry: obs,
+	})
 	producerDeps := kafkaproducer.Dependencies{
 		Brokers:                  cfg.KafkaBrokers,
 		PostsPartitions:          cfg.KafkaPostsPartitions,
@@ -68,15 +74,18 @@ func newCore(ctx context.Context, cfg config.Config, lifecycle *Lifecycle) (*Cor
 		logger.Warn("kafka topic ensure failed", zap.Error(err))
 	}
 	params := jobs.Parameters{
-		SessionCleanupBatchLimit: cfg.SessionCleanupBatchLimit,
-		OutboxBatchLimit:         cfg.OutboxBatchLimit,
-		OutboxClaimLease:         cfg.OutboxClaimLease,
+		SessionCleanupBatchLimit:      cfg.SessionCleanupBatchLimit,
+		OutboxBatchLimit:              cfg.OutboxBatchLimit,
+		OutboxClaimLease:              cfg.OutboxClaimLease,
+		PostIndexCleanupBatchLimit:    cfg.PostIndexCleanupBatchLimit,
+		PostIndexCleanupRetentionDays: cfg.PostIndexCleanupRetentionDays,
 	}
 	return &Core{
 		Runner: runner.New(runner.Dependencies{
 			Clients: jobs.Clients{
 				Users:     usersClient,
 				Content:   contentClient,
+				AI:        aiClient,
 				Publisher: producer,
 			},
 			Registry:   jobs.NewRegistry(),

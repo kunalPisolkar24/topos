@@ -105,6 +105,8 @@ func setDevEnv(t *testing.T, baseURL string) {
 	t.Setenv("USERS_API_KEY", "local-dev-api-key-16-chars")
 	t.Setenv("CONTENT_BASE_URL", baseURL)
 	t.Setenv("CONTENT_API_KEY", "local-dev-api-key-16-chars")
+	t.Setenv("AI_BASE_URL", baseURL)
+	t.Setenv("AI_API_KEY", "local-dev-api-key-16-chars")
 	t.Setenv("KAFKA_BROKERS", "localhost:9092")
 }
 

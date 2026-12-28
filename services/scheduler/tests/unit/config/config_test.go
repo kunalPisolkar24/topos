@@ -21,6 +21,8 @@ func valid() source {
 		"USERS_API_KEY":    "local-dev-api-key-16-chars",
 		"CONTENT_BASE_URL": "http://localhost:8091/",
 		"CONTENT_API_KEY":  "local-dev-api-key-16-chars",
+		"AI_BASE_URL":      "http://localhost:8000/",
+		"AI_API_KEY":       "local-dev-api-key-16-chars",
 		"KAFKA_BROKERS":    "localhost:9092",
 	}
 }
@@ -42,8 +44,14 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.ContentBaseURL != "http://localhost:8091" {
 		t.Fatalf("content trailing slash not trimmed: %q", cfg.ContentBaseURL)
 	}
+	if cfg.AIBaseURL != "http://localhost:8000" {
+		t.Fatalf("ai trailing slash not trimmed: %q", cfg.AIBaseURL)
+	}
 	if cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute {
 		t.Fatalf("unexpected job defaults: %+v", cfg)
+	}
+	if cfg.PostIndexCleanupBatchLimit != 1000 || cfg.PostIndexCleanupRetentionDays != 30 {
+		t.Fatalf("unexpected post index cleanup defaults: %+v", cfg)
 	}
 	if len(cfg.KafkaBrokers) != 1 || cfg.KafkaBrokers[0] != "localhost:9092" {
 		t.Fatalf("unexpected kafka brokers: %v", cfg.KafkaBrokers)
@@ -60,7 +68,7 @@ func TestResolveDefaults(t *testing.T) {
 	if cfg.DeploymentEnvironment != "" {
 		t.Fatalf("Resolve must not stamp the deployment environment: %q", cfg.DeploymentEnvironment)
 	}
-	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" {
+	if cfg.SessionCleanupSpec != "" || cfg.OutboxRelaySpec != "" || cfg.PostIndexCleanupSpec != "" {
 		t.Fatal("unset specs must not be scheduled")
 	}
 	if cfg.LogLevel != "info" {
@@ -95,6 +103,8 @@ func TestResolveRejectsBadMandatoryValues(t *testing.T) {
 			"CONTENT_BASE_URL": "http://localhost:8091",
 		},
 		"bad content scheme":    validWith("CONTENT_BASE_URL", "ftp://localhost:8091"),
+		"bad ai scheme":         validWith("AI_BASE_URL", "ftp://localhost:8000"),
+		"short ai api key":      validWith("AI_API_KEY", "short"),
 		"short api key":         {"USERS_BASE_URL": "http://localhost:8090", "USERS_API_KEY": "short"},
 		"bad port":              validWith("PORT", "not-a-port"),
 		"port out of range":     validWith("PORT", "70000"),
@@ -140,6 +150,9 @@ func TestResolveCustomValues(t *testing.T) {
 	input["KAFKA_AUTH"] = " IAM "
 	input["SESSION_CLEANUP_SPEC"] = " 0 * * * * "
 	input["OUTBOX_RELAY_SPEC"] = " @every 10s "
+	input["POST_INDEX_CLEANUP_BATCH_LIMIT"] = "2500"
+	input["POST_INDEX_CLEANUP_RETENTION_DAYS"] = "7"
+	input["POST_INDEX_CLEANUP_SPEC"] = " 0 3 * * * "
 	input["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318"
 	input["NEW_RELIC_LICENSE_KEY"] = "license-key-16-chars"
 	input["OTEL_SERVICE_NAME"] = "custom"
@@ -168,7 +181,10 @@ func TestResolveCustomValues(t *testing.T) {
 	if cfg.KafkaAuth != "iam" {
 		t.Fatalf("unexpected kafka auth: %q", cfg.KafkaAuth)
 	}
-	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" {
+	if cfg.PostIndexCleanupBatchLimit != 2500 || cfg.PostIndexCleanupRetentionDays != 7 {
+		t.Fatalf("unexpected post index cleanup values: %+v", cfg)
+	}
+	if cfg.SessionCleanupSpec != "0 * * * *" || cfg.OutboxRelaySpec != "@every 10s" || cfg.PostIndexCleanupSpec != "0 3 * * *" {
 		t.Fatalf("unexpected specs: %+v", cfg)
 	}
 	if cfg.OTelEndpoint != "http://localhost:4318" || cfg.NewRelicKey != "license-key-16-chars" ||
@@ -196,6 +212,10 @@ func TestResolveOptionalBranches(t *testing.T) {
 		{"KAFKA_USER_INTERACTED_TOPIC_PARTITIONS", "0"},
 		{"SESSION_CLEANUP_BATCH_LIMIT", "10001"},
 		{"OUTBOX_BATCH_LIMIT", "-1"},
+		{"POST_INDEX_CLEANUP_BATCH_LIMIT", "10001"},
+		{"POST_INDEX_CLEANUP_BATCH_LIMIT", "not-a-number"},
+		{"POST_INDEX_CLEANUP_RETENTION_DAYS", "366"},
+		{"POST_INDEX_CLEANUP_RETENTION_DAYS", "0"},
 		{"KAFKA_POSTS_TOPIC_PARTITIONS", "10001"},
 	} {
 		input := valid()
@@ -216,9 +236,15 @@ func TestResolveOptionalBranches(t *testing.T) {
 	input["OTEL_SERVICE_NAME"] = "   "
 	input["OTEL_SERVICE_VERSION"] = "   "
 	input["SESSION_CLEANUP_SPEC"] = "   "
+	input["POST_INDEX_CLEANUP_BATCH_LIMIT"] = " "
+	input["POST_INDEX_CLEANUP_RETENTION_DAYS"] = ""
+	input["POST_INDEX_CLEANUP_SPEC"] = "   "
 	cfg, err := config.Resolve(input)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.PostIndexCleanupBatchLimit != 1000 || cfg.PostIndexCleanupRetentionDays != 30 || cfg.PostIndexCleanupSpec != "" {
+		t.Fatalf("unexpected post index cleanup fallbacks: %+v", cfg)
 	}
 	if cfg.DrainTimeout != 5*time.Second || cfg.JobTimeout != 30*time.Second ||
 		cfg.SessionCleanupBatchLimit != 1000 || cfg.OutboxBatchLimit != 100 || cfg.OutboxClaimLease != 2*time.Minute ||

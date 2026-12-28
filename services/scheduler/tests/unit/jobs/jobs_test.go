@@ -14,6 +14,7 @@ import (
 
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/jobs/contracts"
+	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/ai"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/content"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/clients/users"
 	"github.com/kunalPisolkar24/topos/services/scheduler/internal/platform/observability"
@@ -21,9 +22,11 @@ import (
 
 func params() jobs.Parameters {
 	return jobs.Parameters{
-		SessionCleanupBatchLimit: 1000,
-		OutboxBatchLimit:         100,
-		OutboxClaimLease:         2 * time.Minute,
+		SessionCleanupBatchLimit:      1000,
+		OutboxBatchLimit:              100,
+		OutboxClaimLease:              2 * time.Minute,
+		PostIndexCleanupBatchLimit:    1000,
+		PostIndexCleanupRetentionDays: 30,
 	}
 }
 
@@ -112,6 +115,9 @@ func clientsFor(url string, pub jobs.Publisher) jobs.Clients {
 		Content: content.New(content.Dependencies{
 			BaseURL: url, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{},
 		}),
+		AI: ai.New(ai.Dependencies{
+			BaseURL: url, APIKey: "local-dev-api-key-16-chars", Telemetry: observability.NullTelemetry{},
+		}),
 		Publisher: pub,
 	}
 }
@@ -124,7 +130,7 @@ const sampleBatch = `{"events":[` +
 
 func TestRegistry(t *testing.T) {
 	registry := jobs.NewRegistry()
-	for _, name := range []string{jobs.OutboxRelayName, jobs.SessionCleanupName} {
+	for _, name := range []string{jobs.OutboxRelayName, jobs.SessionCleanupName, jobs.PostIndexCleanupName} {
 		job, ok := registry.Lookup(name)
 		if !ok || job.Name() != name {
 			t.Fatalf("lookup failed for %q", name)
@@ -161,6 +167,42 @@ func TestSessionCleanupPostsExpectedRequest(t *testing.T) {
 		t.Fatalf("unexpected body: %v", body)
 	}
 	if result.Deleted != 7 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+}
+
+func TestPostIndexCleanupPostsExpectedRequest(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/ai/post-index-events/cleanup" {
+			t.Errorf("path: got %q", r.URL.Path)
+		}
+		if r.Header.Get("x-api-key") != "local-dev-api-key-16-chars" {
+			t.Errorf("missing api key header")
+		}
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Error(err)
+		}
+		_, _ = io.WriteString(w, `{"deleted":42}`)
+	}))
+	defer server.Close()
+
+	p := params()
+	p.PostIndexCleanupBatchLimit = 250
+	p.PostIndexCleanupRetentionDays = 7
+	job := jobs.PostIndexCleanup{}
+	result, err := job.Run(context.Background(), clientsFor(server.URL, nil), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body["batch_limit"] != float64(250) || body["retention_days"] != float64(7) || len(body) != 2 {
+		t.Fatalf("unexpected body: %v", body)
+	}
+	if result.Deleted != 42 {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 }
@@ -530,7 +572,7 @@ func TestJobsPropagateFailures(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
-	all := []jobs.Job{jobs.SessionCleanup{}, jobs.OutboxRelay{}}
+	all := []jobs.Job{jobs.SessionCleanup{}, jobs.OutboxRelay{}, jobs.PostIndexCleanup{}}
 	for _, job := range all {
 		if _, err := job.Run(context.Background(), clientsFor(server.URL, &fakePublisher{}), params()); err == nil {
 			t.Fatalf("%s must propagate a non-2xx response", job.Name())
@@ -543,7 +585,7 @@ func TestJobsRejectMalformedResponses(t *testing.T) {
 		_, _ = io.WriteString(w, "not-json")
 	}))
 	defer server.Close()
-	all := []jobs.Job{jobs.SessionCleanup{}, jobs.OutboxRelay{}}
+	all := []jobs.Job{jobs.SessionCleanup{}, jobs.OutboxRelay{}, jobs.PostIndexCleanup{}}
 	for _, job := range all {
 		if _, err := job.Run(context.Background(), clientsFor(server.URL, &fakePublisher{}), params()); err == nil {
 			t.Fatalf("%s must reject a malformed response", job.Name())

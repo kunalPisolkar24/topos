@@ -1,6 +1,6 @@
 # Scheduler
 
-Go maintenance runner: two jobs — session cleanup via one REST call to the users service, and the outbox relay, which claims events from the content service, publishes each to its Kafka topic, and marks it published or failed back in content. No database or cache client. One binary, two runtimes — a persistent cron service (dev) or a Lambda handler (EventBridge).
+Go maintenance runner: three jobs — session cleanup via one REST call to the users service, post index cleanup via one REST call to the ai service, and the outbox relay, which claims events from the content service, publishes each to its Kafka topic, and marks it published or failed back in content. No database or cache client. One binary, two runtimes — a persistent cron service (dev) or a Lambda handler (EventBridge).
 
 ## Run
 
@@ -26,9 +26,10 @@ Docker: `make docker-build && make docker-up` (distroless image, compose healthc
 | Name | Users call | Purpose |
 |---|---|---|
 | `session-cleanup` | `POST /api/v1/sessions/cleanup` (users) | delete expired and long-revoked sessions |
+| `post-index-cleanup` | `POST /api/v1/ai/post-index-events/cleanup` (ai) | delete stale post index events (completed/failed/stuck processing beyond retention) |
 | `outbox-relay` | `POST /api/v1/outbox/claim`, mark-published/mark-failed (content) + Kafka publish | claim a batch of pending outbox events, publish each to its topic (`posts`, `user-interacted`; key = aggregate id), then mark it published or failed. Topics are ensured at boot (`KAFKA_POSTS_TOPIC_PARTITIONS`, `KAFKA_USER_INTERACTED_TOPIC_PARTITIONS`). Set `KAFKA_AUTH=iam` for MSK Serverless SASL-IAM brokers (the `AWS_MSK_IAM` mechanism signs with the ambient AWS credentials; `plain` is the local/Redpanda/Floci mode) |
 
-Every call carries header `x-api-key`. `USERS_API_KEY` must equal the users service `API_KEY`; `CONTENT_API_KEY` must equal the content service `API_KEY`. No HTTP endpoint triggers a job. Detail: [Jobs and Users Contract](docs/reference/jobs-and-users-contract.md).
+Every call carries header `x-api-key`. `USERS_API_KEY` must equal the users service `API_KEY`; `CONTENT_API_KEY` must equal the content service `API_KEY`; `AI_API_KEY` must equal the ai service `API_KEY`. No HTTP endpoint triggers a job. Detail: [Jobs and Users Contract](docs/reference/jobs-and-users-contract.md).
 
 ## Documentation
 
@@ -71,9 +72,9 @@ services/scheduler/
 │   ├── app/server         HTTP server, SIGINT/SIGTERM drain
 │   ├── router             gin engine, probe routes only
 │   ├── handlers/probes    /api/v1/health, /api/v1/ready (static 200s)
-│   ├── jobs               registry, contracts; sessions/ and outbox/ job packages, utils/ helpers
+│   ├── jobs               registry, contracts; sessions/, outbox/ and postindex/ job packages, utils/ helpers
 │   ├── platform/runner    the one execution seam (timeout, span, logs, metrics)
-│   ├── platform/clients    outbound seams to users/content (plain JSON POST); content/ and users/ extend the core client, utils/ helpers
+│   ├── platform/clients    outbound seams to users/content/ai (plain JSON POST); content/, users/ and ai/ extend the core client, utils/ helpers
 │   ├── platform/kafkaproducer  Kafka publish seam + topic ensure (posts, user-interacted); utils/ helpers
 │   ├── platform/observability  Telemetry seam; otel/ wired build, adapters/ providers
 │   └── config             typed Config, Resolve, dev/prod planes (adapters/, factories/, planes/)
