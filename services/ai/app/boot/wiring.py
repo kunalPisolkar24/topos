@@ -30,6 +30,9 @@ from ..platform.vector.interfaces import PostIndex
 from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
 from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
 from ..repository.user_taste.postgres import PostgresUserTasteRepository
+from ..services.chat.inputs import ChatDependencies
+from ..services.chat.interfaces import ChatService
+from ..services.chat.service import ChatServiceImpl
 from ..services.feed.inputs import FeedDependencies
 from ..services.feed.interfaces import FeedService
 from ..services.feed.service import FeedServiceImpl
@@ -190,6 +193,26 @@ def build_post_index(settings: Settings, embedder: EmbeddingProvider) -> PostInd
         chunk_target_chars=settings.chat_chunk_chars,
         chunk_max_per_post=settings.chat_chunk_max_per_post,
         dense_score_threshold=settings.chat_dense_score_threshold,
+    )
+
+
+def build_chat_service(
+    settings: Settings,
+    llm: LLMProvider,
+    post_index: PostIndex,
+    reranker: Reranker | None,
+) -> ChatService:
+    return ChatServiceImpl(
+        ChatDependencies(
+            llm=llm,
+            post_index=post_index,
+            reranker=reranker,
+            top_k_default=settings.chat_top_k_default,
+            max_history_turns=settings.chat_max_history_turns,
+            max_history_chars=settings.chat_max_history_chars,
+            max_context_chars=settings.chat_max_context_chars,
+            judge_enabled=settings.chat_judge_enabled,
+        )
     )
 
 

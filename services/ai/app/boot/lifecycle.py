@@ -9,6 +9,7 @@ from ..platform.observability.inputs import BuildObservabilityInput
 from ..platform.observability.logger import configure_logging
 from ..platform.observability.otel.boot import build_observability_service
 from .wiring import (
+    build_chat_service,
     build_embedding_provider,
     build_feed_service,
     build_interaction_event_service,
@@ -16,6 +17,7 @@ from .wiring import (
     build_post_index,
     build_post_index_event_service,
     build_postgres,
+    build_reranker,
     resolve_settings,
 )
 
@@ -55,6 +57,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.interaction_events = interaction_events
         feed = build_feed_service(postgres, post_index, settings)
         app.state.feed = feed
+        reranker = build_reranker(settings)
+        chat = build_chat_service(settings, llm, post_index, reranker)
+        app.state.chat = chat
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
         )
@@ -79,6 +84,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         logger.info("post index events", realization=type(post_index_events).__name__)
         logger.info("interaction events", realization=type(interaction_events).__name__)
         logger.info("feed", realization=type(feed).__name__)
+        logger.info(
+            "reranker", enabled=reranker is not None, model=settings.rerank_model
+        )
+        logger.info("chat", realization=type(chat).__name__)
         yield
     finally:
         if postgres is not None:

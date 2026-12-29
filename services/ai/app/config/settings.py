@@ -16,7 +16,12 @@ from .constants import (
     DEFAULT_CHAT_CHUNK_CHARS,
     DEFAULT_CHAT_CHUNK_MAX_PER_POST,
     DEFAULT_CHAT_DENSE_SCORE_THRESHOLD,
+    DEFAULT_CHAT_JUDGE_ENABLED,
+    DEFAULT_CHAT_MAX_CONTEXT_CHARS,
+    DEFAULT_CHAT_MAX_HISTORY_CHARS,
+    DEFAULT_CHAT_MAX_HISTORY_TURNS,
     DEFAULT_CHAT_RERANK_ENABLED,
+    DEFAULT_CHAT_TOP_K,
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
@@ -99,6 +104,11 @@ class Settings(BaseModel):
     )
     rerank_model: str = Field(default=DEFAULT_RERANK_MODEL, min_length=1)
     chat_rerank_enabled: bool = DEFAULT_CHAT_RERANK_ENABLED
+    chat_top_k_default: int = Field(default=DEFAULT_CHAT_TOP_K, ge=1, le=10)
+    chat_max_history_turns: int = Field(default=DEFAULT_CHAT_MAX_HISTORY_TURNS, ge=1)
+    chat_max_history_chars: int = Field(default=DEFAULT_CHAT_MAX_HISTORY_CHARS, gt=0)
+    chat_max_context_chars: int = Field(default=DEFAULT_CHAT_MAX_CONTEXT_CHARS, gt=0)
+    chat_judge_enabled: bool = DEFAULT_CHAT_JUDGE_ENABLED
 
     database_url: str = Field(min_length=1)
     postgres_max_conns: int = Field(default=DEFAULT_POSTGRES_MAX_CONNS, ge=1)

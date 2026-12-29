@@ -1,4 +1,6 @@
 import json
+from collections.abc import Iterator, Sequence
+from datetime import datetime
 from types import SimpleNamespace
 
 from fastapi import FastAPI
@@ -14,10 +16,23 @@ from app.models.feed.feed import (
 )
 from app.models.users.users import InteractionKind, RecommendMode
 from app.platform.embedding.errors import EmbeddingError
-from app.platform.llm.prompts import POST_PROMPT, SUMMARY_PROMPT, TAGS_PROMPT
+from app.platform.llm.interfaces import ToolReply, ToolSpec, TurnMessage
+from app.platform.llm.prompts import (
+    POST_PROMPT,
+    REWRITE_QUERY_PROMPT,
+    SUMMARY_PROMPT,
+    TAGS_PROMPT,
+)
 from app.platform.observability.null import NullObservability
 from app.platform.vector.errors import VectorStoreError
-from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
+from app.platform.vector.inputs import (
+    ChunkHit,
+    FeedCandidate,
+    IndexedPostVector,
+    PostIndexInput,
+)
+from app.services.chat.inputs import ChatDependencies
+from app.services.chat.service import ChatServiceImpl
 from app.services.feed.inputs import FeedPage
 from app.services.interaction_events.inputs import InteractionOutcome
 from app.services.post_index_events.inputs import PostIndexOutcome
@@ -32,6 +47,7 @@ _POST_BODY = "<p>intro</p><h2>One</h2><p>first</p><h2>Two</h2><p>second</p>"
 class StubLLM:
     def __init__(self) -> None:
         self._replies = {
+            REWRITE_QUERY_PROMPT: "what is rust",
             SUMMARY_PROMPT: "stub summary",
             TAGS_PROMPT: '["rust", "python"]',
             POST_PROMPT: json.dumps(
@@ -48,6 +64,23 @@ class StubLLM:
         self, system: str, user: str, *, max_tokens: int, temperature: float
     ) -> str:
         return self._replies[system]
+
+    def stream(
+        self, system: str, user: str, *, max_tokens: int, temperature: float
+    ) -> Iterator[str]:
+        yield "stub answer "
+        yield "[1]"
+
+    def tool_turn(
+        self,
+        system: str,
+        messages: Sequence[TurnMessage],
+        tools: Sequence[ToolSpec],
+        *,
+        max_tokens: int,
+        temperature: float,
+    ) -> ToolReply:
+        return ToolReply(text="enough")
 
 
 class StubPostIndex:
@@ -92,6 +125,46 @@ class StubPostIndex:
 
     def get_post_vector(self, post_id: str) -> IndexedPostVector | None:
         return None
+
+    def search_chunks(self, query: str, *, limit: int) -> list[ChunkHit]:
+        if self.fail_store:
+            raise VectorStoreError("stub store failure")
+        return [
+            ChunkHit(
+                post_id="post-1",
+                title="Rust",
+                heading="",
+                text="Rust is a language.",
+                chunk_index=0,
+            ),
+            ChunkHit(
+                post_id="post-2",
+                title="Cargo",
+                heading="",
+                text="Cargo builds projects.",
+                chunk_index=0,
+            ),
+            ChunkHit(
+                post_id="post-3",
+                title="Borrowing",
+                heading="",
+                text="Ownership matters.",
+                chunk_index=0,
+            ),
+        ]
+
+    def get_post_chunks(self, post_id: str) -> list[ChunkHit]:
+        return []
+
+    def feed_candidates(
+        self,
+        dense: Sequence[float],
+        *,
+        exclude_post_ids: Sequence[str],
+        created_after: datetime,
+        limit: int,
+    ) -> list[FeedCandidate]:
+        return []
 
     def close(self) -> None:
         pass
@@ -189,9 +262,22 @@ def _app() -> FastAPI:
     app.include_router(api_router)
     app.state.settings = SimpleNamespace(api_key=_KEY)
     app.state.observability = NullObservability()
-    app.state.llm = StubLLM()
+    llm = StubLLM()
+    app.state.llm = llm
     post_index = StubPostIndex()
     app.state.post_index = post_index
+    app.state.chat = ChatServiceImpl(
+        ChatDependencies(
+            llm=llm,
+            post_index=post_index,
+            reranker=None,
+            top_k_default=5,
+            max_history_turns=10,
+            max_history_chars=12000,
+            max_context_chars=12000,
+            judge_enabled=True,
+        )
+    )
     app.state.post_index_events = StubPostIndexEventService(post_index)
     app.state.interaction_events = StubInteractionEventService()
     app.state.feed = StubFeedService()
@@ -402,10 +488,28 @@ def test_feed_cursor_walks_pages_and_ends() -> None:
     assert explorer.json()["post_ids"] == ["post-1", "post-2"]
 
 
-def test_chat_streams_dummy_chunks_as_sse() -> None:
+def test_chat_direct_answer_returns_content_and_citations() -> None:
     with TestClient(_app()) as client:
         response = client.post(
             "/api/v1/ai/chat",
+            json={
+                "query": "what is rust?",
+                "history": [{"role": "user", "content": "hi"}],
+            },
+            headers=_HEADERS,
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "content": "stub answer [1]",
+        "cited_post_ids": ["post-1"],
+    }
+
+
+def test_chat_streams_answers_as_sse() -> None:
+    with TestClient(_app()) as client:
+        response = client.post(
+            "/api/v1/ai/chat/stream",
             json={
                 "query": "what is rust?",
                 "history": [{"role": "user", "content": "hi"}],
@@ -420,5 +524,7 @@ def test_chat_streams_dummy_chunks_as_sse() -> None:
         for line in response.text.splitlines()
         if line.startswith("data: ")
     ]
+    assert "".join(frame["delta"] for frame in frames) == "stub answer [1]"
     assert frames[-1]["done"] is True
+    assert frames[-1]["cited_post_ids"] == ["post-1"]
     assert all(frame["error"] == "" for frame in frames)

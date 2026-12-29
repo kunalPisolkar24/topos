@@ -47,5 +47,6 @@ def test_adapter_wraps_model_failures() -> None:
 
 
 def test_adapter_wraps_model_load_failures() -> None:
+    adapter = FastEmbedRerankAdapter("no-such-rerank-model-xyz", "/cache")
     with pytest.raises(RerankError, match="failed to load rerank model"):
-        FastEmbedRerankAdapter("no-such-rerank-model-xyz", "/cache")
+        adapter.rerank("rust", ["doc"])

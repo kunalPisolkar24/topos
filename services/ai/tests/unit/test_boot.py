@@ -10,11 +10,13 @@ from app.boot import wiring
 from app.config.settings import Settings
 from app.config.types import DeploymentEnvironment
 from app.platform.embedding.interfaces import EmbeddingProvider
+from app.platform.llm.interfaces import LLMProvider
 from app.platform.observability.null import NullObservability
 from app.platform.postgres.interfaces import Postgres
 from app.platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from app.platform.vector.inputs import FeedCandidate, IndexedPostVector
 from app.platform.vector.interfaces import PostIndex
+from app.services.chat.inputs import ChatDependencies
 
 
 class StubProvider:
@@ -137,6 +139,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.post_index is not None
             assert app.state.interaction_events is not None
             assert app.state.feed is not None
+            assert app.state.chat is not None
             assert obs.shutdowns == 0
         assert obs.shutdowns == 1
 
@@ -426,6 +429,35 @@ def test_build_reranker_wraps_the_fastembed_adapter(
         "model_name": "Xenova/ms-marco-MiniLM-L-6-v2",
         "cache_dir": ".cache/fastembed",
     }
+
+
+def test_build_chat_service_wires_dependencies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, ChatDependencies] = {}
+
+    def fake_impl(dependencies: ChatDependencies) -> ChatDependencies:
+        captured["dependencies"] = dependencies
+        return dependencies
+
+    monkeypatch.setattr(wiring, "ChatServiceImpl", fake_impl)
+
+    settings = Settings.model_validate(
+        {"api_key": "a" * 20, "database_url": _DATABASE_URL}
+    )
+    llm = cast(LLMProvider, object())
+    post_index = cast(PostIndex, object())
+    wiring.build_chat_service(settings, llm, post_index, None)
+
+    dependencies = captured["dependencies"]
+    assert dependencies.llm is llm
+    assert dependencies.post_index is post_index
+    assert dependencies.reranker is None
+    assert dependencies.top_k_default == 5
+    assert dependencies.max_history_turns == 10
+    assert dependencies.max_history_chars == 12000
+    assert dependencies.max_context_chars == 12000
+    assert dependencies.judge_enabled is True
 
 
 def test_build_reranker_returns_none_when_disabled() -> None:

@@ -13,6 +13,11 @@ class ChatRequest(BaseModel):
     thread_id: str = ""
 
 
+class ChatResponse(BaseModel):
+    content: str
+    cited_post_ids: list[str] = Field(default_factory=list)
+
+
 class ChatChunk(BaseModel):
     delta: str = ""
     done: bool = False

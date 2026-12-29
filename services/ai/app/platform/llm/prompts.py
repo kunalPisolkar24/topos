@@ -59,3 +59,99 @@ def styled_post_user_prompt(
         f"Keep the tone {TONE_GUIDANCE.get(tone, TONE_GUIDANCE['PROFESSIONAL'])}"
     )
     return "\n".join(lines)
+
+
+CHAT_SYSTEM_PROMPT = (
+    "You are the Topos blog assistant. Answer the user's question using ONLY "
+    "the provided blog post excerpts, and cite the source of each claim with "
+    "its bracketed number, e.g. [1]. Never invent facts that are not in the "
+    "excerpts. If the excerpts do not answer the question, say that you could "
+    "not find any relevant posts. Keep the answer concise and helpful."
+)
+
+REWRITE_QUERY_PROMPT = (
+    "You are a search query rewriter. Rewrite the user's question into a "
+    "short, self-contained search query: fix typos and spelling, expand "
+    "vague wording into specific terms, and resolve pronouns or references "
+    "using the conversation so far. Return ONLY the rewritten query text "
+    "with no explanation, no quotes, and no punctuation at the end."
+)
+
+EXPAND_QUERY_PROMPT = (
+    "You are a search query expander. The previous search found nothing "
+    "useful. Rewrite the original question into a broader search query: "
+    "add synonyms and related terms, drop overly specific wording, and keep "
+    "the core topic. Return ONLY the rewritten query text with no "
+    "explanation, no quotes, and no punctuation at the end."
+)
+
+
+def rewrite_query_user_prompt(
+    query: str, history: list[tuple[str, str]], summary: str = ""
+) -> str:
+    parts: list[str] = []
+    if summary:
+        parts.append(f"Summary of earlier conversation:\n{summary}")
+    if history:
+        transcript = "\n".join(
+            f"{role.capitalize()}: {content}" for role, content in history
+        )
+        parts.append(f"Conversation so far:\n{transcript}")
+    parts.append(f"Question: {query}")
+    return "\n\n".join(parts)
+
+
+JUDGE_RELEVANCE_PROMPT = (
+    "You are a retrieval relevance judge. Given a user's question and "
+    "numbered blog post excerpts, decide whether the excerpts contain "
+    "information that directly helps answer the question. Point to the "
+    "excerpt that answers it. Return ONLY a raw JSON object: "
+    '{"relevant": true or false, "evidence_post_index": the bracketed '
+    "number of the excerpt that answers the question, or null}. "
+    "No explanation, no markdown."
+)
+
+
+def judge_user_prompt(query: str, contexts: list[tuple[str, str]]) -> str:
+    if contexts:
+        excerpts = "\n\n".join(
+            f"[{index}] {title}\n{body}"
+            for index, (title, body) in enumerate(contexts, start=1)
+        )
+        return f"Question: {query}\n\nExcerpts:\n{excerpts}"
+    return f"Question: {query}\n\nExcerpts: (none)"
+
+
+TOOL_AGENT_PROMPT = (
+    "You are the Topos blog assistant. You are given retrieved blog post "
+    "excerpts and tools to search more posts. Call a tool only when the "
+    "excerpts do not already answer what you need: use search_posts for "
+    "other topics or wording, related_posts to expand on a known post, and "
+    "read_post when an excerpt is truncated and you need the rest of a post. "
+    "When you have enough information, reply with a short text saying so "
+    "and make no tool calls."
+)
+
+
+def chat_user_prompt(
+    query: str,
+    history: list[tuple[str, str]],
+    contexts: list[tuple[str, str]],
+    summary: str = "",
+) -> str:
+    parts: list[str] = []
+    if summary:
+        parts.append(f"Summary of earlier conversation:\n{summary}")
+    if history:
+        transcript = "\n".join(
+            f"{role.capitalize()}: {content}" for role, content in history
+        )
+        parts.append(f"Conversation so far:\n{transcript}")
+    if contexts:
+        excerpts = "\n\n".join(
+            f"[{index}] {title}\n{body}"
+            for index, (title, body) in enumerate(contexts, start=1)
+        )
+        parts.append(f"Relevant blog posts:\n{excerpts}")
+    parts.append(f"Question: {query}")
+    return "\n\n".join(parts)
