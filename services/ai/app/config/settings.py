@@ -13,6 +13,10 @@ from .constants import (
     DEFAULT_AWS_REGION,
     DEFAULT_BEDROCK_MODEL_ID,
     DEFAULT_BEDROCK_TIMEOUT_SECONDS,
+    DEFAULT_CHAT_CHUNK_CHARS,
+    DEFAULT_CHAT_CHUNK_MAX_PER_POST,
+    DEFAULT_CHAT_DENSE_SCORE_THRESHOLD,
+    DEFAULT_CHAT_RERANK_ENABLED,
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
@@ -40,6 +44,7 @@ from .constants import (
     DEFAULT_QDRANT_URL,
     DEFAULT_QDRANT_VECTOR_SIZE,
     DEFAULT_RELATED_LIMIT,
+    DEFAULT_RERANK_MODEL,
     DEFAULT_SPARSE_EMBEDDING_MODEL,
     NEW_RELIC_LICENSE_KEY_MIN_LENGTH,
 )
@@ -85,6 +90,15 @@ class Settings(BaseModel):
     qdrant_vector_size: int = Field(default=DEFAULT_QDRANT_VECTOR_SIZE, gt=0)
     qdrant_timeout_seconds: int = Field(default=DEFAULT_QDRANT_TIMEOUT_SECONDS, gt=0)
     related_limit: int = Field(default=DEFAULT_RELATED_LIMIT, ge=1, le=100)
+    chat_chunk_chars: int = Field(default=DEFAULT_CHAT_CHUNK_CHARS, gt=0)
+    chat_chunk_max_per_post: int = Field(
+        default=DEFAULT_CHAT_CHUNK_MAX_PER_POST, ge=1, le=100
+    )
+    chat_dense_score_threshold: float = Field(
+        default=DEFAULT_CHAT_DENSE_SCORE_THRESHOLD, ge=0.0, le=1.0
+    )
+    rerank_model: str = Field(default=DEFAULT_RERANK_MODEL, min_length=1)
+    chat_rerank_enabled: bool = DEFAULT_CHAT_RERANK_ENABLED
 
     database_url: str = Field(min_length=1)
     postgres_max_conns: int = Field(default=DEFAULT_POSTGRES_MAX_CONNS, ge=1)
@@ -182,6 +196,7 @@ class Settings(BaseModel):
         "aws_region",
         "embedding_model",
         "qdrant_collection",
+        "rerank_model",
         mode="before",
     )
     @classmethod

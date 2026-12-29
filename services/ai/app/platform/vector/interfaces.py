@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
-from .inputs import FeedCandidate, IndexedPostVector, PostIndexInput
+from .inputs import ChunkHit, FeedCandidate, IndexedPostVector, PostIndexInput
 
 
 class PostIndex(Protocol):
@@ -26,5 +26,9 @@ class PostIndex(Protocol):
     ) -> list[FeedCandidate]: ...
 
     def get_post_vector(self, post_id: str) -> IndexedPostVector | None: ...
+
+    def search_chunks(self, query: str, *, limit: int) -> list[ChunkHit]: ...
+
+    def get_post_chunks(self, post_id: str) -> list[ChunkHit]: ...
 
     def close(self) -> None: ...

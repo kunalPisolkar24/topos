@@ -40,6 +40,22 @@ class FeedCandidate:
 
 
 @dataclass(frozen=True)
+class PostChunk:
+    heading: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ChunkHit:
+    post_id: str
+    title: str
+    heading: str
+    text: str
+    chunk_index: int
+    score: float = 0.0
+
+
+@dataclass(frozen=True)
 class PostIndexInput:
     post_id: str
     title: str

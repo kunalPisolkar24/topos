@@ -11,7 +11,7 @@ from app.models.feed.feed import (
 )
 from app.models.user_taste.user_taste import UserTasteProfile
 from app.models.users.users import RecommendMode
-from app.platform.vector.inputs import FeedCandidate, PostIndexInput
+from app.platform.vector.inputs import ChunkHit, FeedCandidate, PostIndexInput
 from app.services.feed.inputs import FeedDependencies
 from app.services.feed.service import FeedServiceImpl
 
@@ -84,6 +84,12 @@ class _FakePostIndex:
 
     def get_post_vector(self, post_id: str) -> None:
         raise AssertionError("feed must not fetch post vectors")
+
+    def search_chunks(self, query: str, *, limit: int) -> list[ChunkHit]:
+        raise AssertionError("feed must not search chunks")
+
+    def get_post_chunks(self, post_id: str) -> list[ChunkHit]:
+        raise AssertionError("feed must not fetch chunks")
 
     def close(self) -> None:
         pass

@@ -22,6 +22,9 @@ from ..platform.llm.strategies.bedrock import BedrockStrategy
 from ..platform.postgres.adapters.psycopg import PsycopgPostgres
 from ..platform.postgres.errors import PostgresError
 from ..platform.postgres.interfaces import Postgres
+from ..platform.rerank.adapters.fastembed import FastEmbedRerankAdapter
+from ..platform.rerank.interfaces import Reranker
+from ..platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
 from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
@@ -183,4 +186,17 @@ def build_post_index(settings: Settings, embedder: EmbeddingProvider) -> PostInd
         sparse_enabled=bool(settings.embedding_sparse_model),
         max_chars=settings.embedding_max_chars,
         related_limit=settings.related_limit,
+        chunks_collection=f"{settings.qdrant_collection}_chunks",
+        chunk_target_chars=settings.chat_chunk_chars,
+        chunk_max_per_post=settings.chat_chunk_max_per_post,
+        dense_score_threshold=settings.chat_dense_score_threshold,
     )
+
+
+def build_reranker(settings: Settings) -> Reranker | None:
+    if not settings.chat_rerank_enabled:
+        return None
+    adapter = FastEmbedRerankAdapter(
+        settings.rerank_model, settings.embedding_cache_dir
+    )
+    return FastEmbedRerankStrategy(adapter)

@@ -5,18 +5,53 @@ from uuid import UUID
 
 from qdrant_client import QdrantClient, models
 
-from ...embedding.interfaces import EmbeddingProvider
+from ...embedding.interfaces import EmbeddedText, EmbeddingProvider
 from ..errors import VectorStoreError
-from ..inputs import FeedCandidate, IndexedPostVector, PostIndexInput
+from ..inputs import (
+    ChunkHit,
+    FeedCandidate,
+    IndexedPostVector,
+    PostChunk,
+    PostIndexInput,
+)
+from ..utils.chunk import split_post_chunks
 from ..utils.text import embedding_text
 from .utils.errors import store_errors
 from .utils.point import (
+    CHUNK_PAYLOAD_FIELDS,
     DENSE_VECTOR,
     SPARSE_VECTOR,
+    to_chunk_payload,
+    to_chunk_point_id,
     to_payload,
     to_point_id,
     to_vectors,
 )
+
+
+def _chunk_embedding_text(title: str, chunk: PostChunk) -> str:
+    if chunk.heading:
+        return f"{title}\n{chunk.heading}\n{chunk.text}"
+    return f"{title}\n{chunk.text}"
+
+
+def _chunk_hit(payload: dict[str, Any], score: float) -> ChunkHit | None:
+    post_id = payload.get("post_id")
+    text = payload.get("text")
+    if post_id is None or not text:
+        return None
+    try:
+        chunk_index = int(payload.get("chunk_index") or 0)
+    except (TypeError, ValueError):
+        chunk_index = 0
+    return ChunkHit(
+        post_id=str(post_id),
+        title=str(payload.get("title") or ""),
+        heading=str(payload.get("heading") or ""),
+        text=str(text),
+        chunk_index=chunk_index,
+        score=score,
+    )
 
 
 class QdrantPostIndex:
@@ -30,54 +65,71 @@ class QdrantPostIndex:
         sparse_enabled: bool,
         max_chars: int,
         related_limit: int,
+        chunks_collection: str | None = None,
+        chunk_target_chars: int = 1000,
+        chunk_max_per_post: int = 20,
+        dense_score_threshold: float = 0.3,
     ) -> None:
         self._client = client
         self._embedder = embedder
         self._collection = collection
+        self._chunks_collection = chunks_collection or f"{collection}_chunks"
         self._vector_size = vector_size
         self._sparse_enabled = sparse_enabled
         self._max_chars = max_chars
         self._related_limit = related_limit
+        self._chunk_target_chars = chunk_target_chars
+        self._chunk_max_per_post = chunk_max_per_post
+        self._dense_score_threshold = dense_score_threshold
 
     def ensure_collection(self) -> None:
-        with store_errors(f"failed to ensure collection {self._collection!r}"):
-            exists = self._client.collection_exists(self._collection)
-            if exists:
-                self._verify_collection()
-                return
-            self._client.create_collection(
-                collection_name=self._collection,
-                vectors_config={
-                    DENSE_VECTOR: models.VectorParams(
-                        size=self._vector_size,
-                        distance=models.Distance.COSINE,
-                    )
-                },
-                sparse_vectors_config=(
-                    {
-                        SPARSE_VECTOR: models.SparseVectorParams(
-                            modifier=models.Modifier.IDF
-                        )
-                    }
-                    if self._sparse_enabled
-                    else None
-                ),
-            )
+        with store_errors(
+            f"failed to ensure collections {self._collection!r} "
+            f"and {self._chunks_collection!r}"
+        ):
+            self._ensure_collection(self._collection, is_chunks=False)
+            self._ensure_collection(self._chunks_collection, is_chunks=True)
+
+    def _ensure_collection(self, name: str, *, is_chunks: bool) -> None:
+        if self._client.collection_exists(name):
+            self._verify_collection(name)
+            return
+        self._client.create_collection(
+            collection_name=name,
+            vectors_config={
+                DENSE_VECTOR: models.VectorParams(
+                    size=self._vector_size,
+                    distance=models.Distance.COSINE,
+                )
+            },
+            sparse_vectors_config=(
+                {SPARSE_VECTOR: models.SparseVectorParams(modifier=models.Modifier.IDF)}
+                if self._sparse_enabled
+                else None
+            ),
+        )
+        if is_chunks:
             self._client.create_payload_index(
-                collection_name=self._collection,
+                collection_name=name,
+                field_name="post_id",
+                field_schema=models.PayloadSchemaType.KEYWORD,
+            )
+        else:
+            self._client.create_payload_index(
+                collection_name=name,
                 field_name="created_at",
                 field_schema=models.PayloadSchemaType.DATETIME,
             )
 
-    def _verify_collection(self) -> None:
-        info = self._client.get_collection(self._collection)
+    def _verify_collection(self, name: str) -> None:
+        info = self._client.get_collection(name)
         params = info.config.params
         vectors = params.vectors
         sparse_vectors = params.sparse_vectors
         dense_params = vectors.get(DENSE_VECTOR) if isinstance(vectors, dict) else None
         if dense_params is None or dense_params.size != self._vector_size:
             raise VectorStoreError(
-                f"collection {self._collection!r} dense vector size does not match "
+                f"collection {name!r} dense vector size does not match "
                 f"configured size {self._vector_size}"
             )
         has_sparse = (
@@ -85,17 +137,51 @@ class QdrantPostIndex:
         )
         if has_sparse != self._sparse_enabled:
             raise VectorStoreError(
-                f"collection {self._collection!r} sparse configuration does not match "
+                f"collection {name!r} sparse configuration does not match "
                 "the configured sparse embedding model"
             )
 
-    def index_post(self, post: PostIndexInput) -> None:
-        text = embedding_text(post, self._max_chars)
-        embedded = self._embedder.embed_documents([text])[0]
+    def _check_sparse(self, embedded: EmbeddedText) -> None:
         if self._sparse_enabled != (embedded.sparse is not None):
             raise VectorStoreError(
                 "sparse embedding does not match the collection configuration"
             )
+
+    def _delete_chunks(self, post_id: str) -> None:
+        self._client.delete(
+            collection_name=self._chunks_collection,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="post_id",
+                            match=models.MatchValue(value=post_id),
+                        )
+                    ]
+                )
+            ),
+        )
+
+    def index_post(self, post: PostIndexInput) -> None:
+        text = embedding_text(post, self._max_chars)
+        embedded = self._embedder.embed_documents([text])[0]
+        self._check_sparse(embedded)
+        chunks = split_post_chunks(
+            post.body,
+            target_chars=self._chunk_target_chars,
+            max_chunks=self._chunk_max_per_post,
+        )
+        embedded_chunks: list[EmbeddedText] = []
+        if chunks:
+            embedded_chunks = self._embedder.embed_documents(
+                [_chunk_embedding_text(post.title, chunk) for chunk in chunks]
+            )
+            if len(embedded_chunks) != len(chunks):
+                raise VectorStoreError(
+                    "chunk embedding count does not match chunk count"
+                )
+            for item in embedded_chunks:
+                self._check_sparse(item)
         with store_errors(f"failed to index post {post.post_id!r}"):
             self._client.upsert(
                 collection_name=self._collection,
@@ -107,6 +193,21 @@ class QdrantPostIndex:
                     )
                 ],
             )
+            self._delete_chunks(post.post_id)
+            if chunks:
+                self._client.upsert(
+                    collection_name=self._chunks_collection,
+                    points=[
+                        models.PointStruct(
+                            id=to_chunk_point_id(post.post_id, index),
+                            vector=to_vectors(item),
+                            payload=to_chunk_payload(post, chunk, index),
+                        )
+                        for index, (chunk, item) in enumerate(
+                            zip(chunks, embedded_chunks, strict=True)
+                        )
+                    ],
+                )
 
     def delete_post(self, post_id: str) -> None:
         with store_errors(f"failed to delete post {post_id!r}"):
@@ -114,13 +215,11 @@ class QdrantPostIndex:
                 collection_name=self._collection,
                 points_selector=[to_point_id(post_id)],
             )
+            self._delete_chunks(post_id)
 
     def search(self, query: str, *, offset: int, limit: int) -> list[str]:
         embedded = self._embedder.embed_query(query)
-        if self._sparse_enabled != (embedded.sparse is not None):
-            raise VectorStoreError(
-                "sparse embedding does not match the collection configuration"
-            )
+        self._check_sparse(embedded)
         with store_errors("failed to search posts"):
             return self._query(
                 embedded.dense, embedded.sparse, limit=limit, offset=offset
@@ -227,6 +326,75 @@ class QdrantPostIndex:
             dense=tuple(float(component) for component in dense_values),
             tags=tags,
         )
+
+    def search_chunks(self, query: str, *, limit: int) -> list[ChunkHit]:
+        embedded = self._embedder.embed_query(query)
+        self._check_sparse(embedded)
+        with store_errors("failed to search post chunks"):
+            if embedded.sparse is not None:
+                response = self._client.query_points(
+                    collection_name=self._chunks_collection,
+                    prefetch=[
+                        models.Prefetch(
+                            query=embedded.dense,
+                            using=DENSE_VECTOR,
+                            limit=limit,
+                            score_threshold=self._dense_score_threshold,
+                        ),
+                        models.Prefetch(
+                            query=embedded.sparse,
+                            using=SPARSE_VECTOR,
+                            limit=limit,
+                        ),
+                    ],
+                    query=models.FusionQuery(fusion=models.Fusion.RRF),
+                    limit=limit,
+                    with_payload=CHUNK_PAYLOAD_FIELDS,
+                )
+            else:
+                response = self._client.query_points(
+                    collection_name=self._chunks_collection,
+                    query=embedded.dense,
+                    using=DENSE_VECTOR,
+                    score_threshold=self._dense_score_threshold,
+                    limit=limit,
+                    with_payload=CHUNK_PAYLOAD_FIELDS,
+                )
+        hits: list[ChunkHit] = []
+        for point in response.points:
+            hit = _chunk_hit(point.payload or {}, float(point.score))
+            if hit is not None:
+                hits.append(hit)
+        return hits
+
+    def get_post_chunks(self, post_id: str) -> list[ChunkHit]:
+        hits: list[ChunkHit] = []
+        offset: Any = None
+        with store_errors(f"failed to fetch chunks for post {post_id!r}"):
+            while True:
+                records, next_offset = self._client.scroll(
+                    collection_name=self._chunks_collection,
+                    scroll_filter=models.Filter(
+                        must=[
+                            models.FieldCondition(
+                                key="post_id",
+                                match=models.MatchValue(value=post_id),
+                            )
+                        ]
+                    ),
+                    limit=256,
+                    offset=offset,
+                    with_payload=CHUNK_PAYLOAD_FIELDS,
+                    with_vectors=False,
+                )
+                for record in records:
+                    hit = _chunk_hit(record.payload or {}, 0.0)
+                    if hit is not None:
+                        hits.append(hit)
+                if next_offset is None:
+                    break
+                offset = next_offset
+        return sorted(hits, key=lambda hit: hit.chunk_index)
 
     def _query(
         self,

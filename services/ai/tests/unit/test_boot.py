@@ -12,6 +12,7 @@ from app.config.types import DeploymentEnvironment
 from app.platform.embedding.interfaces import EmbeddingProvider
 from app.platform.observability.null import NullObservability
 from app.platform.postgres.interfaces import Postgres
+from app.platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from app.platform.vector.inputs import FeedCandidate, IndexedPostVector
 from app.platform.vector.interfaces import PostIndex
 
@@ -376,6 +377,10 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
         "sparse_enabled": True,
         "max_chars": 8000,
         "related_limit": 3,
+        "chunks_collection": "posts_chunks",
+        "chunk_target_chars": 1000,
+        "chunk_max_per_post": 20,
+        "dense_score_threshold": 0.3,
     }
 
     prod = Settings.model_validate(
@@ -394,6 +399,45 @@ def test_build_post_index_wires_qdrant_client(monkeypatch: pytest.MonkeyPatch) -
         "timeout": 10,
         "cloud_inference": True,
     }
+
+
+def test_build_reranker_wraps_the_fastembed_adapter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: dict[str, object] = {}
+
+    class FakeAdapter:
+        def __init__(self, model_name: str, cache_dir: str) -> None:
+            built["model_name"] = model_name
+            built["cache_dir"] = cache_dir
+
+        def rerank(self, query: str, documents: Any) -> list[float]:
+            return []
+
+    monkeypatch.setattr(wiring, "FastEmbedRerankAdapter", FakeAdapter)
+
+    settings = Settings.model_validate(
+        {"api_key": "a" * 20, "database_url": _DATABASE_URL}
+    )
+    reranker = wiring.build_reranker(settings)
+
+    assert isinstance(reranker, FastEmbedRerankStrategy)
+    assert built == {
+        "model_name": "Xenova/ms-marco-MiniLM-L-6-v2",
+        "cache_dir": ".cache/fastembed",
+    }
+
+
+def test_build_reranker_returns_none_when_disabled() -> None:
+    settings = Settings.model_validate(
+        {
+            "api_key": "a" * 20,
+            "database_url": _DATABASE_URL,
+            "chat_rerank_enabled": "false",
+        }
+    )
+
+    assert wiring.build_reranker(settings) is None
 
 
 def test_build_interaction_event_service_wires_the_taste_recorder(

@@ -9,7 +9,7 @@ from app.platform.embedding.interfaces import EmbeddedText
 from app.platform.vector.adapters.qdrant import QdrantPostIndex
 from app.platform.vector.adapters.utils.point import to_point_id
 from app.platform.vector.errors import VectorStoreError
-from app.platform.vector.inputs import PostIndexInput
+from app.platform.vector.inputs import ChunkHit, PostIndexInput
 
 
 class StubEmbedder:
@@ -57,20 +57,27 @@ class RecordingClient:
         fail_delete: bool = False,
         fail_query: bool = False,
         fail_retrieve: bool = False,
+        fail_scroll: bool = False,
         search_results: list[str] | None = None,
         retrieve_results: list[Any] | None = None,
+        search_payloads: list[dict[str, Any]] | None = None,
+        scroll_payloads: list[dict[str, Any]] | None = None,
     ) -> None:
         self.upserts: list[dict[str, Any]] = []
         self.deletes: list[dict[str, Any]] = []
         self.queries: list[dict[str, Any]] = []
         self.retrieves: list[dict[str, Any]] = []
+        self.scrolls: list[dict[str, Any]] = []
         self.closed = False
         self._fail_upsert = fail_upsert
         self._fail_delete = fail_delete
         self._fail_query = fail_query
         self._fail_retrieve = fail_retrieve
+        self._fail_scroll = fail_scroll
         self._search_results = search_results or []
         self._retrieve_results = retrieve_results or []
+        self._search_payloads = search_payloads
+        self._scroll_payloads = scroll_payloads or []
 
     def collection_exists(self, collection_name: str) -> bool:
         return False
@@ -101,11 +108,27 @@ class RecordingClient:
         if self._fail_query:
             raise RuntimeError("query exploded")
         self.queries.append(kwargs)
+        if self._search_payloads is not None:
+            return SimpleNamespace(
+                points=[
+                    SimpleNamespace(payload=payload, score=0.75)
+                    for payload in self._search_payloads
+                ]
+            )
         return SimpleNamespace(
             points=[
-                SimpleNamespace(payload={"post_id": post_id})
+                SimpleNamespace(payload={"post_id": post_id}, score=0.75)
                 for post_id in self._search_results
             ]
+        )
+
+    def scroll(self, **kwargs: Any) -> Any:
+        if self._fail_scroll:
+            raise RuntimeError("scroll exploded")
+        self.scrolls.append(kwargs)
+        return (
+            [SimpleNamespace(payload=payload) for payload in self._scroll_payloads],
+            None,
         )
 
     def close(self) -> None:
@@ -132,6 +155,9 @@ def _index(
     sparse_enabled: bool = True,
     max_chars: int = 8000,
     related_limit: int = 3,
+    chunk_target_chars: int = 1000,
+    chunk_max_per_post: int = 20,
+    dense_score_threshold: float = 0.3,
 ) -> QdrantPostIndex:
     return QdrantPostIndex(
         client,
@@ -141,6 +167,10 @@ def _index(
         sparse_enabled=sparse_enabled,
         max_chars=max_chars,
         related_limit=related_limit,
+        chunks_collection="posts_chunks",
+        chunk_target_chars=chunk_target_chars,
+        chunk_max_per_post=chunk_max_per_post,
+        dense_score_threshold=dense_score_threshold,
     )
 
 
@@ -205,7 +235,7 @@ def test_index_post_stores_a_minimal_payload() -> None:
     }
     assert record.vector is not None
     assert set(record.vector) == {"dense", "sparse"}
-    assert embedder.texts == ["My Title A summary Hello world"]
+    assert embedder.texts == ["My Title A summary Hello world", "My Title\nHello world"]
 
 
 def test_index_post_caps_the_embedding_text() -> None:
@@ -544,3 +574,183 @@ def test_feed_candidates_wraps_query_failures() -> None:
             created_after=datetime(2026, 1, 1, tzinfo=UTC),
             limit=10,
         )
+
+
+def test_ensure_collection_creates_the_chunks_collection() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+
+    index.ensure_collection()
+
+    assert client.collection_exists("posts_chunks")
+    params = client.get_collection("posts_chunks").config.params
+    assert params is not None
+    assert isinstance(params.vectors, dict)
+    assert params.vectors["dense"].size == 384
+
+
+def test_index_and_search_chunks_round_trip() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder(), chunk_target_chars=40)
+    index.ensure_collection()
+    index.index_post(
+        _post(
+            body=(
+                "<h2>Alpha</h2><p>rust borrow checker details here</p>"
+                "<h2>Beta</h2><p>second part follows now</p>"
+            )
+        )
+    )
+
+    stored = index.get_post_chunks("post-1")
+
+    assert [(hit.heading, hit.chunk_index) for hit in stored] == [
+        ("Alpha", 0),
+        ("Beta", 1),
+    ]
+    assert stored[0].title == "My Title"
+    assert stored[0].text == "rust borrow checker details here"
+
+    hits = index.search_chunks("rust", limit=5)
+
+    assert hits
+    assert all(hit.post_id == "post-1" for hit in hits)
+
+
+def test_reindex_replaces_stale_chunks() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder(), chunk_target_chars=30)
+    index.ensure_collection()
+    index.index_post(
+        _post(body="<h2>Alpha</h2><p>first long part here now</p><p>second part</p>")
+    )
+
+    index.index_post(_post(body="<p>only</p>"))
+
+    assert [hit.text for hit in index.get_post_chunks("post-1")] == ["only"]
+    assert client.count("posts_chunks").count == 1
+
+
+def test_delete_post_removes_chunks() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(_post())
+
+    index.delete_post("post-1")
+
+    assert client.count("posts_chunks").count == 0
+    assert index.get_post_chunks("post-1") == []
+
+
+def test_search_chunks_hybrid_shape_and_parsing() -> None:
+    client = RecordingClient(
+        search_payloads=[
+            {
+                "post_id": "post-9",
+                "title": "Nine",
+                "heading": "Intro",
+                "text": "chunk text",
+                "chunk_index": 2,
+            },
+            {"post_id": "post-x"},
+        ]
+    )
+    index = _index(client, StubEmbedder())
+
+    hits = index.search_chunks("rust", limit=5)
+
+    assert hits == [
+        ChunkHit(
+            post_id="post-9",
+            title="Nine",
+            heading="Intro",
+            text="chunk text",
+            chunk_index=2,
+            score=0.75,
+        )
+    ]
+    call = client.queries[0]
+    assert call["collection_name"] == "posts_chunks"
+    assert call["limit"] == 5
+    assert call["with_payload"] == [
+        "post_id",
+        "title",
+        "heading",
+        "text",
+        "chunk_index",
+    ]
+    assert call["query"].fusion == models.Fusion.RRF
+    prefetches = call["prefetch"]
+    assert [prefetch.using for prefetch in prefetches] == ["dense", "sparse"]
+    assert prefetches[0].score_threshold == 0.3
+
+
+def test_search_chunks_dense_only_skips_prefetch() -> None:
+    client = RecordingClient(search_payloads=[])
+    index = _index(client, StubEmbedder(sparse_enabled=False), sparse_enabled=False)
+
+    assert index.search_chunks("rust", limit=5) == []
+
+    call = client.queries[0]
+    assert call["collection_name"] == "posts_chunks"
+    assert call["using"] == "dense"
+    assert call["score_threshold"] == 0.3
+    assert "prefetch" not in call
+
+
+def test_search_chunks_rejects_a_sparse_mismatch() -> None:
+    index = _index(RecordingClient(), StubEmbedder(sparse_enabled=False))
+
+    with pytest.raises(VectorStoreError, match="sparse"):
+        index.search_chunks("rust", limit=5)
+
+
+def test_search_chunks_wraps_query_failures() -> None:
+    index = _index(RecordingClient(fail_query=True), StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="failed to search post chunks"):
+        index.search_chunks("rust", limit=5)
+
+
+def test_get_post_chunks_sorts_by_chunk_index() -> None:
+    client = RecordingClient(
+        scroll_payloads=[
+            {
+                "post_id": "post-1",
+                "title": "T",
+                "heading": "",
+                "text": "third",
+                "chunk_index": 2,
+            },
+            {
+                "post_id": "post-1",
+                "title": "T",
+                "heading": "",
+                "text": "first",
+                "chunk_index": 0,
+            },
+            {
+                "post_id": "post-1",
+                "title": "T",
+                "heading": "",
+                "text": "second",
+                "chunk_index": 1,
+            },
+        ]
+    )
+    index = _index(client, StubEmbedder())
+
+    hits = index.get_post_chunks("post-1")
+
+    assert [hit.text for hit in hits] == ["first", "second", "third"]
+    call = client.scrolls[0]
+    assert call["collection_name"] == "posts_chunks"
+    assert call["scroll_filter"].must[0].match.value == "post-1"
+
+
+def test_get_post_chunks_wraps_scroll_failures() -> None:
+    index = _index(RecordingClient(fail_scroll=True), StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="failed to fetch chunks for post"):
+        index.get_post_chunks("post-1")
