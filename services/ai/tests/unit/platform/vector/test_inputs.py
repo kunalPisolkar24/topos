@@ -7,13 +7,16 @@ from app.platform.vector.inputs import PostIndexInput
 
 
 def test_defaults_and_trimming() -> None:
+    before = datetime.now(UTC)
     post = PostIndexInput(post_id=" post-1 ", title=" a title ", body="a body")
+    after = datetime.now(UTC)
 
     assert post.post_id == "post-1"
     assert post.title == "a title"
     assert post.summary == ""
     assert post.tags == ()
-    assert post.created_at is None
+    assert post.created_at is not None
+    assert before <= post.created_at <= after
 
 
 @pytest.mark.parametrize("post_id", ["", "   "])

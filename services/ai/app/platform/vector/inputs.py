@@ -68,5 +68,10 @@ class PostIndexInput:
         object.__setattr__(self, "post_id", _required_text(self.post_id, "post_id"))
         object.__setattr__(self, "title", _required_text(self.title, "title"))
         object.__setattr__(self, "tags", _normalized_tags(self.tags))
-        if self.created_at is not None:
-            object.__setattr__(self, "created_at", _as_utc(self.created_at))
+        object.__setattr__(
+            self,
+            "created_at",
+            _as_utc(self.created_at)
+            if self.created_at is not None
+            else datetime.now(UTC),
+        )

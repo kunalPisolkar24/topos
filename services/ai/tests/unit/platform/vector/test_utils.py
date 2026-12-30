@@ -68,11 +68,12 @@ def test_to_payload_includes_created_at_when_present() -> None:
     }
 
 
-def test_to_payload_omits_created_at_when_absent() -> None:
-    assert to_payload(_post(created_at=None)) == {
-        "post_id": "post-1",
-        "tags": ["rust", "python"],
-    }
+def test_to_payload_stamps_created_at_when_absent() -> None:
+    payload = to_payload(_post(created_at=None))
+
+    assert payload["post_id"] == "post-1"
+    assert payload["tags"] == ["rust", "python"]
+    assert "created_at" in payload
 
 
 def test_store_errors_wraps_other_exceptions() -> None:

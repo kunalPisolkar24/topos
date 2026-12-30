@@ -565,6 +565,22 @@ def test_feed_candidates_filters_seen_and_recency() -> None:
     assert all(candidate.score == pytest.approx(1.0) for candidate in candidates)
 
 
+def test_feed_candidates_includes_posts_indexed_without_created_at() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+    index.ensure_collection()
+    index.index_post(_post(post_id="post-no-date", created_at=None))
+
+    candidates = index.feed_candidates(
+        [0.25] * 384,
+        exclude_post_ids=(),
+        created_after=datetime(2026, 1, 1, tzinfo=UTC),
+        limit=10,
+    )
+
+    assert [candidate.post_id for candidate in candidates] == ["post-no-date"]
+
+
 def test_feed_candidates_wraps_query_failures() -> None:
     index = _index(RecordingClient(fail_query=True), StubEmbedder())
 
