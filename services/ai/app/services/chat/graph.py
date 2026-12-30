@@ -537,6 +537,8 @@ def build_chat_graph(
         thin = 0 < len(state["posts"]) <= state["top_k"] // 2
         if dependencies.judge_enabled and thin:
             return "judge_relevance"
+        if state["posts"]:
+            return "answer"
         return "tool_loop"
 
     def route_after_judge(state: ChatState) -> str:
@@ -560,6 +562,7 @@ def build_chat_graph(
             "rewrite_query": "rewrite_query",
             "judge_relevance": "judge_relevance",
             "tool_loop": "tool_loop",
+            "answer": "answer",
         },
     )
     builder.add_conditional_edges(

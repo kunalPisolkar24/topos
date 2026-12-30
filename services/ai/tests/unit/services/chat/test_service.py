@@ -170,6 +170,7 @@ def _service(
     max_history_turns: int = 10,
     max_context_chars: int = 12000,
     deadline_seconds: float = 120.0,
+    judge_enabled: bool = True,
 ) -> ChatServiceImpl:
     return ChatServiceImpl(
         ChatDependencies(
@@ -180,7 +181,7 @@ def _service(
             max_history_turns=max_history_turns,
             max_history_chars=12000,
             max_context_chars=max_context_chars,
-            judge_enabled=True,
+            judge_enabled=judge_enabled,
             deadline_seconds=deadline_seconds,
         )
     )
@@ -205,7 +206,7 @@ def test_direct_answer_streams_and_cites_without_rewrite_or_judge() -> None:
     assert result.content == "Rust is a language [1]."
     assert result.cited_post_ids == ["post-1"]
     assert llm.complete_calls == []
-    assert len(llm.tool_calls) == 1
+    assert llm.tool_calls == []
 
 
 def test_stream_answer_yields_deltas_then_done_with_citations() -> None:
@@ -410,8 +411,13 @@ def test_judge_garbage_verdict_fails_open() -> None:
 def test_tool_loop_is_capped() -> None:
     llm = FakeLLM()
     index = FakePostIndex()
-    index.chunk_results["What is rust?"] = _three_posts()
+    index.chunk_results["What is rust?"] = [
+        _hit("post-1", "Rust Guide", "Rust is a systems language.")
+    ]
     index.chunk_results["rust"] = [_hit("post-9", "More", "More rust text.")]
+    llm.complete_replies[JUDGE_RELEVANCE_PROMPT] = [
+        '{"relevant": false, "evidence_post_index": null}'
+    ]
     request = ToolRequest(id="t", name="search_posts", arguments={"query": "rust"})
     llm.tool_replies = [ToolReply(text="", tool_requests=(request,))] * 5
     service = _service(llm, index)
@@ -422,24 +428,55 @@ def test_tool_loop_is_capped() -> None:
     assert result.cited_post_ids == ["post-1"]
 
 
+def test_thin_retrieval_with_judge_disabled_skips_tools() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = [_hit("post-1", "Rust", "Rust text.")]
+    service = _service(llm, index, judge_enabled=False)
+
+    result = service.answer(_input())
+
+    assert result.cited_post_ids == ["post-1"]
+    assert llm.complete_calls == []
+    assert llm.tool_calls == []
+
+
 def test_unknown_tool_returns_error_result_and_continues() -> None:
     llm = FakeLLM()
     index = FakePostIndex()
-    index.chunk_results["What is rust?"] = _three_posts()
+    index.chunk_results["What is rust?"] = [_hit("post-1", "Rust", "Weak text.")]
+    index.chunk_results["rust deep"] = [
+        _hit("post-1", "Rust", "Deep excerpt about ownership.")
+    ]
+    llm.complete_replies[JUDGE_RELEVANCE_PROMPT] = [
+        '{"relevant": false, "evidence_post_index": null}'
+    ]
     llm.tool_replies = [
         ToolReply(
             text="",
             tool_requests=(ToolRequest(id="t1", name="nope", arguments={}),),
         ),
+        ToolReply(
+            text="",
+            tool_requests=(
+                ToolRequest(
+                    id="t2",
+                    name="search_posts",
+                    arguments={"query": "rust deep"},
+                ),
+            ),
+        ),
         ToolReply(text="enough"),
     ]
+    llm.stream_deltas = ["Deep [1]."]
     service = _service(llm, index)
 
     result = service.answer(_input())
 
+    assert result.content == "Deep [1]."
     assert result.cited_post_ids == ["post-1"]
-    tool_messages = llm.tool_calls[1][1]
-    assert "unknown tool" in tool_messages[-1].text
+    assert len(llm.tool_calls) == 3
+    assert any("unknown tool" in message.text for message in llm.tool_calls[1][1])
 
 
 def test_reranker_reorders_posts_and_citations_follow() -> None:
