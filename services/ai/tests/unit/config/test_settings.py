@@ -83,7 +83,6 @@ def test_undeclared_plane_keys_ride_and_drop() -> None:
         ("PROD", "prod"),
         (" prod ", "prod"),
         ("dev", "dev"),
-        ("production", "dev"),
         ("", "dev"),
     ],
 )
@@ -92,6 +91,16 @@ def test_deployment_flick_is_fail_closed(
 ) -> None:
     monkeypatch.setenv("ENV_TYPE", raw)
     assert deployment_flick() == expected
+
+
+@pytest.mark.parametrize("raw", ["production", "staging", "prd"])
+def test_deployment_flick_rejects_unknown_values(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("ENV_TYPE", raw)
+
+    with pytest.raises(ValueError, match="ENV_TYPE"):
+        deployment_flick()
 
 
 def test_an_endpoint_without_a_license_key_fails_the_boot() -> None:

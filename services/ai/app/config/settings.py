@@ -58,9 +58,12 @@ from .types import DeploymentEnvironment, EmbeddingMode
 
 
 def deployment_flick() -> DeploymentEnvironment:
-    if os.environ.get("ENV_TYPE", "").strip().lower() == "prod":
+    raw = os.environ.get("ENV_TYPE", "").strip().lower()
+    if raw in ("", "dev"):
+        return DeploymentEnvironment.DEV
+    if raw == "prod":
         return DeploymentEnvironment.PROD
-    return DeploymentEnvironment.DEV
+    raise ValueError(f"ENV_TYPE must be 'dev' or 'prod', got {raw!r}")
 
 
 class Settings(BaseModel):
