@@ -11,6 +11,7 @@ from app.models.post_index_events.post_index_events import (
     PostIndexEventStatus,
 )
 from app.platform.embedding.errors import EmbeddingError
+from app.platform.postgres.errors import PostgresError
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
 from app.platform.vector.interfaces import PostIndex
@@ -61,6 +62,8 @@ class _FakeRepository:
         self.cleanup_calls: list[tuple[int, datetime]] = []
         self.fail_next_reclaim = False
         self.complete_override: bool | None = None
+        self.fail_error: Exception | None = None
+        self.complete_error: Exception | None = None
 
     def create(
         self,
@@ -128,6 +131,8 @@ class _FakeRepository:
         event_id: str,
         claim_token: UUID,
     ) -> bool:
+        if self.complete_error is not None:
+            raise self.complete_error
         if self.complete_override is not None:
             return self.complete_override
         record = self.records[(consumer, event_id)]
@@ -148,6 +153,8 @@ class _FakeRepository:
         claim_token: UUID,
         error: str,
     ) -> bool:
+        if self.fail_error is not None:
+            raise self.fail_error
         record = self.records[(consumer, event_id)]
         if record.claim_token != claim_token:
             return False
@@ -345,6 +352,29 @@ def test_index_post_marks_a_failed_attempt_and_reclaims_it_on_retry() -> None:
     retried = repository.get("posts-indexer", "evt-1")
     assert retried is not None
     assert retried.attempts == 2
+
+
+def test_index_post_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
+    repository = _FakeRepository()
+    repository.fail_error = PostgresError("db down")
+    post_index = _FakePostIndex()
+    post_index.index_error = EmbeddingError("embed boom")
+    service = _service(repository, post_index)
+
+    with pytest.raises(EmbeddingError, match="embed boom"):
+        service.index_post("evt-1", _post())
+
+
+def test_index_post_succeeds_when_completion_bookkeeping_fails() -> None:
+    repository = _FakeRepository()
+    repository.complete_error = PostgresError("db down")
+    post_index = _FakePostIndex()
+    service = _service(repository, post_index)
+
+    outcome = service.index_post("evt-1", _post())
+
+    assert outcome is PostIndexOutcome.INDEXED
+    assert len(post_index.indexed) == 1
 
 
 def test_index_post_reports_in_progress_when_completion_is_superseded() -> None:

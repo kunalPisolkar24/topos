@@ -1,11 +1,14 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+import structlog
+
 from ...models.post_index_events.post_index_events import (
     PostIndexEventOperation,
     PostIndexEventStatus,
 )
 from ...platform.embedding.errors import EmbeddingError
+from ...platform.postgres.errors import PostgresError
 from ...platform.vector.errors import VectorStoreError
 from ...platform.vector.inputs import PostIndexInput
 from .constants import (
@@ -16,6 +19,8 @@ from .constants import (
     MIN_RETENTION_DAYS,
 )
 from .inputs import PostIndexEventDependencies, PostIndexOutcome
+
+logger = structlog.get_logger(__name__)
 
 
 def _truncate_error(error: str) -> str:
@@ -35,12 +40,9 @@ class PostIndexEventServiceImpl:
         try:
             self._post_index.index_post(post)
         except (EmbeddingError, VectorStoreError) as exc:
-            self._events.fail(CONSUMER, event_id, claim, _truncate_error(str(exc)))
+            self._mark_failed(event_id, claim, str(exc))
             raise
-        outcome = PostIndexOutcome.INDEXED
-        if not self._events.complete(CONSUMER, event_id, claim):
-            outcome = PostIndexOutcome.IN_PROGRESS
-        return outcome
+        return self._outcome_after(event_id, claim)
 
     def delete_post(self, event_id: str, post_id: str) -> PostIndexOutcome:
         claim = self._claim(event_id, post_id, PostIndexEventOperation.DELETE)
@@ -49,12 +51,31 @@ class PostIndexEventServiceImpl:
         try:
             self._post_index.delete_post(post_id)
         except VectorStoreError as exc:
-            self._events.fail(CONSUMER, event_id, claim, _truncate_error(str(exc)))
+            self._mark_failed(event_id, claim, str(exc))
             raise
-        outcome = PostIndexOutcome.INDEXED
-        if not self._events.complete(CONSUMER, event_id, claim):
-            outcome = PostIndexOutcome.IN_PROGRESS
-        return outcome
+        return self._outcome_after(event_id, claim)
+
+    def _mark_failed(self, event_id: str, claim: UUID, error: str) -> None:
+        try:
+            self._events.fail(CONSUMER, event_id, claim, _truncate_error(error))
+        except PostgresError as exc:
+            logger.warning(
+                "post index event fail bookkeeping failed",
+                event_id=event_id,
+                error=str(exc),
+            )
+
+    def _outcome_after(self, event_id: str, claim: UUID) -> PostIndexOutcome:
+        try:
+            completed = self._events.complete(CONSUMER, event_id, claim)
+        except PostgresError as exc:
+            logger.warning(
+                "post index event completion bookkeeping failed",
+                event_id=event_id,
+                error=str(exc),
+            )
+            return PostIndexOutcome.INDEXED
+        return PostIndexOutcome.INDEXED if completed else PostIndexOutcome.IN_PROGRESS
 
     def cleanup(self, batch_limit: int, retention_days: int) -> int:
         if batch_limit < 1 or batch_limit > MAX_CLEANUP_BATCH:

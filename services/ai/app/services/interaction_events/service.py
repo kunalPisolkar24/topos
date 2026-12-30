@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+import structlog
+
 from ...models.interaction_events.interaction_events import InteractionEventStatus
 from ...models.users.users import InteractionKind
 from ...platform.postgres.errors import PostgresError
@@ -13,6 +15,8 @@ from .constants import (
     MIN_RETENTION_DAYS,
 )
 from .inputs import InteractionEventDependencies, InteractionOutcome
+
+logger = structlog.get_logger(__name__)
 
 
 def _truncate_error(error: str) -> str:
@@ -34,12 +38,33 @@ class InteractionEventServiceImpl:
         try:
             self._recorder.record(user_id, post_id, kind)
         except (PostgresError, VectorStoreError) as exc:
-            self._events.fail(CONSUMER, event_id, claim, _truncate_error(str(exc)))
+            self._mark_failed(event_id, claim, str(exc))
             raise
-        outcome = InteractionOutcome.RECORDED
-        if not self._events.complete(CONSUMER, event_id, claim):
-            outcome = InteractionOutcome.IN_PROGRESS
-        return outcome
+        return self._outcome_after(event_id, claim)
+
+    def _mark_failed(self, event_id: str, claim: UUID, error: str) -> None:
+        try:
+            self._events.fail(CONSUMER, event_id, claim, _truncate_error(error))
+        except PostgresError as exc:
+            logger.warning(
+                "interaction event fail bookkeeping failed",
+                event_id=event_id,
+                error=str(exc),
+            )
+
+    def _outcome_after(self, event_id: str, claim: UUID) -> InteractionOutcome:
+        try:
+            completed = self._events.complete(CONSUMER, event_id, claim)
+        except PostgresError as exc:
+            logger.warning(
+                "interaction event completion bookkeeping failed",
+                event_id=event_id,
+                error=str(exc),
+            )
+            return InteractionOutcome.RECORDED
+        return (
+            InteractionOutcome.RECORDED if completed else InteractionOutcome.IN_PROGRESS
+        )
 
     def cleanup(self, batch_limit: int, retention_days: int) -> int:
         if batch_limit < 1 or batch_limit > MAX_CLEANUP_BATCH:

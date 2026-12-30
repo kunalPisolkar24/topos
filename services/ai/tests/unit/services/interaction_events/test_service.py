@@ -61,6 +61,8 @@ class _FakeRepository:
         self.cleanup_calls: list[tuple[int, datetime]] = []
         self.fail_next_reclaim = False
         self.complete_override: bool | None = None
+        self.fail_error: Exception | None = None
+        self.complete_error: Exception | None = None
 
     def create(
         self,
@@ -130,6 +132,8 @@ class _FakeRepository:
         event_id: str,
         claim_token: UUID,
     ) -> bool:
+        if self.complete_error is not None:
+            raise self.complete_error
         if self.complete_override is not None:
             return self.complete_override
         record = self.records[(consumer, event_id)]
@@ -150,6 +154,8 @@ class _FakeRepository:
         claim_token: UUID,
         error: str,
     ) -> bool:
+        if self.fail_error is not None:
+            raise self.fail_error
         record = self.records[(consumer, event_id)]
         if record.claim_token != claim_token:
             return False
@@ -327,6 +333,29 @@ def test_record_interaction_marks_a_failed_attempt_and_reclaims_it_on_retry() ->
     retried = repository.get("user-interactions", "evt-1")
     assert retried is not None
     assert retried.attempts == 2
+
+
+def test_record_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
+    repository = _FakeRepository()
+    repository.fail_error = PostgresError("db down")
+    recorder = _FakeRecorder()
+    recorder.error = VectorStoreError("qdrant boom")
+    service = _service(repository, recorder)
+
+    with pytest.raises(VectorStoreError, match="qdrant boom"):
+        _record(service)
+
+
+def test_record_succeeds_when_completion_bookkeeping_fails() -> None:
+    repository = _FakeRepository()
+    repository.complete_error = PostgresError("db down")
+    recorder = _FakeRecorder()
+    service = _service(repository, recorder)
+
+    outcome = _record(service)
+
+    assert outcome is InteractionOutcome.RECORDED
+    assert len(recorder.recorded) == 1
 
 
 def test_record_interaction_reports_in_progress_when_completion_is_superseded() -> None:
