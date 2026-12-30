@@ -174,7 +174,10 @@ class QdrantPostIndex:
         embedded_chunks: list[EmbeddedText] = []
         if chunks:
             embedded_chunks = self._embedder.embed_documents(
-                [_chunk_embedding_text(post.title, chunk) for chunk in chunks]
+                [
+                    _chunk_embedding_text(post.title, chunk)[: self._max_chars]
+                    for chunk in chunks
+                ]
             )
             if len(embedded_chunks) != len(chunks):
                 raise VectorStoreError(

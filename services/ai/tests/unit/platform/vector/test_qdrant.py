@@ -246,7 +246,8 @@ def test_index_post_caps_the_embedding_text() -> None:
 
     index.index_post(_post())
 
-    assert len(embedder.texts[0]) == 10
+    assert embedder.texts
+    assert all(len(text) == 10 for text in embedder.texts)
 
 
 def test_index_post_is_idempotent() -> None:
