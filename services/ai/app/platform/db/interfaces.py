@@ -4,7 +4,7 @@ from typing import Protocol
 from psycopg import Connection
 
 
-class Postgres(Protocol):
+class Db(Protocol):
     def ping(self) -> None: ...
 
     def connection(self) -> AbstractContextManager[Connection]: ...

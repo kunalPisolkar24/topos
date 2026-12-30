@@ -10,6 +10,9 @@ from qdrant_client import QdrantClient
 from ..config.factories.aws_client_factory import AWSClientFactory
 from ..config.settings import Settings
 from ..config.types import EmbeddingMode
+from ..platform.db.adapters.psycopg import PsycopgDb
+from ..platform.db.errors import DbError
+from ..platform.db.interfaces import Db
 from ..platform.embedding.adapters.fastembed import FastEmbedAdapter
 from ..platform.embedding.adapters.inference import InferenceAdapter
 from ..platform.embedding.interfaces import EmbeddingProvider
@@ -18,17 +21,14 @@ from ..platform.embedding.strategies.inference import InferenceStrategy
 from ..platform.llm.adapters.bedrock import BedrockAdapter
 from ..platform.llm.interfaces import LLMProvider
 from ..platform.llm.strategies.bedrock import BedrockStrategy
-from ..platform.postgres.adapters.psycopg import PsycopgPostgres
-from ..platform.postgres.errors import PostgresError
-from ..platform.postgres.interfaces import Postgres
 from ..platform.rerank.adapters.fastembed import FastEmbedRerankAdapter
 from ..platform.rerank.interfaces import Reranker
 from ..platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
-from ..repository.interaction_events.postgres import PostgresInteractionEventRepository
-from ..repository.post_index_events.postgres import PostgresPostIndexEventRepository
-from ..repository.user_taste.postgres import PostgresUserTasteRepository
+from ..repository.interaction_events.db import DbInteractionEventRepository
+from ..repository.post_index_events.db import DbPostIndexEventRepository
+from ..repository.user_taste.db import DbUserTasteRepository
 from ..services.chat.inputs import ChatDependencies
 from ..services.chat.interfaces import ChatService
 from ..services.chat.service import ChatServiceImpl
@@ -44,8 +44,8 @@ from ..services.post_index_events.service import PostIndexEventServiceImpl
 from ..services.user_taste.inputs import UserTasteDependencies
 from ..services.user_taste.service import UserTasteRecorder
 
-_POSTGRES_CONNECT_BUDGET_SECONDS = 15.0
-_POSTGRES_CONNECT_RETRY_SECONDS = 1.0
+_DB_CONNECT_BUDGET_SECONDS = 15.0
+_DB_CONNECT_RETRY_SECONDS = 1.0
 
 
 def build_llm(settings: Settings) -> LLMProvider:
@@ -77,40 +77,40 @@ def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
     )
 
 
-def build_postgres(settings: Settings) -> Postgres:
+def build_db(settings: Settings) -> Db:
     pool: ConnectionPool[Connection] = ConnectionPool(
         settings.database_url,
-        min_size=settings.postgres_min_idle_conns,
-        max_size=settings.postgres_max_conns,
-        timeout=settings.postgres_connect_timeout_seconds,
-        max_idle=settings.postgres_max_idle_seconds,
-        max_lifetime=settings.postgres_max_lifetime_seconds,
+        min_size=settings.db_min_idle_conns,
+        max_size=settings.db_max_conns,
+        timeout=settings.db_connect_timeout_seconds,
+        max_idle=settings.db_max_idle_seconds,
+        max_lifetime=settings.db_max_lifetime_seconds,
         kwargs={
             "prepare_threshold": None,
-            "connect_timeout": settings.postgres_connect_timeout_seconds,
+            "connect_timeout": settings.db_connect_timeout_seconds,
         },
         open=True,
     )
-    postgres = PsycopgPostgres(pool)
-    deadline = time.monotonic() + _POSTGRES_CONNECT_BUDGET_SECONDS
+    db = PsycopgDb(pool)
+    deadline = time.monotonic() + _DB_CONNECT_BUDGET_SECONDS
     while True:
         try:
-            postgres.ping()
-            return postgres
-        except PostgresError as exc:
+            db.ping()
+            return db
+        except DbError as exc:
             if time.monotonic() >= deadline:
-                with suppress(PostgresError):
-                    postgres.close()
-                raise PostgresError(f"connect postgres: {exc}") from exc
-            time.sleep(_POSTGRES_CONNECT_RETRY_SECONDS)
+                with suppress(DbError):
+                    db.close()
+                raise DbError(f"connect db: {exc}") from exc
+            time.sleep(_DB_CONNECT_RETRY_SECONDS)
 
 
 def build_post_index_event_service(
-    postgres: Postgres, post_index: PostIndex, settings: Settings
+    db: Db, post_index: PostIndex, settings: Settings
 ) -> PostIndexEventService:
     return PostIndexEventServiceImpl(
         PostIndexEventDependencies(
-            events=PostgresPostIndexEventRepository(postgres),
+            events=DbPostIndexEventRepository(db),
             post_index=post_index,
             lease=timedelta(seconds=settings.post_index_claim_lease_seconds),
         )
@@ -118,10 +118,10 @@ def build_post_index_event_service(
 
 
 def build_interaction_event_service(
-    postgres: Postgres, post_index: PostIndex, settings: Settings
+    db: Db, post_index: PostIndex, settings: Settings
 ) -> InteractionEventService:
-    profiles = PostgresUserTasteRepository(
-        postgres,
+    profiles = DbUserTasteRepository(
+        db,
         embedding_model=settings.embedding_model,
         tag_weight_cap=settings.profile_tag_weight_cap,
         max_tags=settings.profile_max_tags,
@@ -138,7 +138,7 @@ def build_interaction_event_service(
     )
     return InteractionEventServiceImpl(
         InteractionEventDependencies(
-            events=PostgresInteractionEventRepository(postgres),
+            events=DbInteractionEventRepository(db),
             recorder=recorder,
             lease=timedelta(seconds=settings.interaction_claim_lease_seconds),
         )
@@ -146,10 +146,10 @@ def build_interaction_event_service(
 
 
 def build_feed_service(
-    postgres: Postgres, post_index: PostIndex, settings: Settings
+    db: Db, post_index: PostIndex, settings: Settings
 ) -> FeedService:
-    profiles = PostgresUserTasteRepository(
-        postgres,
+    profiles = DbUserTasteRepository(
+        db,
         embedding_model=settings.embedding_model,
         tag_weight_cap=settings.profile_tag_weight_cap,
         max_tags=settings.profile_max_tags,

@@ -20,6 +20,11 @@ from .constants import (
     DEFAULT_CHAT_MAX_HISTORY_TURNS,
     DEFAULT_CHAT_RERANK_ENABLED,
     DEFAULT_CHAT_TOP_K,
+    DEFAULT_DB_CONNECT_TIMEOUT_SECONDS,
+    DEFAULT_DB_MAX_CONNS,
+    DEFAULT_DB_MAX_IDLE_SECONDS,
+    DEFAULT_DB_MAX_LIFETIME_SECONDS,
+    DEFAULT_DB_MIN_IDLE_CONNS,
     DEFAULT_EMBEDDING_CACHE_DIR,
     DEFAULT_EMBEDDING_MAX_CHARS,
     DEFAULT_EMBEDDING_MODEL,
@@ -31,11 +36,6 @@ from .constants import (
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
     DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS,
-    DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS,
-    DEFAULT_POSTGRES_MAX_CONNS,
-    DEFAULT_POSTGRES_MAX_IDLE_SECONDS,
-    DEFAULT_POSTGRES_MAX_LIFETIME_SECONDS,
-    DEFAULT_POSTGRES_MIN_IDLE_CONNS,
     DEFAULT_PROFILE_LIKE_WEIGHT,
     DEFAULT_PROFILE_MAX_TAGS,
     DEFAULT_PROFILE_SAVE_WEIGHT,
@@ -54,11 +54,11 @@ from .constants import (
 from .planes.interfaces import Source
 from .types import EmbeddingMode
 from .utils.validators import (
+    db_url,
     http_url,
     log_level,
     lowered_trimmed,
     optional_http_url,
-    postgres_url,
     sample_ratio,
     trimmed_optional,
     trimmed_required,
@@ -113,16 +113,12 @@ class Settings(BaseModel):
     chat_judge_enabled: bool = DEFAULT_CHAT_JUDGE_ENABLED
 
     database_url: str = Field(min_length=1)
-    postgres_max_conns: int = Field(default=DEFAULT_POSTGRES_MAX_CONNS, ge=1)
-    postgres_min_idle_conns: int = Field(default=DEFAULT_POSTGRES_MIN_IDLE_CONNS, ge=0)
-    postgres_max_idle_seconds: int = Field(
-        default=DEFAULT_POSTGRES_MAX_IDLE_SECONDS, gt=0
-    )
-    postgres_max_lifetime_seconds: int = Field(
-        default=DEFAULT_POSTGRES_MAX_LIFETIME_SECONDS, gt=0
-    )
-    postgres_connect_timeout_seconds: int = Field(
-        default=DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS, gt=0
+    db_max_conns: int = Field(default=DEFAULT_DB_MAX_CONNS, ge=1)
+    db_min_idle_conns: int = Field(default=DEFAULT_DB_MIN_IDLE_CONNS, ge=0)
+    db_max_idle_seconds: int = Field(default=DEFAULT_DB_MAX_IDLE_SECONDS, gt=0)
+    db_max_lifetime_seconds: int = Field(default=DEFAULT_DB_MAX_LIFETIME_SECONDS, gt=0)
+    db_connect_timeout_seconds: int = Field(
+        default=DEFAULT_DB_CONNECT_TIMEOUT_SECONDS, gt=0
     )
     post_index_claim_lease_seconds: int = Field(
         default=DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS, gt=0
@@ -160,15 +156,13 @@ class Settings(BaseModel):
 
     @field_validator("database_url", mode="before")
     @classmethod
-    def _postgres_database_url(cls, value: object) -> str:
-        return postgres_url(value)
+    def _database_url(cls, value: object) -> str:
+        return db_url(value)
 
     @model_validator(mode="after")
-    def _gate_postgres_pool(self) -> "Settings":
-        if self.postgres_min_idle_conns > self.postgres_max_conns:
-            raise ValueError(
-                "POSTGRES_MIN_IDLE_CONNS must not exceed POSTGRES_MAX_CONNS"
-            )
+    def _gate_db_pool(self) -> "Settings":
+        if self.db_min_idle_conns > self.db_max_conns:
+            raise ValueError("DB_MIN_IDLE_CONNS must not exceed DB_MAX_CONNS")
         return self
 
     @model_validator(mode="after")

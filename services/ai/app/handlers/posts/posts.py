@@ -6,8 +6,8 @@ from ...models.posts.posts import (
     SearchRequest,
     SearchResponse,
 )
+from ...platform.db.errors import DbError
 from ...platform.embedding.errors import EmbeddingError
-from ...platform.postgres.errors import PostgresError
 from ...platform.vector.errors import VectorStoreError
 from ...platform.vector.inputs import PostIndexInput
 from ...services.post_index_events.inputs import PostIndexOutcome
@@ -56,7 +56,7 @@ def index_post(
         raise embedding_failed() from exc
     except VectorStoreError as exc:
         raise store_unavailable() from exc
-    except PostgresError as exc:
+    except DbError as exc:
         raise idempotency_store_unavailable() from exc
     except ValueError as exc:
         raise invalid_input(exc) from exc
@@ -75,7 +75,7 @@ def delete_post(
         outcome = post_index_event_provider(http_request).delete_post(event_id, post_id)
     except VectorStoreError as exc:
         raise store_unavailable() from exc
-    except PostgresError as exc:
+    except DbError as exc:
         raise idempotency_store_unavailable() from exc
     except ValueError as exc:
         raise invalid_input(exc) from exc

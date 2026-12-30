@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from ...models.post_index_events.post_index_events import (
@@ -7,17 +6,14 @@ from ...models.post_index_events.post_index_events import (
     PostIndexEventOperation,
     PostIndexEventStatus,
 )
-from ...platform.postgres.errors import PostgresError, postgres_errors
-from ...platform.postgres.interfaces import Postgres
+from ...platform.db.errors import db_errors
+from ...platform.db.interfaces import Db
+from ...platform.db.utils.row import changed, require_row
 
 
-def _changed(row: tuple[Any, ...] | None) -> bool:
-    return bool(row[0]) if row is not None else False
-
-
-class PostgresPostIndexEventRepository:
-    def __init__(self, postgres: Postgres) -> None:
-        self._postgres = postgres
+class DbPostIndexEventRepository:
+    def __init__(self, db: Db) -> None:
+        self._db = db
 
     def create(
         self,
@@ -28,19 +24,19 @@ class PostgresPostIndexEventRepository:
         claim_token: UUID,
     ) -> bool:
         with (
-            postgres_errors("create post index event"),
-            self._postgres.connection() as conn,
+            db_errors("create post index event"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT post_index_events_create(%s, %s, %s, %s, %s)",
                 (consumer, event_id, post_id, operation.value, claim_token),
             ).fetchone()
-        return _changed(row)
+        return changed(row)
 
     def get(self, consumer: str, event_id: str) -> PostIndexEvent | None:
         with (
-            postgres_errors("get post index event"),
-            self._postgres.connection() as conn,
+            db_errors("get post index event"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT * FROM post_index_events_get(%s, %s)",
@@ -71,14 +67,14 @@ class PostgresPostIndexEventRepository:
         new_token: UUID,
     ) -> bool:
         with (
-            postgres_errors("reclaim post index event"),
-            self._postgres.connection() as conn,
+            db_errors("reclaim post index event"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT post_index_events_reclaim(%s, %s, %s, %s)",
                 (consumer, event_id, expected_token, new_token),
             ).fetchone()
-        return _changed(row)
+        return changed(row)
 
     def complete(
         self,
@@ -87,14 +83,14 @@ class PostgresPostIndexEventRepository:
         claim_token: UUID,
     ) -> bool:
         with (
-            postgres_errors("complete post index event"),
-            self._postgres.connection() as conn,
+            db_errors("complete post index event"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT post_index_events_complete(%s, %s, %s)",
                 (consumer, event_id, claim_token),
             ).fetchone()
-        return _changed(row)
+        return changed(row)
 
     def fail(
         self,
@@ -104,26 +100,27 @@ class PostgresPostIndexEventRepository:
         error: str,
     ) -> bool:
         with (
-            postgres_errors("fail post index event"),
-            self._postgres.connection() as conn,
+            db_errors("fail post index event"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT post_index_events_fail(%s, %s, %s, %s)",
                 (consumer, event_id, claim_token, error),
             ).fetchone()
-        return _changed(row)
+        return changed(row)
 
     def cleanup(self, batch_limit: int, cutoff: datetime) -> int:
         deleted: int
         with (
-            postgres_errors("cleanup post index events"),
-            self._postgres.connection() as conn,
+            db_errors("cleanup post index events"),
+            self._db.connection() as conn,
         ):
-            row = conn.execute(
-                "SELECT post_index_events_cleanup(%s, %s)",
-                (batch_limit, cutoff),
-            ).fetchone()
-            if row is None:
-                raise PostgresError("cleanup post index events: no row returned")
+            row = require_row(
+                conn.execute(
+                    "SELECT post_index_events_cleanup(%s, %s)",
+                    (batch_limit, cutoff),
+                ).fetchone(),
+                "cleanup post index events",
+            )
             deleted = int(row[0])
         return deleted

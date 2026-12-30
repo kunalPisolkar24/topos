@@ -10,10 +10,10 @@ from app.boot import wiring
 from app.config import load as config_loader
 from app.config.settings import Settings
 from app.config.types import DeploymentEnvironment
+from app.platform.db.interfaces import Db
 from app.platform.embedding.interfaces import EmbeddingProvider
 from app.platform.llm.interfaces import LLMProvider
 from app.platform.observability.null import NullObservability
-from app.platform.postgres.interfaces import Postgres
 from app.platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from app.platform.vector.inputs import FeedCandidate, IndexedPostVector
 from app.platform.vector.interfaces import PostIndex
@@ -46,7 +46,7 @@ class _SettingsFactory:
         )
 
 
-class _StubPostgres:
+class _StubDb:
     def ping(self) -> None:
         pass
 
@@ -93,7 +93,7 @@ class _StubPostIndex:
 @pytest.fixture(autouse=True)
 def _stub_vector_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(boot, "build_embedding_provider", lambda settings: object())
-    monkeypatch.setattr(boot, "build_postgres", lambda settings: _StubPostgres())
+    monkeypatch.setattr(boot, "build_db", lambda settings: _StubDb())
     monkeypatch.setattr(
         boot, "build_post_index", lambda settings, embedder: _StubPostIndex()
     )
@@ -141,7 +141,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
             assert app.state.settings is resolved
             assert app.state.observability is obs
             assert app.state.llm is not None
-            assert app.state.postgres is not None
+            assert app.state.db is not None
             assert app.state.post_index is not None
             assert app.state.interaction_events is not None
             assert app.state.feed is not None
@@ -157,9 +157,9 @@ def test_lifespan_shutdown_steps_do_not_mask_each_other(
 ) -> None:
     events: list[str] = []
 
-    class AngryPostgres(_StubPostgres):
+    class AngryDb(_StubDb):
         def close(self) -> None:
-            events.append("postgres")
+            events.append("db")
             raise RuntimeError("pg close broke")
 
     class RecordingPostIndex(_StubPostIndex):
@@ -169,7 +169,7 @@ def test_lifespan_shutdown_steps_do_not_mask_each_other(
     obs = SpyObservability()
     monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
-    monkeypatch.setattr(boot, "build_postgres", lambda settings: AngryPostgres())
+    monkeypatch.setattr(boot, "build_db", lambda settings: AngryDb())
     monkeypatch.setattr(
         boot,
         "build_post_index",
@@ -183,7 +183,7 @@ def test_lifespan_shutdown_steps_do_not_mask_each_other(
 
     asyncio.run(exercise())
 
-    assert events == ["postgres", "post_index"]
+    assert events == ["db", "post_index"]
     assert obs.shutdowns == 1
 
 
@@ -519,22 +519,22 @@ def test_build_interaction_event_service_wires_the_taste_recorder(
     captured: dict[str, Any] = {}
 
     class FakeProfilesRepository:
-        def __init__(self, postgres: object, **kwargs: object) -> None:
-            captured["profiles_postgres"] = postgres
+        def __init__(self, db: object, **kwargs: object) -> None:
+            captured["profiles_db"] = db
             captured["profiles_kwargs"] = kwargs
 
     class FakeRecorder:
         def __init__(self, dependencies: object) -> None:
             captured["recorder_dependencies"] = dependencies
 
-    monkeypatch.setattr(wiring, "PostgresUserTasteRepository", FakeProfilesRepository)
+    monkeypatch.setattr(wiring, "DbUserTasteRepository", FakeProfilesRepository)
     monkeypatch.setattr(wiring, "UserTasteRecorder", FakeRecorder)
 
     resolved = settings()
-    postgres = cast(Postgres, cast(object, _StubPostgres()))
+    db = cast(Db, cast(object, _StubDb()))
     post_index = cast(PostIndex, cast(object, _StubPostIndex()))
 
-    service = wiring.build_interaction_event_service(postgres, post_index, resolved)
+    service = wiring.build_interaction_event_service(db, post_index, resolved)
 
     assert service is not None
     assert captured["profiles_kwargs"] == {

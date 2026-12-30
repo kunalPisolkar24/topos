@@ -1,11 +1,11 @@
 import pytest
 
 from app.config.utils.validators import (
+    db_url,
     http_url,
     log_level,
     lowered_trimmed,
     optional_http_url,
-    postgres_url,
     sample_ratio,
     trimmed_optional,
     trimmed_required,
@@ -53,15 +53,13 @@ def test_optional_http_url_maps_blank_to_none() -> None:
         optional_http_url("localhost:4566", "AWS_ENDPOINT_URL")
 
 
-def test_postgres_url_requires_a_postgres_scheme() -> None:
-    assert postgres_url(" postgres://ai@localhost/db ") == "postgres://ai@localhost/db"
-    assert (
-        postgres_url("postgresql://ai@localhost/db") == "postgresql://ai@localhost/db"
-    )
+def test_db_url_requires_a_db_scheme() -> None:
+    assert db_url(" postgres://ai@localhost/db ") == "postgres://ai@localhost/db"
+    assert db_url("postgresql://ai@localhost/db") == "postgresql://ai@localhost/db"
     with pytest.raises(ValueError, match="DATABASE_URL is required"):
-        postgres_url("")
+        db_url("")
     with pytest.raises(ValueError, match="DATABASE_URL must be a postgres"):
-        postgres_url("mysql://ai@localhost/db")
+        db_url("mysql://ai@localhost/db")
 
 
 @pytest.mark.parametrize(

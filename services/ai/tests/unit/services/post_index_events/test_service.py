@@ -10,8 +10,8 @@ from app.models.post_index_events.post_index_events import (
     PostIndexEventOperation,
     PostIndexEventStatus,
 )
+from app.platform.db.errors import DbError
 from app.platform.embedding.errors import EmbeddingError
-from app.platform.postgres.errors import PostgresError
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import IndexedPostVector, PostIndexInput
 from app.platform.vector.interfaces import PostIndex
@@ -359,7 +359,7 @@ def test_index_post_marks_a_failed_attempt_and_reclaims_it_on_retry() -> None:
 
 def test_index_post_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
     repository = _FakeRepository()
-    repository.fail_error = PostgresError("db down")
+    repository.fail_error = DbError("db down")
     post_index = _FakePostIndex()
     post_index.index_error = EmbeddingError("embed boom")
     service = _service(repository, post_index)
@@ -370,7 +370,7 @@ def test_index_post_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
 
 def test_index_post_succeeds_when_completion_bookkeeping_fails() -> None:
     repository = _FakeRepository()
-    repository.complete_error = PostgresError("db down")
+    repository.complete_error = DbError("db down")
     post_index = _FakePostIndex()
     service = _service(repository, post_index)
 

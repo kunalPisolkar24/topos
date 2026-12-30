@@ -10,7 +10,7 @@ from app.models.interaction_events.interaction_events import (
     InteractionEventStatus,
 )
 from app.models.users.users import InteractionKind
-from app.platform.postgres.errors import PostgresError
+from app.platform.db.errors import DbError
 from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.services.interaction_events.inputs import (
     InteractionEventDependencies,
@@ -337,7 +337,7 @@ def test_record_interaction_marks_a_failed_attempt_and_reclaims_it_on_retry() ->
 
 def test_record_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
     repository = _FakeRepository()
-    repository.fail_error = PostgresError("db down")
+    repository.fail_error = DbError("db down")
     recorder = _FakeRecorder()
     recorder.error = VectorStoreError("qdrant boom")
     service = _service(repository, recorder)
@@ -348,7 +348,7 @@ def test_record_failure_surfaces_when_fail_bookkeeping_also_fails() -> None:
 
 def test_record_succeeds_when_completion_bookkeeping_fails() -> None:
     repository = _FakeRepository()
-    repository.complete_error = PostgresError("db down")
+    repository.complete_error = DbError("db down")
     recorder = _FakeRecorder()
     service = _service(repository, recorder)
 
@@ -420,13 +420,13 @@ def test_cleanup_deletes_rows_older_than_the_retention() -> None:
     assert before <= repository.cleanup_calls[0][1] <= after
 
 
-def test_record_interaction_marks_postgres_failures() -> None:
+def test_record_interaction_marks_db_failures() -> None:
     repository = _FakeRepository()
     recorder = _FakeRecorder()
-    recorder.error = PostgresError("boom")
+    recorder.error = DbError("boom")
     service = _service(repository, recorder)
 
-    with pytest.raises(PostgresError):
+    with pytest.raises(DbError):
         _record(service)
 
     event = repository.get("user-interactions", "evt-1")

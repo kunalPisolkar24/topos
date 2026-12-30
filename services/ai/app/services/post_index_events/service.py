@@ -7,10 +7,11 @@ from ...models.post_index_events.post_index_events import (
     PostIndexEventOperation,
     PostIndexEventStatus,
 )
+from ...platform.db.errors import DbError
 from ...platform.embedding.errors import EmbeddingError
-from ...platform.postgres.errors import PostgresError
 from ...platform.vector.errors import VectorStoreError
 from ...platform.vector.inputs import PostIndexInput
+from ..utils.errors import truncate_error
 from .constants import (
     CONSUMER,
     MAX_CLEANUP_BATCH,
@@ -21,10 +22,6 @@ from .constants import (
 from .inputs import PostIndexEventDependencies, PostIndexOutcome
 
 logger = structlog.get_logger(__name__)
-
-
-def _truncate_error(error: str) -> str:
-    return error[:MAX_LAST_ERROR_CHARS]
 
 
 class PostIndexEventServiceImpl:
@@ -57,8 +54,10 @@ class PostIndexEventServiceImpl:
 
     def _mark_failed(self, event_id: str, claim: UUID, error: str) -> None:
         try:
-            self._events.fail(CONSUMER, event_id, claim, _truncate_error(error))
-        except PostgresError as exc:
+            self._events.fail(
+                CONSUMER, event_id, claim, truncate_error(error, MAX_LAST_ERROR_CHARS)
+            )
+        except DbError as exc:
             logger.warning(
                 "post index event fail bookkeeping failed",
                 event_id=event_id,
@@ -68,7 +67,7 @@ class PostIndexEventServiceImpl:
     def _outcome_after(self, event_id: str, claim: UUID) -> PostIndexOutcome:
         try:
             completed = self._events.complete(CONSUMER, event_id, claim)
-        except PostgresError as exc:
+        except DbError as exc:
             logger.warning(
                 "post index event completion bookkeeping failed",
                 event_id=event_id,

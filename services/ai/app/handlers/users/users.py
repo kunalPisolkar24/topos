@@ -1,7 +1,7 @@
 from fastapi import Header, Query, Request
 
 from ...models.users.users import FeedResponse, InteractionRequest, RecommendMode
-from ...platform.postgres.errors import PostgresError
+from ...platform.db.errors import DbError
 from ...platform.vector.errors import PostNotIndexedError, VectorStoreError
 from ...services.interaction_events.inputs import InteractionOutcome
 from ..utils.provider import feed_provider, interaction_event_provider
@@ -48,7 +48,7 @@ def record_interaction(
         )
     except PostNotIndexedError as exc:
         raise post_not_indexed() from exc
-    except PostgresError as exc:
+    except DbError as exc:
         raise idempotency_store_unavailable() from exc
     except VectorStoreError as exc:
         raise store_unavailable() from exc
@@ -69,7 +69,7 @@ def recommend_feed(
     clean_user_id = _required_id(user_id, "user_id")
     try:
         page = feed_provider(http_request).recommend(clean_user_id, mode, cursor, limit)
-    except PostgresError as exc:
+    except DbError as exc:
         raise profile_store_unavailable() from exc
     except VectorStoreError as exc:
         raise store_unavailable() from exc

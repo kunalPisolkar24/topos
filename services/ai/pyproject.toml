@@ -45,18 +45,18 @@ addopts = ["--import-mode=importlib"]
 
 [tool.coverage.run]
 source = ["app"]
-omit = ["app/platform/postgres/adapters/sqlc/*"]
+omit = ["app/platform/db/adapters/sqlc/*"]
 
 [tool.coverage.report]
 fail_under = 95
 show_missing = true
 
 [tool.ruff]
-extend-exclude = ["app/platform/postgres/adapters/sqlc"]
+extend-exclude = ["app/platform/db/adapters/sqlc"]
 
 [tool.basedpyright]
 include = ["app", "tests"]
-exclude = ["**/platform/postgres/adapters/sqlc"]
+exclude = ["**/platform/db/adapters/sqlc"]
 reportAny = false
 reportExplicitAny = false
 reportUnannotatedClassAttribute = false

@@ -6,7 +6,7 @@ from uuid import UUID
 from qdrant_client import QdrantClient, models
 
 from ...embedding.interfaces import EmbeddedText, EmbeddingProvider
-from ..errors import VectorStoreError
+from ..errors import VectorStoreError, store_errors
 from ..inputs import (
     ChunkHit,
     FeedCandidate,
@@ -16,7 +16,6 @@ from ..inputs import (
 )
 from ..utils.chunk import split_post_chunks
 from ..utils.text import embedding_text
-from .utils.errors import store_errors
 from .utils.point import (
     CHUNK_PAYLOAD_FIELDS,
     DENSE_VECTOR,

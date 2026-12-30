@@ -7,8 +7,8 @@ from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from app.models.users.users import InteractionKind
+from app.platform.db.errors import DbError
 from app.platform.observability.null import NullObservability
-from app.platform.postgres.errors import PostgresError
 from app.services.interaction_events.inputs import InteractionOutcome
 
 _KEY = "unit-test-key-000001"
@@ -86,7 +86,7 @@ def test_cleanup_maps_service_errors() -> None:
         service.error = ValueError("batch_limit must be between 1 and 10000")
         invalid = client.post(_PATH, json={}, headers=_HEADERS)
 
-        service.error = PostgresError("boom")
+        service.error = DbError("boom")
         store = client.post(_PATH, json={}, headers=_HEADERS)
 
     assert invalid.status_code == 422

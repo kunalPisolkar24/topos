@@ -5,8 +5,9 @@ import structlog
 
 from ...models.interaction_events.interaction_events import InteractionEventStatus
 from ...models.users.users import InteractionKind
-from ...platform.postgres.errors import PostgresError
+from ...platform.db.errors import DbError
 from ...platform.vector.errors import VectorStoreError
+from ..utils.errors import truncate_error
 from .constants import (
     CONSUMER,
     MAX_CLEANUP_BATCH,
@@ -17,10 +18,6 @@ from .constants import (
 from .inputs import InteractionEventDependencies, InteractionOutcome
 
 logger = structlog.get_logger(__name__)
-
-
-def _truncate_error(error: str) -> str:
-    return error[:MAX_LAST_ERROR_CHARS]
 
 
 class InteractionEventServiceImpl:
@@ -37,15 +34,17 @@ class InteractionEventServiceImpl:
             return claim
         try:
             self._recorder.record(user_id, post_id, kind)
-        except (PostgresError, VectorStoreError) as exc:
+        except (DbError, VectorStoreError) as exc:
             self._mark_failed(event_id, claim, str(exc))
             raise
         return self._outcome_after(event_id, claim)
 
     def _mark_failed(self, event_id: str, claim: UUID, error: str) -> None:
         try:
-            self._events.fail(CONSUMER, event_id, claim, _truncate_error(error))
-        except PostgresError as exc:
+            self._events.fail(
+                CONSUMER, event_id, claim, truncate_error(error, MAX_LAST_ERROR_CHARS)
+            )
+        except DbError as exc:
             logger.warning(
                 "interaction event fail bookkeeping failed",
                 event_id=event_id,
@@ -55,7 +54,7 @@ class InteractionEventServiceImpl:
     def _outcome_after(self, event_id: str, claim: UUID) -> InteractionOutcome:
         try:
             completed = self._events.complete(CONSUMER, event_id, claim)
-        except PostgresError as exc:
+        except DbError as exc:
             logger.warning(
                 "interaction event completion bookkeeping failed",
                 event_id=event_id,

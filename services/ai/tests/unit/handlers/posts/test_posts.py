@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
+from app.platform.db.errors import DbError
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.observability.null import NullObservability
-from app.platform.postgres.errors import PostgresError
 from app.platform.vector.errors import VectorStoreError
 from app.platform.vector.inputs import PostIndexInput
 from app.services.post_index_events.inputs import PostIndexOutcome
@@ -120,7 +120,7 @@ def test_put_maps_service_errors() -> None:
         service.error = VectorStoreError("boom")
         store = client.put("/api/v1/ai/posts/post-1", json=_BODY, headers=_headers())
 
-        service.error = PostgresError("boom")
+        service.error = DbError("boom")
         idempotency = client.put(
             "/api/v1/ai/posts/post-1", json=_BODY, headers=_headers()
         )
@@ -155,7 +155,7 @@ def test_delete_maps_duplicate_to_204_and_errors() -> None:
     with TestClient(_app(service)) as client:
         duplicate = client.delete("/api/v1/ai/posts/post-1", headers=_headers("evt-2"))
 
-        service.error = PostgresError("boom")
+        service.error = DbError("boom")
         idempotency = client.delete(
             "/api/v1/ai/posts/post-1", headers=_headers("evt-2")
         )

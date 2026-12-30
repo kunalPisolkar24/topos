@@ -45,7 +45,7 @@ def optional_http_url(value: object, key: str) -> str | None:
     return trimmed
 
 
-def postgres_url(value: object) -> str:
+def db_url(value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("DATABASE_URL is required")
     trimmed = value.strip()

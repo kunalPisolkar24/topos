@@ -7,8 +7,8 @@ from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
 from app.models.users.users import InteractionKind, RecommendMode
+from app.platform.db.errors import DbError
 from app.platform.observability.null import NullObservability
-from app.platform.postgres.errors import PostgresError
 from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.services.feed.inputs import FeedPage
 from app.services.interaction_events.inputs import InteractionOutcome
@@ -184,7 +184,7 @@ def test_record_interaction_maps_service_errors() -> None:
             _PATH, json={"post_id": "post-1", "kind": "like"}, headers=_HEADERS
         )
 
-        service.error = PostgresError("boom")
+        service.error = DbError("boom")
         store = client.post(
             _PATH, json={"post_id": "post-1", "kind": "like"}, headers=_HEADERS
         )
@@ -263,7 +263,7 @@ def test_recommend_feed_maps_service_errors() -> None:
         feed.error = ValueError("invalid feed cursor")
         invalid = client.get("/api/v1/ai/users/user-1/feed", headers=_HEADERS)
 
-        feed.error = PostgresError("boom")
+        feed.error = DbError("boom")
         profile_store = client.get("/api/v1/ai/users/user-1/feed", headers=_HEADERS)
 
         feed.error = VectorStoreError("boom")

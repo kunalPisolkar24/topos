@@ -5,9 +5,9 @@ from typing import Any, cast
 
 import pytest
 
-from app.platform.postgres.errors import PostgresError
-from app.platform.postgres.interfaces import Postgres
-from app.repository.user_taste.postgres import PostgresUserTasteRepository
+from app.platform.db.errors import DbError
+from app.platform.db.interfaces import Db
+from app.repository.user_taste.db import DbUserTasteRepository
 
 _NOW = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
 _STORED_AT = datetime(2026, 12, 28, 11, 0, tzinfo=UTC)
@@ -60,7 +60,7 @@ class _Connection:
         return _Cursor(self)
 
 
-class _FakePostgres:
+class _FakeDb:
     def __init__(self, connection: _Connection) -> None:
         self._connection = connection
 
@@ -77,10 +77,10 @@ class _FakePostgres:
 
 def _repository(
     connection: _Connection,
-) -> tuple[PostgresUserTasteRepository, _Connection]:
-    postgres = cast(Postgres, cast(object, _FakePostgres(connection)))
-    repository = PostgresUserTasteRepository(
-        postgres,
+) -> tuple[DbUserTasteRepository, _Connection]:
+    db = cast(Db, cast(object, _FakeDb(connection)))
+    repository = DbUserTasteRepository(
+        db,
         embedding_model="model-a",
         tag_weight_cap=10.0,
         max_tags=64,
@@ -163,7 +163,7 @@ def test_fold_without_previous_upserts_the_first_profile() -> None:
 def test_fold_raises_when_the_upsert_returns_no_row() -> None:
     repository, _connection = _repository(_Connection([_row(), None]))
 
-    with pytest.raises(PostgresError):
+    with pytest.raises(DbError):
         repository.fold("user-1", "post-1", (0.0, 1.0), ("rust",), 1.0)
 
 
@@ -188,5 +188,5 @@ def test_fold_rejects_empty_dense_without_sql() -> None:
 def test_get_wraps_sql_errors() -> None:
     repository, _connection = _repository(_Connection([], error=RuntimeError("boom")))
 
-    with pytest.raises(PostgresError):
+    with pytest.raises(DbError):
         repository.get("user-1")

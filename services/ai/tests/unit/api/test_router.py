@@ -16,7 +16,7 @@ def _app() -> FastAPI:
     app.include_router(api_router)
     app.state.settings = SimpleNamespace(api_key="unit-test-key-000001")
     app.state.observability = NullObservability()
-    app.state.postgres = SimpleNamespace(ping=lambda: None)
+    app.state.db = SimpleNamespace(ping=lambda: None)
     app.state.post_index = SimpleNamespace(ping=lambda: None)
     return app
 

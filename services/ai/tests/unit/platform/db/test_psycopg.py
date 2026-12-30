@@ -5,8 +5,8 @@ from typing import Any, cast
 import pytest
 from psycopg_pool import ConnectionPool
 
-from app.platform.postgres.adapters.psycopg import PsycopgPostgres
-from app.platform.postgres.errors import PostgresError
+from app.platform.db.adapters.psycopg import PsycopgDb
+from app.platform.db.errors import DbError
 
 
 class _Connection:
@@ -38,31 +38,31 @@ class _PoolStub:
             raise self._close_error
 
 
-def _postgres(stub: _PoolStub) -> PsycopgPostgres:
-    return PsycopgPostgres(cast(ConnectionPool, cast(object, stub)))
+def _db(stub: _PoolStub) -> PsycopgDb:
+    return PsycopgDb(cast(ConnectionPool, cast(object, stub)))
 
 
 def test_ping_succeeds_when_the_select_succeeds() -> None:
-    _postgres(_PoolStub()).ping()
+    _db(_PoolStub()).ping()
 
 
 def test_ping_wraps_a_driver_failure() -> None:
-    postgres = _postgres(_PoolStub(error=RuntimeError("connection refused")))
+    db = _db(_PoolStub(error=RuntimeError("connection refused")))
 
-    with pytest.raises(PostgresError, match="failed to ping postgres"):
-        postgres.ping()
+    with pytest.raises(DbError, match="failed to ping db"):
+        db.ping()
 
 
 def test_close_closes_the_pool() -> None:
     stub = _PoolStub()
 
-    _postgres(stub).close()
+    _db(stub).close()
 
     assert stub.closed
 
 
 def test_close_wraps_a_close_failure() -> None:
-    postgres = _postgres(_PoolStub(close_error=RuntimeError("boom")))
+    db = _db(_PoolStub(close_error=RuntimeError("boom")))
 
-    with pytest.raises(PostgresError, match="failed to close postgres"):
-        postgres.close()
+    with pytest.raises(DbError, match="failed to close db"):
+        db.close()

@@ -4,7 +4,7 @@ from typing import Any, cast
 import pytest
 
 from app.models.users.users import InteractionKind
-from app.platform.postgres.errors import PostgresError
+from app.platform.db.errors import DbError
 from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.platform.vector.inputs import IndexedPostVector
 from app.services.user_taste.inputs import UserTasteDependencies
@@ -108,10 +108,10 @@ def test_record_propagates_post_index_errors_without_folding() -> None:
 
 def test_record_propagates_profile_store_errors() -> None:
     post_index = _FakePostIndex()
-    profiles = _FakeProfiles(error=PostgresError("boom"))
+    profiles = _FakeProfiles(error=DbError("boom"))
     recorder = _recorder(post_index, profiles)
 
-    with pytest.raises(PostgresError):
+    with pytest.raises(DbError):
         recorder.record("user-1", "post-1", InteractionKind.SAVE)
 
     assert len(profiles.calls) == 1

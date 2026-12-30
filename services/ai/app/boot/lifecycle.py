@@ -11,13 +11,13 @@ from ..platform.observability.otel.boot import build_observability_service
 from ..platform.observability.utils.constants import DEFAULT_SERVICE_VERSION
 from .wiring import (
     build_chat_service,
+    build_db,
     build_embedding_provider,
     build_feed_service,
     build_interaction_event_service,
     build_llm,
     build_post_index,
     build_post_index_event_service,
-    build_postgres,
     build_reranker,
 )
 
@@ -43,25 +43,21 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     )
     obs = None
     post_index = None
-    postgres = None
+    db = None
     try:
         llm = build_llm(settings)
         app.state.llm = llm
         embedder = build_embedding_provider(settings)
-        postgres = build_postgres(settings)
-        app.state.postgres = postgres
+        db = build_db(settings)
+        app.state.db = db
         post_index = build_post_index(settings, embedder)
         post_index.ensure_collection()
         app.state.post_index = post_index
-        post_index_events = build_post_index_event_service(
-            postgres, post_index, settings
-        )
+        post_index_events = build_post_index_event_service(db, post_index, settings)
         app.state.post_index_events = post_index_events
-        interaction_events = build_interaction_event_service(
-            postgres, post_index, settings
-        )
+        interaction_events = build_interaction_event_service(db, post_index, settings)
         app.state.interaction_events = interaction_events
-        feed = build_feed_service(postgres, post_index, settings)
+        feed = build_feed_service(db, post_index, settings)
         app.state.feed = feed
         reranker = build_reranker(settings)
         chat = build_chat_service(settings, llm, post_index, reranker)
@@ -86,7 +82,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             realization=type(post_index).__name__,
             collection=settings.qdrant_collection,
         )
-        logger.info("postgres", realization=type(postgres).__name__)
+        logger.info("db", realization=type(db).__name__)
         logger.info("post index events", realization=type(post_index_events).__name__)
         logger.info("interaction events", realization=type(interaction_events).__name__)
         logger.info("feed", realization=type(feed).__name__)
@@ -96,8 +92,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         logger.info("chat", realization=type(chat).__name__)
         yield
     finally:
-        if postgres is not None:
-            _shutdown_step("postgres", postgres.close)
+        if db is not None:
+            _shutdown_step("db", db.close)
         if post_index is not None:
             _shutdown_step("post_index", post_index.close)
         if obs is not None:

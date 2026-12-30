@@ -1,7 +1,7 @@
 from fastapi import Request
 
+from ...platform.db.interfaces import Db
 from ...platform.llm.interfaces import LLMProvider
-from ...platform.postgres.interfaces import Postgres
 from ...platform.vector.interfaces import PostIndex
 from ...services.chat.interfaces import ChatService
 from ...services.feed.interfaces import FeedService
@@ -17,8 +17,8 @@ def post_index_provider(http_request: Request) -> PostIndex:
     return http_request.app.state.post_index
 
 
-def postgres_provider(http_request: Request) -> Postgres:
-    return http_request.app.state.postgres
+def db_provider(http_request: Request) -> Db:
+    return http_request.app.state.db
 
 
 def post_index_event_provider(http_request: Request) -> PostIndexEventService:

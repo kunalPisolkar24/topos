@@ -14,7 +14,7 @@ from ..interfaces import (
     ToolSpec,
     TurnMessage,
 )
-from .utils.errors import client_error, stop_reason_error
+from .errors import client_error, stop_reason_error
 
 logger = structlog.get_logger(__name__)
 

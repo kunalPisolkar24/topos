@@ -4,8 +4,9 @@ from typing import Any
 from psycopg.types.json import Jsonb
 
 from ...models.user_taste.user_taste import UserTasteProfile, fold_profile
-from ...platform.postgres.errors import PostgresError, postgres_errors
-from ...platform.postgres.interfaces import Postgres
+from ...platform.db.errors import db_errors
+from ...platform.db.interfaces import Db
+from ...platform.db.utils.row import require_row
 
 
 def _to_profile(row: tuple[Any, ...]) -> UserTasteProfile:
@@ -21,17 +22,17 @@ def _to_profile(row: tuple[Any, ...]) -> UserTasteProfile:
     )
 
 
-class PostgresUserTasteRepository:
+class DbUserTasteRepository:
     def __init__(
         self,
-        postgres: Postgres,
+        db: Db,
         *,
         embedding_model: str,
         tag_weight_cap: float,
         max_tags: int,
         seen_cap: int,
     ) -> None:
-        self._postgres = postgres
+        self._db = db
         self._embedding_model = embedding_model
         self._tag_weight_cap = tag_weight_cap
         self._max_tags = max_tags
@@ -39,8 +40,8 @@ class PostgresUserTasteRepository:
 
     def get(self, user_id: str) -> UserTasteProfile | None:
         with (
-            postgres_errors("get user taste profile"),
-            self._postgres.connection() as conn,
+            db_errors("get user taste profile"),
+            self._db.connection() as conn,
         ):
             row = conn.execute(
                 "SELECT * FROM user_taste_profiles_get(%s)",
@@ -63,8 +64,8 @@ class PostgresUserTasteRepository:
         if not post_dense:
             raise ValueError("post_dense must not be empty")
         with (
-            postgres_errors("fold user taste profile"),
-            self._postgres.connection() as conn,
+            db_errors("fold user taste profile"),
+            self._db.connection() as conn,
         ):
             conn.execute(
                 "SELECT user_taste_profiles_lock(%s)",
@@ -87,17 +88,18 @@ class PostgresUserTasteRepository:
                 max_tags=self._max_tags,
                 seen_cap=self._seen_cap,
             )
-            stored = conn.execute(
-                "SELECT * FROM user_taste_profiles_upsert(%s, %s, %s, %s, %s, %s)",
-                (
-                    user_id,
-                    folded.total_weight,
-                    list(folded.dense_vector),
-                    Jsonb(dict(folded.tag_weights)),
-                    list(folded.seen_post_ids),
-                    folded.embedding_model,
-                ),
-            ).fetchone()
-        if stored is None:
-            raise PostgresError("fold user taste profile: no row returned")
+            stored = require_row(
+                conn.execute(
+                    "SELECT * FROM user_taste_profiles_upsert(%s, %s, %s, %s, %s, %s)",
+                    (
+                        user_id,
+                        folded.total_weight,
+                        list(folded.dense_vector),
+                        Jsonb(dict(folded.tag_weights)),
+                        list(folded.seen_post_ids),
+                        folded.embedding_model,
+                    ),
+                ).fetchone(),
+                "fold user taste profile",
+            )
         return _to_profile(stored)

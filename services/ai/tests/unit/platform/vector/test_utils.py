@@ -6,13 +6,12 @@ import pytest
 from qdrant_client import models
 
 from app.platform.embedding.interfaces import EmbeddedText
-from app.platform.vector.adapters.utils.errors import store_errors
 from app.platform.vector.adapters.utils.point import (
     to_payload,
     to_point_id,
     to_vectors,
 )
-from app.platform.vector.errors import VectorStoreError
+from app.platform.vector.errors import VectorStoreError, store_errors
 from app.platform.vector.inputs import PostIndexInput
 from app.platform.vector.utils.text import embedding_text
 

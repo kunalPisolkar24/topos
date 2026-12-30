@@ -10,7 +10,7 @@ from docker.errors import DockerException
 from psycopg import Connection
 from testcontainers.community.postgres import PostgresContainer
 
-from app.boot.wiring import build_postgres
+from app.boot.wiring import build_db
 from app.config.settings import Settings
 from app.models.interaction_events.interaction_events import InteractionEventStatus
 from app.models.post_index_events.post_index_events import (
@@ -18,17 +18,17 @@ from app.models.post_index_events.post_index_events import (
     PostIndexEventStatus,
 )
 from app.models.users.users import InteractionKind
-from app.repository.interaction_events.postgres import (
-    PostgresInteractionEventRepository,
+from app.repository.interaction_events.db import (
+    DbInteractionEventRepository,
 )
-from app.repository.post_index_events.postgres import PostgresPostIndexEventRepository
-from app.repository.user_taste.postgres import PostgresUserTasteRepository
+from app.repository.post_index_events.db import DbPostIndexEventRepository
+from app.repository.user_taste.db import DbUserTasteRepository
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations"
 
 
 @pytest.fixture(scope="module")
-def postgres_url() -> Iterator[str]:
+def db_url() -> Iterator[str]:
     container = PostgresContainer(
         "postgres:16-alpine",
         username="ai",
@@ -39,7 +39,7 @@ def postgres_url() -> Iterator[str]:
     try:
         container.start()
     except (DockerException, OSError, TimeoutError) as exc:
-        pytest.skip(f"docker postgres unavailable: {exc}")
+        pytest.skip(f"docker db unavailable: {exc}")
     try:
         yield container.get_connection_url()
     finally:
@@ -91,22 +91,22 @@ def _get_interaction_event(conn: Connection, event_id: str) -> tuple[Any, ...] |
     ).fetchone()
 
 
-def test_build_postgres_pings_a_migrated_postgres(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
+def test_build_db_pings_a_migrated_db(db_url: str) -> None:
+    _apply(db_url, "up")
 
-    postgres = build_postgres(_settings(postgres_url))
+    db = build_db(_settings(db_url))
     try:
-        postgres.ping()
+        db.ping()
     finally:
-        postgres.close()
+        db.close()
 
 
-def test_post_index_events_claim_lifecycle(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
+def test_post_index_events_claim_lifecycle(db_url: str) -> None:
+    _apply(db_url, "up")
     first_token = uuid4()
     second_token = uuid4()
 
-    with psycopg.connect(_pg_url(postgres_url)) as conn:
+    with psycopg.connect(_pg_url(db_url)) as conn:
         create = (
             "SELECT post_index_events_create(%s, %s, %s, %s, %s)",
             ("posts-indexer", "evt-life", "post-1", "index", first_token),
@@ -192,12 +192,12 @@ def test_post_index_events_claim_lifecycle(postgres_url: str) -> None:
 
 
 def test_post_index_events_cleanup_deletes_only_stale_rows(
-    postgres_url: str,
+    db_url: str,
 ) -> None:
-    _apply(postgres_url, "up")
+    _apply(db_url, "up")
     cutoff = datetime.now(UTC) - timedelta(days=30)
 
-    with psycopg.connect(_pg_url(postgres_url)) as conn:
+    with psycopg.connect(_pg_url(db_url)) as conn:
         events = (
             ("evt-old-completed", uuid4()),
             ("evt-old-failed", uuid4()),
@@ -273,10 +273,10 @@ def test_post_index_events_cleanup_deletes_only_stale_rows(
         assert fresh[0] == "COMPLETED"
 
 
-def test_migrating_down_removes_post_index_events(postgres_url: str) -> None:
-    _apply(postgres_url, "down")
+def test_migrating_down_removes_post_index_events(db_url: str) -> None:
+    _apply(db_url, "down")
 
-    with psycopg.connect(_pg_url(postgres_url)) as conn:
+    with psycopg.connect(_pg_url(db_url)) as conn:
         tables = _scalar(
             conn,
             "SELECT count(*) FROM information_schema.tables WHERE table_name = %s",
@@ -290,13 +290,13 @@ def test_migrating_down_removes_post_index_events(postgres_url: str) -> None:
     assert tables == 0
     assert functions == 0
 
-    _apply(postgres_url, "up")
+    _apply(db_url, "up")
 
 
-def test_post_index_event_repository_round_trip(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
-    postgres = build_postgres(_settings(postgres_url))
-    repository = PostgresPostIndexEventRepository(postgres)
+def test_post_index_event_repository_round_trip(db_url: str) -> None:
+    _apply(db_url, "up")
+    db = build_db(_settings(db_url))
+    repository = DbPostIndexEventRepository(db)
     first_token = uuid4()
     second_token = uuid4()
 
@@ -348,15 +348,15 @@ def test_post_index_event_repository_round_trip(postgres_url: str) -> None:
         cutoff = datetime.now(UTC) - timedelta(days=30)
         assert repository.cleanup(1000, cutoff) == 0
     finally:
-        postgres.close()
+        db.close()
 
 
-def test_interaction_events_claim_lifecycle(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
+def test_interaction_events_claim_lifecycle(db_url: str) -> None:
+    _apply(db_url, "up")
     first_token = uuid4()
     second_token = uuid4()
 
-    with psycopg.connect(_pg_url(postgres_url)) as conn:
+    with psycopg.connect(_pg_url(db_url)) as conn:
         create = (
             "SELECT interaction_events_create(%s, %s, %s, %s, %s, %s)",
             ("user-interactions", "evt-life", "user-1", "post-1", "like", first_token),
@@ -442,12 +442,12 @@ def test_interaction_events_claim_lifecycle(postgres_url: str) -> None:
 
 
 def test_interaction_events_cleanup_deletes_only_stale_rows(
-    postgres_url: str,
+    db_url: str,
 ) -> None:
-    _apply(postgres_url, "up")
+    _apply(db_url, "up")
     cutoff = datetime.now(UTC) - timedelta(days=30)
 
-    with psycopg.connect(_pg_url(postgres_url)) as conn:
+    with psycopg.connect(_pg_url(db_url)) as conn:
         events = (
             ("evt-old-completed", uuid4()),
             ("evt-old-failed", uuid4()),
@@ -535,10 +535,10 @@ def test_interaction_events_cleanup_deletes_only_stale_rows(
         assert fresh[0] == "COMPLETED"
 
 
-def test_interaction_event_repository_round_trip(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
-    postgres = build_postgres(_settings(postgres_url))
-    repository = PostgresInteractionEventRepository(postgres)
+def test_interaction_event_repository_round_trip(db_url: str) -> None:
+    _apply(db_url, "up")
+    db = build_db(_settings(db_url))
+    repository = DbInteractionEventRepository(db)
     first_token = uuid4()
     second_token = uuid4()
 
@@ -602,16 +602,16 @@ def test_interaction_event_repository_round_trip(postgres_url: str) -> None:
         cutoff = datetime.now(UTC) - timedelta(days=30)
         assert repository.cleanup(1000, cutoff) == 0
     finally:
-        postgres.close()
+        db.close()
 
 
-def test_user_taste_profiles_fold_accumulates(postgres_url: str) -> None:
-    _apply(postgres_url, "up")
+def test_user_taste_profiles_fold_accumulates(db_url: str) -> None:
+    _apply(db_url, "up")
 
-    postgres = build_postgres(_settings(postgres_url))
+    db = build_db(_settings(db_url))
     try:
-        repository = PostgresUserTasteRepository(
-            postgres,
+        repository = DbUserTasteRepository(
+            db,
             embedding_model="model-a",
             tag_weight_cap=10.0,
             max_tags=64,
@@ -652,4 +652,4 @@ def test_user_taste_profiles_fold_accumulates(postgres_url: str) -> None:
         assert still is not None
         assert still.seen_post_ids == ("post-1", "post-2")
     finally:
-        postgres.close()
+        db.close()
