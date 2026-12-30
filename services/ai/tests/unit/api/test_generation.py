@@ -36,13 +36,17 @@ class ScriptedLLM:
         return reply
 
 
-def _app(script: list[object]) -> tuple[FastAPI, ScriptedLLM]:
+def _app(
+    script: list[object], *, bedrock_timeout_seconds: float = 60.0
+) -> tuple[FastAPI, ScriptedLLM]:
     llm = ScriptedLLM(script)
     app = FastAPI()
     app.add_middleware(RequestTelemetryMiddleware)
     app.add_middleware(APIKeyMiddleware)
     app.include_router(api_router)
-    app.state.settings = SimpleNamespace(api_key=_KEY)
+    app.state.settings = SimpleNamespace(
+        api_key=_KEY, bedrock_timeout_seconds=bedrock_timeout_seconds
+    )
     app.state.observability = NullObservability()
     app.state.llm = llm
     return app, llm
@@ -172,6 +176,18 @@ def test_post_sanitizes_body() -> None:
     assert "<h2>One</h2>" in body
 
 
+def test_tags_deadline_skips_the_repair_attempt() -> None:
+    app, llm = _app(["not json", '["rust"]'], bedrock_timeout_seconds=0.0)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/tags",
+            json={"title": "rust", "body": "hello rust world"},
+            headers=_HEADERS,
+        )
+    assert response.status_code == 504
+    assert len(llm.calls) == 1
+
+
 def test_post_repairs_unparseable_output() -> None:
     app, llm = _app(["not json", _post_json()])
     with TestClient(app) as client:
@@ -198,6 +214,32 @@ def test_post_structural_problems_return_best_effort_after_repair() -> None:
     assert response.json()["body"] == thin
     assert len(llm.calls) == 2
     assert "previous answer had these problems" in llm.calls[1][1]
+
+
+def test_post_deadline_returns_best_effort_without_repair() -> None:
+    thin = "<p>intro</p><h2>Only</h2><p>lonely</p>"
+    app, llm = _app([_post_json(body=thin)], bedrock_timeout_seconds=0.0)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/posts/generate",
+            json={"prompt": "rust", "length": "quick"},
+            headers=_HEADERS,
+        )
+    assert response.status_code == 200
+    assert response.json()["body"] == thin
+    assert len(llm.calls) == 1
+
+
+def test_post_deadline_without_a_candidate_is_504() -> None:
+    app, llm = _app(["not json", _post_json()], bedrock_timeout_seconds=0.0)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/ai/posts/generate",
+            json={"prompt": "rust", "length": "quick"},
+            headers=_HEADERS,
+        )
+    assert response.status_code == 504
+    assert len(llm.calls) == 1
 
 
 def test_post_unparseable_twice_is_502() -> None:

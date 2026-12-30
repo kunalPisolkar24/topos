@@ -1,3 +1,5 @@
+import time
+
 import structlog
 from fastapi import Request
 
@@ -10,7 +12,7 @@ from ...models.generation.generation import (
     TagsResponse,
 )
 from ...platform.llm.constants import MAX_POST_ATTEMPTS, MAX_TAG_ATTEMPTS
-from ...platform.llm.errors import LLMOutputError
+from ...platform.llm.errors import LLMOutputError, LLMTimeoutError
 from ...platform.llm.prompts import (
     POST_PROMPT,
     SUMMARY_PROMPT,
@@ -21,11 +23,17 @@ from ...platform.llm.utils.text import clean_html
 from ...platform.llm.verify import repair_user_prompt, spec_for_length, verify_post
 from ..utils.provider import llm_provider
 from .constants import POST_MAX_TOKENS, SUMMARY_MAX_TOKENS, TAGS_MAX_TOKENS
-from .errors import empty_content, unusable_output
+from .errors import empty_content, to_http_error, unusable_output
 from .parse import parse_post, parse_tags
 from .utils.complete import llm_complete
 
 logger = structlog.get_logger(__name__)
+
+
+def _generation_deadline(http_request: Request) -> float:
+    settings = getattr(http_request.app.state, "settings", None)
+    timeout = getattr(settings, "bedrock_timeout_seconds", 60.0)
+    return time.monotonic() + float(timeout) * 2
 
 
 def create_summary(request: SummaryRequest, http_request: Request) -> SummaryResponse:
@@ -52,7 +60,10 @@ def create_tags(request: TagsRequest, http_request: Request) -> TagsResponse:
     llm = llm_provider(http_request)
     content = f"Title: {request.title}\nBody: {body}"
     user_prompt = content
+    deadline = _generation_deadline(http_request)
     for attempt in range(1, MAX_TAG_ATTEMPTS + 1):
+        if attempt > 1 and time.monotonic() >= deadline:
+            raise to_http_error(LLMTimeoutError("generation deadline exceeded"))
         try:
             raw = llm_complete(
                 llm,
@@ -91,7 +102,10 @@ def generate_post(
     user_prompt = original_prompt
     best: PostGenerationResponse | None = None
     issues: list[str] = []
+    deadline = _generation_deadline(http_request)
     for attempt in range(1, MAX_POST_ATTEMPTS + 1):
+        if attempt > 1 and time.monotonic() >= deadline:
+            break
         try:
             raw = llm_complete(
                 llm,
@@ -118,4 +132,6 @@ def generate_post(
     if best is not None:
         logger.warning("generated post returned best-effort", issues=issues)
         return best
+    if time.monotonic() >= deadline:
+        raise to_http_error(LLMTimeoutError("generation deadline exceeded"))
     raise unusable_output()
