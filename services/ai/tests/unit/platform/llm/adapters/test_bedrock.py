@@ -354,21 +354,23 @@ def test_tool_turn_request_shape_and_reply_parse() -> None:
                     ],
                 },
             ],
-            "tools": [
-                {
-                    "toolSpec": {
-                        "name": "search_posts",
-                        "description": "Search posts",
-                        "inputSchema": {
-                            "json": {
-                                "type": "object",
-                                "properties": {"query": {"type": "string"}},
-                                "required": ["query"],
-                            }
+            "toolConfig": {
+                "tools": [
+                    {
+                        "toolSpec": {
+                            "name": "search_posts",
+                            "description": "Search posts",
+                            "inputSchema": {
+                                "json": {
+                                    "type": "object",
+                                    "properties": {"query": {"type": "string"}},
+                                    "required": ["query"],
+                                }
+                            },
                         },
                     }
-                }
-            ],
+                ]
+            },
             "inferenceConfig": {"maxTokens": 128, "temperature": 0.2},
         }
     ]

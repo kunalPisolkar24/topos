@@ -211,7 +211,7 @@ class BedrockAdapter:
                 modelId=self._model_id,
                 system=[{"text": system}],
                 messages=bedrock_messages,
-                tools=_to_bedrock_tools(tools),
+                toolConfig={"tools": _to_bedrock_tools(tools)},
                 inferenceConfig={
                     "maxTokens": max_tokens,
                     "temperature": temperature,
