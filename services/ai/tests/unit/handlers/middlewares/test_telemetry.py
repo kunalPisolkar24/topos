@@ -47,6 +47,17 @@ def test_the_bracket_opens_and_closes_for_a_normal_request() -> None:
     assert (spy.entered, spy.exited) == (1, 1)
 
 
+def test_missing_observability_state_is_a_noop() -> None:
+    app = FastAPI()
+    app.add_middleware(RequestTelemetryMiddleware)
+
+    @app.get("/ok")
+    def ok() -> dict[str, str]:
+        return {"status": "ok"}
+
+    assert TestClient(app).get("/ok").status_code == 200
+
+
 def test_an_unrelated_failure_propagates() -> None:
     spy = SpyObservability()
 

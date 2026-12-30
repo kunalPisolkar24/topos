@@ -8,6 +8,8 @@ class RequestTelemetryMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        observability = request.app.state.observability
+        observability = getattr(request.app.state, "observability", None)
+        if observability is None:
+            return await call_next(request)
         with observability.track_request():
             return await call_next(request)

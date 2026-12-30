@@ -28,7 +28,8 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if path == PROTECTED_PREFIX or path.startswith(f"{PROTECTED_PREFIX}/"):
             candidate = request.headers.get(API_KEY_HEADER)
-            if not credential_matches(request.app.state.settings.api_key, candidate):
+            settings = getattr(request.app.state, "settings", None)
+            if settings is None or not credential_matches(settings.api_key, candidate):
                 logger.warning(
                     "authentication rejected",
                     path=request.url.path,
