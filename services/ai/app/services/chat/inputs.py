@@ -50,3 +50,4 @@ class ChatDependencies:
     max_history_chars: int
     max_context_chars: int
     judge_enabled: bool
+    deadline_seconds: float = 120.0

@@ -162,6 +162,7 @@ def _service(
     *,
     max_history_turns: int = 10,
     max_context_chars: int = 12000,
+    deadline_seconds: float = 120.0,
 ) -> ChatServiceImpl:
     return ChatServiceImpl(
         ChatDependencies(
@@ -173,6 +174,7 @@ def _service(
             max_history_chars=12000,
             max_context_chars=max_context_chars,
             judge_enabled=True,
+            deadline_seconds=deadline_seconds,
         )
     )
 
@@ -496,6 +498,21 @@ def test_blank_query_is_rejected() -> None:
     service = _service(FakeLLM(), FakePostIndex())
     with pytest.raises(ValueError, match="query"):
         service.stream_answer(_input("   "))
+
+
+def test_expired_deadline_fails_before_any_llm_call() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = _three_posts()
+    service = _service(llm, index, deadline_seconds=0.0)
+
+    events = list(service.stream_answer(_input()))
+
+    assert any(event.error for event in events)
+    assert events[-1].done
+    assert llm.complete_calls == []
+    assert llm.tool_calls == []
+    assert llm.stream_calls == []
 
 
 def test_context_budget_truncates_posts() -> None:

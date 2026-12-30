@@ -295,7 +295,7 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
     assert built["endpoint_url"] == "http://localhost:4566"
     assert built["service"] == "bedrock-runtime"
     assert built["config"].read_timeout == 42
-    assert built["config"].retries["max_attempts"] == 3
+    assert built["config"].retries["max_attempts"] == 2
 
 
 def test_build_embedding_provider_dispatches_on_mode(

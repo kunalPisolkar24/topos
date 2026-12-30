@@ -1,9 +1,11 @@
+import inspect
 from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.v1.routes.probes import router
+from app.handlers.probes.probes import health, ready
 from app.platform.postgres.errors import PostgresError
 
 
@@ -22,6 +24,11 @@ def _client(postgres: object) -> TestClient:
     app.include_router(router)
     app.state.postgres = postgres
     return TestClient(app, raise_server_exceptions=False)
+
+
+def test_probes_are_async_so_they_skip_the_threadpool() -> None:
+    assert inspect.iscoroutinefunction(health)
+    assert inspect.iscoroutinefunction(ready)
 
 
 def test_ready_is_ready_when_postgres_answers() -> None:

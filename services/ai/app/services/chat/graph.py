@@ -1,6 +1,7 @@
 import json
 import re
-from typing import Any, TypedDict
+import time
+from typing import Any, NotRequired, TypedDict
 
 import structlog
 from langgraph.config import get_stream_writer
@@ -8,7 +9,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from ...platform.embedding.errors import EmbeddingError
-from ...platform.llm.errors import LLMError
+from ...platform.llm.errors import LLMError, LLMTimeoutError
 from ...platform.llm.interfaces import LLMProvider, ToolRequest, ToolSpec, TurnMessage
 from ...platform.llm.prompts import (
     CHAT_SYSTEM_PROMPT,
@@ -62,6 +63,7 @@ class ChatState(TypedDict):
     tool_calls_made: int
     answer: str
     cited_post_ids: list[str]
+    deadline_at: NotRequired[float]
 
 
 TOOL_SPECS: list[ToolSpec] = [
@@ -99,6 +101,12 @@ TOOL_SPECS: list[ToolSpec] = [
         },
     ),
 ]
+
+
+def _check_deadline(state: ChatState) -> None:
+    deadline_at = state.get("deadline_at")
+    if deadline_at is not None and time.monotonic() >= deadline_at:
+        raise LLMTimeoutError("chat deadline exceeded")
 
 
 def _history_tuples(state: ChatState) -> list[tuple[str, str]]:
@@ -283,6 +291,7 @@ def _run_tool(
 
 def _make_rewrite_node(llm: LLMProvider):
     def rewrite_query(state: ChatState) -> dict[str, Any]:
+        _check_deadline(state)
         rounds = state["retrieval_rounds"]
         history = _history_tuples(state)
         if rounds == 0 and not history and not state["summary"]:
@@ -359,6 +368,7 @@ def _parse_judge_verdict(raw: str, post_count: int) -> bool | None:
 
 def _make_judge_node(llm: LLMProvider):
     def judge_relevance(state: ChatState) -> dict[str, Any]:
+        _check_deadline(state)
         posts = state["posts"]
         relevant: bool | None
         try:
@@ -419,6 +429,7 @@ def _make_tool_loop_node(
             )
         ]
         while made < MAX_TOOL_CALLS:
+            _check_deadline(state)
             try:
                 reply = llm.tool_turn(
                     system,
@@ -466,6 +477,7 @@ def _make_tool_loop_node(
 
 def _make_answer_node(llm: LLMProvider, max_context_chars: int):
     def answer(state: ChatState) -> dict[str, Any]:
+        _check_deadline(state)
         writer = get_stream_writer()
         posts = _budget_posts(state["posts"], max_context_chars)
         judge_rejected = (

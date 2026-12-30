@@ -60,7 +60,7 @@ def build_llm(settings: Settings) -> LLMProvider:
     config = Config(
         connect_timeout=10,
         read_timeout=settings.bedrock_timeout_seconds,
-        retries={"max_attempts": 3, "mode": "standard"},
+        retries={"max_attempts": 2, "mode": "standard"},
     )
     client = factory.create_client("bedrock-runtime", config=config)
     adapter = BedrockAdapter(client, settings.bedrock_model_id)
@@ -212,6 +212,7 @@ def build_chat_service(
             max_history_chars=settings.chat_max_history_chars,
             max_context_chars=settings.chat_max_context_chars,
             judge_enabled=settings.chat_judge_enabled,
+            deadline_seconds=settings.bedrock_timeout_seconds * 2,
         )
     )
 

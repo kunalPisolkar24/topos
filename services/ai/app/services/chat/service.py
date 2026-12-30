@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterator
 
 import structlog
@@ -92,4 +93,5 @@ class ChatServiceImpl:
             "tool_calls_made": 0,
             "answer": "",
             "cited_post_ids": [],
+            "deadline_at": time.monotonic() + self._dependencies.deadline_seconds,
         }
