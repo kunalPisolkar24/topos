@@ -9,9 +9,9 @@ from opentelemetry.sdk._logs.export import (
 )
 from opentelemetry.sdk.resources import Resource
 
-from .constants import FLUSH_TIMEOUT_MILLIS
+from ..utils.constants import FLUSH_TIMEOUT_MILLIS, UVICORN_LOGGERS
+from ..utils.drain import drain
 
-_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 _SKIPPED_EVENT_FIELDS = ("event", "level", "logger", "time")
 
 
@@ -48,9 +48,11 @@ class LogsAdapter:
             self._log_exporter, export_timeout_millis=FLUSH_TIMEOUT_MILLIS
         )
         provider.add_log_record_processor(processor)
-        handler = _UnwrappingLoggingHandler(logger_provider=provider, log_code_attributes=True)
+        handler = _UnwrappingLoggingHandler(
+            logger_provider=provider, log_code_attributes=True
+        )
         logging.getLogger().addHandler(handler)
-        for name in _UVICORN_LOGGERS:
+        for name in UVICORN_LOGGERS:
             logging.getLogger(name).propagate = False
         self._processor = processor
         self._provider = provider
@@ -67,8 +69,4 @@ class LogsAdapter:
         self._handler = None
         if handler is not None:
             logging.getLogger().removeHandler(handler)
-        try:
-            provider.force_flush(timeout_millis=FLUSH_TIMEOUT_MILLIS)
-        finally:
-            if processor is not None:
-                processor.shutdown()
+        drain(provider, processor)

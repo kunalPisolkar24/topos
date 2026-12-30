@@ -1,0 +1,5 @@
+FLUSH_TIMEOUT_MILLIS = 5_000
+EXPORT_INTERVAL_MILLIS = 15_000
+DEFAULT_SERVICE_VERSION = "dev"
+
+UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")

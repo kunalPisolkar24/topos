@@ -6,16 +6,14 @@ from opentelemetry.sdk.metrics.export import (
 )
 from opentelemetry.sdk.resources import Resource
 
-from .constants import FLUSH_TIMEOUT_MILLIS
+from ..utils.constants import EXPORT_INTERVAL_MILLIS, FLUSH_TIMEOUT_MILLIS
 
 
 class MetricsAdapter:
-    _DEFAULT_INTERVAL_MILLIS = 15_000
-
     def __init__(
         self,
         metric_exporter: MetricExporter,
-        export_interval_millis: int = _DEFAULT_INTERVAL_MILLIS,
+        export_interval_millis: int = EXPORT_INTERVAL_MILLIS,
     ) -> None:
         self._metric_exporter = metric_exporter
         self._export_interval_millis = export_interval_millis

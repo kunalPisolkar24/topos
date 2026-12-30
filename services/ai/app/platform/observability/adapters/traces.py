@@ -3,7 +3,8 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 
-from .constants import FLUSH_TIMEOUT_MILLIS
+from ..utils.constants import FLUSH_TIMEOUT_MILLIS
+from ..utils.drain import drain
 
 
 class TracesAdapter:
@@ -39,8 +40,4 @@ class TracesAdapter:
         processor = self._processor
         self._provider = None
         self._processor = None
-        try:
-            provider.force_flush(timeout_millis=FLUSH_TIMEOUT_MILLIS)
-        finally:
-            if processor is not None:
-                processor.shutdown()
+        drain(provider, processor)

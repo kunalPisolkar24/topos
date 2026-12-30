@@ -12,9 +12,8 @@ from opentelemetry.sdk.trace import TracerProvider
 
 from app.platform.observability.adapters.logs import LogsAdapter
 from app.platform.observability.logger import configure_logging
+from app.platform.observability.utils.constants import UVICORN_LOGGERS
 from tests.unit.platform.observability.memory import MemoryLogExporter
-
-_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
 @pytest.fixture(autouse=True)
@@ -28,7 +27,7 @@ def _isolated_logging() -> Iterator[None]:
             logging.getLogger(name).level,
             logging.getLogger(name).propagate,
         )
-        for name in _UVICORN_LOGGERS
+        for name in UVICORN_LOGGERS
     }
     yield
     root.handlers = saved_handlers

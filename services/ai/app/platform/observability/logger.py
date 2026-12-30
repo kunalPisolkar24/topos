@@ -8,7 +8,8 @@ import structlog
 from opentelemetry import trace
 from structlog.typing import EventDict, WrappedLogger
 
-_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+from .utils.constants import UVICORN_LOGGERS
+
 _HANDLER_MARKER = "_document_parser_json_handler"
 
 
@@ -17,14 +18,20 @@ def _parse_level(level: int | str) -> int:
         return level
     names = logging.getLevelNamesMapping()
     normalized = level.strip().lower()
-    parsed = names.get("WARNING") if normalized == "warn" else names.get(normalized.upper())
+    parsed = (
+        names.get("WARNING") if normalized == "warn" else names.get(normalized.upper())
+    )
     if parsed is None:
         raise ValueError(f"unknown log level: {level!r}")
     return parsed
 
 
-def _identity_processor(identity: dict[str, str]) -> Callable[[WrappedLogger, str, EventDict], EventDict]:
-    def process(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:
+def _identity_processor(
+    identity: dict[str, str],
+) -> Callable[[WrappedLogger, str, EventDict], EventDict]:
+    def process(
+        _logger: WrappedLogger, _method_name: str, event_dict: EventDict
+    ) -> EventDict:
         for key, value in identity.items():
             event_dict.setdefault(key, value)
         return event_dict
@@ -32,7 +39,9 @@ def _identity_processor(identity: dict[str, str]) -> Callable[[WrappedLogger, st
     return process
 
 
-def _add_trace_ids(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:
+def _add_trace_ids(
+    _logger: WrappedLogger, _method_name: str, event_dict: EventDict
+) -> EventDict:
     span_context = trace.get_current_span().get_span_context()
     if span_context.is_valid:
         event_dict.setdefault("trace_id", trace.format_trace_id(span_context.trace_id))
@@ -40,7 +49,9 @@ def _add_trace_ids(_logger: WrappedLogger, _method_name: str, event_dict: EventD
     return event_dict
 
 
-def _rename_for_stdout(_logger: WrappedLogger, _method_name: str, event_dict: EventDict) -> EventDict:
+def _rename_for_stdout(
+    _logger: WrappedLogger, _method_name: str, event_dict: EventDict
+) -> EventDict:
     event_dict["msg"] = event_dict.pop("event", "")
     if "exception" in event_dict:
         event_dict["stacktrace"] = event_dict.pop("exception")
@@ -102,13 +113,13 @@ def configure_logging(
     handler.setLevel(parsed_level)
 
     root = logging.getLogger()
-    for candidate in (root, *(logging.getLogger(name) for name in _UVICORN_LOGGERS)):
+    for candidate in (root, *(logging.getLogger(name) for name in UVICORN_LOGGERS)):
         for existing in list(candidate.handlers):
             if getattr(existing, _HANDLER_MARKER, False):
                 candidate.removeHandler(existing)
     root.addHandler(handler)
     root.setLevel(parsed_level)
-    for name in _UVICORN_LOGGERS:
+    for name in UVICORN_LOGGERS:
         uvicorn_logger = logging.getLogger(name)
         for existing in list(uvicorn_logger.handlers):
             uvicorn_logger.removeHandler(existing)

@@ -8,6 +8,7 @@ from ..config.load import load
 from ..platform.observability.inputs import BuildObservabilityInput
 from ..platform.observability.logger import configure_logging
 from ..platform.observability.otel.boot import build_observability_service
+from ..platform.observability.utils.constants import DEFAULT_SERVICE_VERSION
 from .wiring import (
     build_chat_service,
     build_embedding_provider,
@@ -37,7 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     configure_logging(
         settings.log_level,
         service=settings.otel_service_name,
-        version=settings.otel_service_version or "dev",
+        version=settings.otel_service_version or DEFAULT_SERVICE_VERSION,
         environment=str(flick),
     )
     obs = None

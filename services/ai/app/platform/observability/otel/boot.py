@@ -12,6 +12,7 @@ from ..adapters.traces import TracesAdapter
 from ..inputs import BuildObservabilityInput, ObservabilityDependencies
 from ..interfaces import Observability
 from ..null import NullObservability
+from ..utils.constants import DEFAULT_SERVICE_VERSION
 from .otlp import headers, logs_url, metrics_url, traces_url
 from .resource import build_resource
 from .service import ObservabilityService
@@ -28,13 +29,14 @@ def build_observability_service(build: BuildObservabilityInput) -> Observability
         raise RuntimeError("an OTLP endpoint demands its ingest license key")
     resource = build_resource(
         settings.otel_service_name,
-        settings.otel_service_version or "dev",
+        settings.otel_service_version or DEFAULT_SERVICE_VERSION,
         str(build.flick),
     )
+    export_headers = headers(license_key)
     traces = TracesAdapter(
         OTLPSpanExporter(
             endpoint=traces_url(endpoint),
-            headers=headers(license_key),
+            headers=export_headers,
             compression=Compression.Gzip,
         ),
         sample_ratio=settings.otel_trace_sample_ratio,
@@ -42,7 +44,7 @@ def build_observability_service(build: BuildObservabilityInput) -> Observability
     metrics = MetricsAdapter(
         OTLPMetricExporter(
             endpoint=metrics_url(endpoint),
-            headers=headers(license_key),
+            headers=export_headers,
             compression=Compression.Gzip,
             preferred_temporality={
                 Counter: AggregationTemporality.DELTA,
@@ -53,13 +55,12 @@ def build_observability_service(build: BuildObservabilityInput) -> Observability
     logs = LogsAdapter(
         OTLPLogExporter(
             endpoint=logs_url(endpoint),
-            headers=headers(license_key),
+            headers=export_headers,
             compression=Compression.Gzip,
         ),
     )
-    traces.start(resource)
-    metrics.start(resource)
-    logs.start(resource)
+    for adapter in (traces, metrics, logs):
+        adapter.start(resource)
     FastAPIInstrumentor.instrument_app(app, tracer_provider=traces.provider())
     app.middleware_stack = app.build_middleware_stack()
     return ObservabilityService(

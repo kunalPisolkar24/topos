@@ -5,9 +5,10 @@ from typing import Any, cast
 import pytest
 from opentelemetry.sdk.resources import Resource
 
-from app.platform.observability.adapters.logs import _UVICORN_LOGGERS, LogsAdapter
+from app.platform.observability.adapters.logs import LogsAdapter
 from app.platform.observability.adapters.metrics import MetricsAdapter
 from app.platform.observability.adapters.traces import TracesAdapter
+from app.platform.observability.utils.constants import UVICORN_LOGGERS
 from tests.unit.platform.observability.memory import (
     MemoryLogExporter,
     MemoryMetricExporter,
@@ -116,11 +117,16 @@ def test_metrics_adapter_exports_a_final_batch_on_shutdown(
     counter.add(1, {"mime_type": "application/pdf"})
     adapter.shutdown()
 
-    assert [(metric.name, [dict(cast(Any, point.attributes)) for point in metric.data.data_points])
-            for batch in exporter.batches
-            for resource_batch in batch.resource_metrics
-            for scope_batch in resource_batch.scope_metrics
-            for metric in scope_batch.metrics] == [
+    assert [
+        (
+            metric.name,
+            [dict(cast(Any, point.attributes)) for point in metric.data.data_points],
+        )
+        for batch in exporter.batches
+        for resource_batch in batch.resource_metrics
+        for scope_batch in resource_batch.scope_metrics
+        for metric in scope_batch.metrics
+    ] == [
         ("tally", [{"mime_type": "application/pdf"}]),
     ]
 
@@ -166,7 +172,10 @@ def test_logs_adapter_flushes_its_records_on_shutdown(
     app_log.info("payload ready")
     adapter.shutdown()
 
-    assert any("payload ready" in str(record.log_record.body) for record in exporter.finished_records)
+    assert any(
+        "payload ready" in str(record.log_record.body)
+        for record in exporter.finished_records
+    )
 
 
 def test_logs_adapter_carries_the_code_attributes(
@@ -233,7 +242,7 @@ def test_logs_adapter_shutdown_is_idempotent(resource: Resource) -> None:
     adapter.shutdown()
 
 
-@pytest.mark.parametrize("name", _UVICORN_LOGGERS)
+@pytest.mark.parametrize("name", UVICORN_LOGGERS)
 def test_the_uvicorn_loggers_are_cut_from_the_otel_path(
     resource: Resource, name: str
 ) -> None:
