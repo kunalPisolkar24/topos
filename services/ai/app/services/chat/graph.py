@@ -489,19 +489,20 @@ def _make_answer_node(llm: LLMProvider, max_context_chars: int):
             writer(NOT_FOUND_TEXT)
             writer({"cited_post_ids": []})
             return {"answer": NOT_FOUND_TEXT, "cited_post_ids": []}
-        parts: list[str] = []
-        for delta in llm.stream(
-            CHAT_SYSTEM_PROMPT,
-            chat_user_prompt(
-                state["query"],
-                _history_tuples(state),
-                _numbered(posts),
-                state["summary"],
-            ),
-            max_tokens=ANSWER_MAX_TOKENS,
-            temperature=0.2,
-        ):
-            parts.append(delta)
+        parts = list(
+            llm.stream(
+                CHAT_SYSTEM_PROMPT,
+                chat_user_prompt(
+                    state["query"],
+                    _history_tuples(state),
+                    _numbered(posts),
+                    state["summary"],
+                ),
+                max_tokens=ANSWER_MAX_TOKENS,
+                temperature=0.2,
+            )
+        )
+        for delta in parts:
             writer(delta)
         answer_text = "".join(parts)
         cited = _cited_post_ids(answer_text, posts)

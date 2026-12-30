@@ -3,7 +3,11 @@ from datetime import datetime
 
 import pytest
 
-from app.platform.llm.errors import LLMUnavailableError
+from app.platform.llm.errors import (
+    ContentFilteredError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 from app.platform.llm.interfaces import ToolReply, ToolRequest, ToolSpec, TurnMessage
 from app.platform.llm.prompts import (
     EXPAND_QUERY_PROMPT,
@@ -414,7 +418,7 @@ def test_citations_dedupe_and_ignore_out_of_range() -> None:
     assert result.cited_post_ids == ["post-2", "post-1"]
 
 
-def test_mid_stream_llm_error_becomes_error_event() -> None:
+def test_mid_stream_llm_error_becomes_error_event_without_partial_text() -> None:
     llm = FakeLLM()
     index = FakePostIndex()
     index.chunk_results["What is rust?"] = _three_posts()
@@ -423,9 +427,31 @@ def test_mid_stream_llm_error_becomes_error_event() -> None:
 
     events = list(service.stream_answer(_input()))
 
-    assert events[0].delta == "partial "
-    assert events[1].error == "chat generation failed"
+    assert all(event.delta == "" for event in events)
+    assert events[0].error == "chat generation failed"
+    assert isinstance(events[0].error_exc, LLMUnavailableError)
     assert events[-1].done
+
+
+def test_filtered_stream_raises_the_filtered_error_for_direct_answers() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = _three_posts()
+    llm.stream_deltas = ["partial ", ContentFilteredError("guardrail")]
+    service = _service(llm, index)
+
+    with pytest.raises(ContentFilteredError):
+        service.answer(_input())
+
+
+def test_expired_deadline_raises_timeout_for_direct_answers() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = _three_posts()
+    service = _service(llm, index, deadline_seconds=0.0)
+
+    with pytest.raises(LLMTimeoutError):
+        service.answer(_input())
 
 
 def test_mid_stream_llm_error_raises_for_direct_answer() -> None:

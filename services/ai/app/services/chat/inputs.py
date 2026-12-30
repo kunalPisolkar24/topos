@@ -31,6 +31,7 @@ class ChatEvent:
     done: bool = False
     cited_post_ids: list[str] = field(default_factory=list)
     error: str = ""
+    error_exc: Exception | None = None
 
 
 @dataclass(frozen=True)

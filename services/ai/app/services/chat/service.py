@@ -22,6 +22,8 @@ class ChatServiceImpl:
         cited: list[str] = []
         for event in self.stream_answer(request):
             if event.error:
+                if event.error_exc is not None:
+                    raise event.error_exc
                 raise LLMUnavailableError("chat generation failed")
             if event.delta:
                 parts.append(event.delta)
@@ -49,7 +51,7 @@ class ChatServiceImpl:
                 thread_id=state["thread_id"],
                 error=str(exc),
             )
-            yield ChatEvent(error="chat generation failed")
+            yield ChatEvent(error="chat generation failed", error_exc=exc)
         yield ChatEvent(done=True, cited_post_ids=cited)
 
     def _initial_state(self, request: ChatInput) -> ChatState:
