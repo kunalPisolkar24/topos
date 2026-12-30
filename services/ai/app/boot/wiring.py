@@ -8,9 +8,8 @@ from psycopg_pool import ConnectionPool
 from qdrant_client import QdrantClient
 
 from ..config.factories.aws_client_factory import AWSClientFactory
-from ..config.factories.config_factory import ConfigFactory
 from ..config.settings import Settings
-from ..config.types import DeploymentEnvironment, EmbeddingMode
+from ..config.types import EmbeddingMode
 from ..platform.embedding.adapters.fastembed import FastEmbedAdapter
 from ..platform.embedding.adapters.inference import InferenceAdapter
 from ..platform.embedding.interfaces import EmbeddingProvider
@@ -47,10 +46,6 @@ from ..services.user_taste.service import UserTasteRecorder
 
 _POSTGRES_CONNECT_BUDGET_SECONDS = 15.0
 _POSTGRES_CONNECT_RETRY_SECONDS = 1.0
-
-
-def resolve_settings(flick: DeploymentEnvironment) -> Settings:
-    return Settings.from_provider(ConfigFactory.create(flick))
 
 
 def build_llm(settings: Settings) -> LLMProvider:

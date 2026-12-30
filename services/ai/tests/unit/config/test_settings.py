@@ -5,8 +5,9 @@ from pydantic import ValidationError
 
 from app.config.adapters import dotenv as dotenv_module
 from app.config.adapters.dotenv import DotEnvAdapter
-from app.config.provider import DevConfig
-from app.config.settings import Settings, deployment_flick
+from app.config.load import deployment_flick
+from app.config.planes.dev_source import DevSource
+from app.config.settings import Settings
 from app.config.types import EmbeddingMode
 
 _DATABASE_URL = "postgresql://ai:secret@localhost:5432/ai_db?sslmode=disable"
@@ -45,7 +46,7 @@ def test_a_dev_plane_off_the_process_env_fills_the_required_key(
     monkeypatch.setenv("API_KEY", "a" * 20)
     monkeypatch.setenv("DATABASE_URL", _DATABASE_URL)
 
-    settings = Settings.from_provider(DevConfig(DotEnvAdapter()))
+    settings = Settings.from_provider(DevSource(DotEnvAdapter()))
 
     assert settings.api_key == "a" * 20
 
@@ -522,6 +523,4 @@ def test_a_non_positive_postgres_pool_value_fails_the_boot(
     key: str, seeded: str
 ) -> None:
     with pytest.raises(ValidationError):
-        Settings.from_provider(
-            StubProvider({"API_KEY": "a" * 20, key: seeded})
-        )
+        Settings.from_provider(StubProvider({"API_KEY": "a" * 20, key: seeded}))

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 
-from ..config.settings import deployment_flick
+from ..config.load import load
 from ..platform.observability.inputs import BuildObservabilityInput
 from ..platform.observability.logger import configure_logging
 from ..platform.observability.otel.boot import build_observability_service
@@ -18,7 +18,6 @@ from .wiring import (
     build_post_index_event_service,
     build_postgres,
     build_reranker,
-    resolve_settings,
 )
 
 logger = structlog.get_logger(__name__)
@@ -33,8 +32,7 @@ def _shutdown_step(step: str, close: Callable[[], None]) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    flick = deployment_flick()
-    settings = resolve_settings(flick)
+    flick, settings = load()
     app.state.settings = settings
     configure_logging(
         settings.log_level,

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from app.boot import lifecycle as boot
 from app.boot import wiring
+from app.config import load as config_loader
 from app.config.settings import Settings
 from app.config.types import DeploymentEnvironment
 from app.platform.embedding.interfaces import EmbeddingProvider
@@ -104,8 +105,9 @@ def settings() -> _SettingsFactory:
 
 
 def test_settings_come_from_the_config_plane(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV_TYPE", "dev")
     monkeypatch.setattr(
-        wiring,
+        config_loader,
         "ConfigFactory",
         SimpleNamespace(
             create=lambda flick: StubProvider(
@@ -118,8 +120,9 @@ def test_settings_come_from_the_config_plane(monkeypatch: pytest.MonkeyPatch) ->
         ),
     )
 
-    resolved = wiring.resolve_settings(DeploymentEnvironment.DEV)
+    flick, resolved = config_loader.load()
 
+    assert flick is DeploymentEnvironment.DEV
     assert resolved.api_key == "a" * 20
     assert resolved.log_level == "debug"
 
@@ -129,7 +132,7 @@ def test_lifespan_wires_state_and_flushes_on_exit(
 ) -> None:
     resolved = settings()
     obs = SpyObservability()
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: resolved)
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, resolved))
     monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
     app = FastAPI()
 
@@ -164,7 +167,7 @@ def test_lifespan_shutdown_steps_do_not_mask_each_other(
             events.append("post_index")
 
     obs = SpyObservability()
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
     monkeypatch.setattr(boot, "build_postgres", lambda settings: AngryPostgres())
     monkeypatch.setattr(
@@ -196,7 +199,7 @@ def test_lifespan_configures_logging_from_the_settings(
             level=level, service=service, version=version, environment=environment
         )
 
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "configure_logging", capture)
     monkeypatch.setattr(
         boot, "build_observability_service", lambda *_: SpyObservability()
@@ -231,7 +234,7 @@ def test_lifespan_flushes_when_a_later_wiring_step_fails(
             if self.calls == 1:
                 raise RuntimeError("wiring broke")
 
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
     monkeypatch.setattr(boot, "logger", FlakyLogger())
     app = FastAPI()
@@ -251,7 +254,7 @@ def test_lifespan_does_not_flush_when_observability_never_starts(
     def fail(*_: Any) -> None:
         raise RuntimeError("no telemetry")
 
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "build_observability_service", fail)
     app = FastAPI()
 
@@ -274,7 +277,7 @@ def test_lifespan_wires_the_llm_from_settings(
         built_with.append(candidate)
         return sentinel
 
-    monkeypatch.setattr(boot, "resolve_settings", lambda flick: resolved)
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, resolved))
     monkeypatch.setattr(boot, "build_llm", build)
     monkeypatch.setattr(
         boot, "build_observability_service", lambda *_: NullObservability()

@@ -1,5 +1,3 @@
-import os
-
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -53,17 +51,18 @@ from .constants import (
     DEFAULT_SPARSE_EMBEDDING_MODEL,
     NEW_RELIC_LICENSE_KEY_MIN_LENGTH,
 )
-from .interfaces import ConfigProvider
-from .types import DeploymentEnvironment, EmbeddingMode
-
-
-def deployment_flick() -> DeploymentEnvironment:
-    raw = os.environ.get("ENV_TYPE", "").strip().lower()
-    if raw in ("", "dev"):
-        return DeploymentEnvironment.DEV
-    if raw == "prod":
-        return DeploymentEnvironment.PROD
-    raise ValueError(f"ENV_TYPE must be 'dev' or 'prod', got {raw!r}")
+from .planes.interfaces import Source
+from .types import EmbeddingMode
+from .utils.validators import (
+    http_url,
+    log_level,
+    lowered_trimmed,
+    optional_http_url,
+    postgres_url,
+    sample_ratio,
+    trimmed_optional,
+    trimmed_required,
+)
 
 
 class Settings(BaseModel):
@@ -145,40 +144,24 @@ class Settings(BaseModel):
     @field_validator("embedding_mode", mode="before")
     @classmethod
     def _trimmed_embedding_mode(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip().lower()
-        return value
+        return lowered_trimmed(value)
 
     @field_validator(
         "embedding_cache_dir", "embedding_sparse_model", "qdrant_api_key", mode="before"
     )
     @classmethod
     def _trimmed_optional_text(cls, value: object) -> str:
-        if value is None:
-            return ""
-        if not isinstance(value, str):
-            raise TypeError("value must be a string")
-        return value.strip()
+        return trimmed_optional(value)
 
     @field_validator("qdrant_url", mode="before")
     @classmethod
     def _http_qdrant_url(cls, value: object) -> str:
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("QDRANT_URL must be a non-empty http(s) URL")
-        trimmed = value.strip()
-        if not trimmed.startswith(("http://", "https://")):
-            raise ValueError("QDRANT_URL must start with http:// or https://")
-        return trimmed
+        return http_url(value, "QDRANT_URL")
 
     @field_validator("database_url", mode="before")
     @classmethod
     def _postgres_database_url(cls, value: object) -> str:
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("DATABASE_URL is required")
-        trimmed = value.strip()
-        if not trimmed.startswith(("postgres://", "postgresql://")):
-            raise ValueError("DATABASE_URL must be a postgres:// or postgresql:// URL")
-        return trimmed
+        return postgres_url(value)
 
     @model_validator(mode="after")
     def _gate_postgres_pool(self) -> "Settings":
@@ -214,23 +197,12 @@ class Settings(BaseModel):
     )
     @classmethod
     def _trimmed_required_text(cls, value: object) -> str:
-        if not isinstance(value, str):
-            raise TypeError("value must be a non-empty string")
-        return value.strip()
+        return trimmed_required(value)
 
     @field_validator("aws_endpoint_url", mode="before")
     @classmethod
     def _optional_endpoint(cls, value: object) -> str | None:
-        if value is None:
-            return None
-        if not isinstance(value, str):
-            raise TypeError("AWS_ENDPOINT_URL must be an http(s) URL")
-        trimmed = value.strip()
-        if not trimmed:
-            return None
-        if not trimmed.startswith(("http://", "https://")):
-            raise ValueError("AWS_ENDPOINT_URL must start with http:// or https://")
-        return trimmed
+        return optional_http_url(value, "AWS_ENDPOINT_URL")
 
     @model_validator(mode="after")
     def _gate_observability(self) -> "Settings":
@@ -251,35 +223,15 @@ class Settings(BaseModel):
     @field_validator("log_level", mode="before")
     @classmethod
     def _known_log_level(cls, value: object) -> str:
-        if value is None:
-            return DEFAULT_LOG_LEVEL
-        if not isinstance(value, str):
-            raise TypeError(
-                "LOG_LEVEL must be one of debug, info, warn, error, critical"
-            )
-        normalized = value.strip().lower()
-        if not normalized:
-            return DEFAULT_LOG_LEVEL
-        if normalized == "warn":
-            normalized = "warning"
-        if normalized not in ("debug", "info", "warning", "error", "critical"):
-            raise ValueError(
-                "LOG_LEVEL must be one of debug, info, warn, error, critical; "
-                f"got {value!r}"
-            )
-        return normalized
+        return log_level(value)
 
     @field_validator("otel_trace_sample_ratio")
     @classmethod
     def _sample_stays_inside_its_unit_interval(cls, value: float) -> float:
-        if not 0.0 < value <= 1.0:
-            raise ValueError(
-                "otel_trace_sample_ratio must lie in the interval (0, 1] (observability.md)"
-            )
-        return value
+        return sample_ratio(value)
 
     @classmethod
-    def from_provider(cls, provider: ConfigProvider) -> "Settings":
+    def from_provider(cls, provider: Source) -> "Settings":
         values: dict[str, str] = {}
         for name in cls.model_fields:
             value = provider.get(name.upper())

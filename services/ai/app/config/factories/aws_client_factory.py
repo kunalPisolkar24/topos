@@ -1,6 +1,8 @@
 import os
 from typing import Any
 
+from ..adapters.parameters import ParameterStoreAdapter
+from ..adapters.secrets_manager import SecretsManagerAdapter
 from ..errors import ConfigFetchError
 
 
@@ -17,6 +19,12 @@ class AWSClientFactory:
                 "the prod plane needs AWS_REGION in the environment; compose injects it from infra/environments/.env"
             )
         return cls(region)
+
+    def new_secrets_manager_adapter(self) -> SecretsManagerAdapter:
+        return SecretsManagerAdapter(self.create_client("secretsmanager"))
+
+    def new_parameter_store_adapter(self) -> ParameterStoreAdapter:
+        return ParameterStoreAdapter(self.create_client("ssm"))
 
     def create_client(self, service: str, *, config: Any = None) -> Any:
         import boto3

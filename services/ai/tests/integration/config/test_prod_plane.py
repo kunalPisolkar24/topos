@@ -5,8 +5,7 @@ import pytest
 
 from app.config.adapters.dotenv import DotEnvAdapter
 from app.config.errors import ConfigFetchError
-from app.config.factories.config_factory import ConfigFactory
-from app.config.settings import Settings, deployment_flick
+from app.config.load import load
 
 LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 PLANE_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
@@ -43,13 +42,15 @@ def test_the_prod_plane_reads_the_seeded_local_planes(
     env = DotEnvAdapter(PLANE_PATH).fetch()
     _plane(monkeypatch, tmp_path, env["AWS_REGION"])
 
-    settings = Settings.from_provider(ConfigFactory.create(deployment_flick()))
+    _, settings = load()
 
     for name in _SECRET_NAMES:
         seeded = env.get(name, "")
         resolved = getattr(settings, name.lower())
         if seeded == "":
-            assert resolved is None, f"{name} must stay unset when the plane does not seed it"
+            assert resolved is None, (
+                f"{name} must stay unset when the plane does not seed it"
+            )
         elif resolved != seeded:
             pytest.fail(f"{name} did not come off the seeded secrets blob")
 
@@ -75,7 +76,7 @@ def test_a_dead_plane_fails_the_boot_loudly(
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:9999")
 
     with pytest.raises(ConfigFetchError) as excinfo:
-        Settings.from_provider(ConfigFactory.create(deployment_flick()))
+        load()
 
     assert "topos/ai/secrets" in str(excinfo.value)
     assert "check the runtime role" in str(excinfo.value)

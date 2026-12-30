@@ -14,9 +14,8 @@ from app.boot.wiring import (
     build_llm,
     build_post_index,
     build_reranker,
-    resolve_settings,
 )
-from app.config.settings import deployment_flick
+from app.config.load import load
 from app.platform.vector.inputs import PostIndexInput
 from app.platform.vector.interfaces import PostIndex
 from app.services.chat.inputs import ChatInput, HistoryTurn
@@ -48,7 +47,7 @@ def main() -> int:
     parser.add_argument("--no-judge", action="store_true")
     args = parser.parse_args()
 
-    settings = resolve_settings(deployment_flick())
+    _, settings = load()
     updates: dict[str, object] = {}
     if args.no_reranker:
         updates["chat_rerank_enabled"] = False

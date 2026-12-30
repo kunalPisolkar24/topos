@@ -1,19 +1,21 @@
-import io
 import json
 import sys
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
-from app.config.errors import ConfigFetchError
+from app.config.errors import ConfigError, ConfigFetchError
 from app.config.factories.aws_client_factory import AWSClientFactory
 from app.config.factories.config_factory import ConfigFactory
-from app.config.provider import DevConfig, ProdConfig
-from app.platform.observability.logger import configure_logging
+from app.config.planes.dev_source import DevSource
+from app.config.planes.prod_source import ProdSource
+from app.config.types import DeploymentEnvironment
 
 
-def test_prod_wiring_builds_both_aws_planes_secrets_first(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prod_wiring_builds_both_aws_planes_secrets_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("AWS_REGION", "ap-southeast-2")
     built: list[str] = []
 
@@ -29,13 +31,15 @@ def test_prod_wiring_builds_both_aws_planes_secrets_first(monkeypatch: pytest.Mo
         built.append(service)
         return FakeSecrets() if service == "secretsmanager" else FakeSsm()
 
-    monkeypatch.setattr(AWSClientFactory, "create_client", lambda self, service: fake_client(service))
+    monkeypatch.setattr(
+        AWSClientFactory, "create_client", lambda self, service: fake_client(service)
+    )
 
-    provider = ConfigFactory.create("prod")
+    source = ConfigFactory.create(DeploymentEnvironment.PROD)
 
-    assert isinstance(provider, ProdConfig)
+    assert isinstance(source, ProdSource)
     assert built == ["secretsmanager", "ssm"]
-    assert provider.get("API_KEY") == "k" * 20
+    assert source.get("API_KEY") == "k" * 20
 
 
 def test_dev_wiring_never_touches_the_aws_side(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -44,18 +48,12 @@ def test_dev_wiring_never_touches_the_aws_side(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(AWSClientFactory, "from_env", classmethod(not_built))
 
-    assert isinstance(ConfigFactory.create("dev"), DevConfig)
+    assert isinstance(ConfigFactory.create(DeploymentEnvironment.DEV), DevSource)
 
 
-def test_a_garbage_flick_warns_and_boots_the_dev_plane(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    import logging
-
-    configure_logging(stream=io.StringIO())
-    with caplog.at_level(logging.WARNING):
-        ConfigFactory.create("staging")
-    assert any("neither dev nor prod" in record.getMessage() for record in caplog.records)
+def test_an_unknown_flick_fails_closed() -> None:
+    with pytest.raises(ConfigError, match="unknown deployment environment"):
+        ConfigFactory.create(cast(DeploymentEnvironment, cast(object, "staging")))
 
 
 def test_from_env_fails_without_region(monkeypatch: pytest.MonkeyPatch) -> None:
