@@ -183,7 +183,8 @@ def _budget_posts(posts: list[GroundedPost], budget: int) -> list[GroundedPost]:
                         post_id=post.post_id, title=post.title, excerpts=(truncated,)
                     )
                 )
-        break
+                break
+        continue
     return selected
 
 

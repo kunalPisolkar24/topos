@@ -606,6 +606,24 @@ def test_expired_deadline_fails_before_any_llm_call() -> None:
     assert llm.stream_calls == []
 
 
+def test_context_budget_skips_oversized_posts_but_keeps_smaller_ones() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = [
+        _hit("post-1", "FirstTitle", "x" * 40),
+        _hit("post-2", "HugeTitle", "y" * 500),
+        _hit("post-3", "ThirdTitle", "z" * 10),
+    ]
+    service = _service(llm, index, max_context_chars=120)
+
+    service.answer(_input())
+
+    answer_user = llm.stream_calls[0][1]
+    assert "FirstTitle" in answer_user
+    assert "HugeTitle" not in answer_user
+    assert "ThirdTitle" in answer_user
+
+
 def test_context_budget_truncates_posts() -> None:
     llm = FakeLLM()
     index = FakePostIndex()
