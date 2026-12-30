@@ -13,7 +13,7 @@ def _normalized_tags(tags: tuple[str, ...]) -> tuple[str, ...]:
     seen: set[str] = set()
     normalized: list[str] = []
     for tag in tags:
-        cleaned = tag.strip()
+        cleaned = tag.strip().lower()
         if cleaned and cleaned not in seen:
             seen.add(cleaned)
             normalized.append(cleaned)

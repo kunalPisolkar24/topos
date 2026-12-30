@@ -68,7 +68,8 @@ def fold_profile(
     )
 
     tag_weights = dict(previous.tag_weights) if previous is not None else {}
-    for tag in post_tags:
+    for raw_tag in post_tags:
+        tag = raw_tag.strip().lower()
         if not tag:
             continue
         if tag not in tag_weights and len(tag_weights) >= max_tags:

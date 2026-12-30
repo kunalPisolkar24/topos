@@ -36,7 +36,7 @@ def test_tags_are_trimmed_deduped_and_blanks_dropped() -> None:
         post_id="post-1",
         title="a title",
         body="a body",
-        tags=(" rust ", "python", "rust", "", "  "),
+        tags=(" Rust ", "PYTHON", "rust", "", "  "),
     )
 
     assert post.tags == ("rust", "python")

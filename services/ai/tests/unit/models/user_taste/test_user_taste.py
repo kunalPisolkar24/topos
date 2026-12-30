@@ -89,6 +89,12 @@ def test_fold_weights_by_accumulated_total() -> None:
     assert profile.total_weight == 4.0
 
 
+def test_tag_casing_is_normalized_when_folding() -> None:
+    profile = _fold(post_tags=("Rust", "rust", " Go "), weight=2.0)
+
+    assert profile.tag_weights == {"rust": 4.0, "go": 2.0}
+
+
 def test_tag_weight_is_capped() -> None:
     profile = _fold(_previous(tag_weights={"go": 9.0}), post_tags=("go",), weight=3.0)
 
