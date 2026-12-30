@@ -149,6 +149,41 @@ def test_lifespan_wires_state_and_flushes_on_exit(
     asyncio.run(exercise())
 
 
+def test_lifespan_shutdown_steps_do_not_mask_each_other(
+    monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
+) -> None:
+    events: list[str] = []
+
+    class AngryPostgres(_StubPostgres):
+        def close(self) -> None:
+            events.append("postgres")
+            raise RuntimeError("pg close broke")
+
+    class RecordingPostIndex(_StubPostIndex):
+        def close(self) -> None:
+            events.append("post_index")
+
+    obs = SpyObservability()
+    monkeypatch.setattr(boot, "resolve_settings", lambda flick: settings())
+    monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
+    monkeypatch.setattr(boot, "build_postgres", lambda settings: AngryPostgres())
+    monkeypatch.setattr(
+        boot,
+        "build_post_index",
+        lambda settings, embedder: RecordingPostIndex(),
+    )
+    app = FastAPI()
+
+    async def exercise() -> None:
+        async with boot.lifespan(app):
+            pass
+
+    asyncio.run(exercise())
+
+    assert events == ["postgres", "post_index"]
+    assert obs.shutdowns == 1
+
+
 def test_lifespan_configures_logging_from_the_settings(
     monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
 ) -> None:

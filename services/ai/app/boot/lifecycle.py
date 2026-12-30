@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 
 import structlog
@@ -22,6 +22,13 @@ from .wiring import (
 )
 
 logger = structlog.get_logger(__name__)
+
+
+def _shutdown_step(step: str, close: Callable[[], None]) -> None:
+    try:
+        close()
+    except Exception as exc:
+        logger.warning("shutdown step failed", step=step, error=str(exc), exc_info=True)
 
 
 @asynccontextmanager
@@ -91,9 +98,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         yield
     finally:
         if postgres is not None:
-            postgres.close()
+            _shutdown_step("postgres", postgres.close)
         if post_index is not None:
-            post_index.close()
+            _shutdown_step("post_index", post_index.close)
         if obs is not None:
             logger.info("shutdown complete")
-            obs.shutdown()
+            _shutdown_step("observability", obs.shutdown)
