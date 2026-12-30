@@ -409,6 +409,7 @@ def _make_tool_loop_node(
 ):
     def tool_loop(state: ChatState) -> dict[str, Any]:
         posts = list(state["posts"])
+        initial_posts = list(posts)
         made = state["tool_calls_made"]
         system = TOOL_AGENT_PROMPT
         if state["judge_relevant"] is False:
@@ -470,7 +471,10 @@ def _make_tool_loop_node(
             tool_calls=made,
             posts=len(posts),
         )
-        return {"posts": posts, "tool_calls_made": made}
+        result: dict[str, Any] = {"posts": posts, "tool_calls_made": made}
+        if posts != initial_posts:
+            result["judge_relevant"] = None
+        return result
 
     return tool_loop
 

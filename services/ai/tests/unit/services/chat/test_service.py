@@ -332,6 +332,68 @@ def test_thin_retrieval_judge_irrelevant_recovers_via_tools() -> None:
     assert ("rust borrow checker", 9) in index.search_calls
 
 
+def test_thin_judge_irrelevant_tool_excerpt_for_same_post_answers() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = [_hit("post-1", "Rust", "Weak text.")]
+    index.chunk_results["rust deep"] = [
+        _hit("post-1", "Rust", "Deep excerpt about ownership.")
+    ]
+    llm.complete_replies[JUDGE_RELEVANCE_PROMPT] = [
+        '{"relevant": false, "evidence_post_index": null}'
+    ]
+    llm.tool_replies = [
+        ToolReply(
+            text="",
+            tool_requests=(
+                ToolRequest(
+                    id="t1",
+                    name="search_posts",
+                    arguments={"query": "rust deep"},
+                ),
+            ),
+        ),
+        ToolReply(text="enough"),
+    ]
+    llm.stream_deltas = ["Ownership [1]."]
+    service = _service(llm, index)
+
+    result = service.answer(_input())
+
+    assert result.content == "Ownership [1]."
+    assert result.cited_post_ids == ["post-1"]
+    assert len(llm.stream_calls) == 1
+
+
+def test_thin_judge_irrelevant_and_tools_find_nothing_answers_not_found() -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = [_hit("post-1", "Rust", "Weak text.")]
+    llm.complete_replies[JUDGE_RELEVANCE_PROMPT] = [
+        '{"relevant": false, "evidence_post_index": null}'
+    ]
+    llm.tool_replies = [
+        ToolReply(
+            text="",
+            tool_requests=(
+                ToolRequest(
+                    id="t1",
+                    name="search_posts",
+                    arguments={"query": "unrelated topic"},
+                ),
+            ),
+        ),
+        ToolReply(text="enough"),
+    ]
+    service = _service(llm, index)
+
+    result = service.answer(_input())
+
+    assert result.content == NOT_FOUND_TEXT
+    assert result.cited_post_ids == []
+    assert llm.stream_calls == []
+
+
 def test_judge_garbage_verdict_fails_open() -> None:
     llm = FakeLLM()
     index = FakePostIndex()
