@@ -93,33 +93,44 @@ class QdrantPostIndex:
     def _ensure_collection(self, name: str, *, is_chunks: bool) -> None:
         if self._client.collection_exists(name):
             self._verify_collection(name)
-            return
-        self._client.create_collection(
-            collection_name=name,
-            vectors_config={
-                DENSE_VECTOR: models.VectorParams(
-                    size=self._vector_size,
-                    distance=models.Distance.COSINE,
-                )
-            },
-            sparse_vectors_config=(
-                {SPARSE_VECTOR: models.SparseVectorParams(modifier=models.Modifier.IDF)}
-                if self._sparse_enabled
-                else None
-            ),
-        )
-        if is_chunks:
-            self._client.create_payload_index(
-                collection_name=name,
-                field_name="post_id",
-                field_schema=models.PayloadSchemaType.KEYWORD,
-            )
         else:
-            self._client.create_payload_index(
-                collection_name=name,
-                field_name="created_at",
-                field_schema=models.PayloadSchemaType.DATETIME,
-            )
+            try:
+                self._client.create_collection(
+                    collection_name=name,
+                    vectors_config={
+                        DENSE_VECTOR: models.VectorParams(
+                            size=self._vector_size,
+                            distance=models.Distance.COSINE,
+                        )
+                    },
+                    sparse_vectors_config=(
+                        {
+                            SPARSE_VECTOR: models.SparseVectorParams(
+                                modifier=models.Modifier.IDF
+                            )
+                        }
+                        if self._sparse_enabled
+                        else None
+                    ),
+                )
+            except Exception:
+                if not self._client.collection_exists(name):
+                    raise
+                self._verify_collection(name)
+        self._ensure_payload_index(name, is_chunks=is_chunks)
+
+    def _ensure_payload_index(self, name: str, *, is_chunks: bool) -> None:
+        if is_chunks:
+            field_name: str = "post_id"
+            field_schema = models.PayloadSchemaType.KEYWORD
+        else:
+            field_name = "created_at"
+            field_schema = models.PayloadSchemaType.DATETIME
+        self._client.create_payload_index(
+            collection_name=name,
+            field_name=field_name,
+            field_schema=field_schema,
+        )
 
     def _verify_collection(self, name: str) -> None:
         info = self._client.get_collection(name)
@@ -131,6 +142,11 @@ class QdrantPostIndex:
             raise VectorStoreError(
                 f"collection {name!r} dense vector size does not match "
                 f"configured size {self._vector_size}"
+            )
+        if dense_params.distance != models.Distance.COSINE:
+            raise VectorStoreError(
+                f"collection {name!r} dense distance does not match "
+                "the configured cosine distance"
             )
         has_sparse = (
             isinstance(sparse_vectors, dict) and SPARSE_VECTOR in sparse_vectors

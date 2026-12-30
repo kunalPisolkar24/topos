@@ -219,6 +219,65 @@ def test_ensure_collection_rejects_a_sparse_mismatch() -> None:
         index.ensure_collection()
 
 
+class _RaceLosingClient:
+    def __init__(self) -> None:
+        self.payload_indexes: list[dict[str, Any]] = []
+        self._exists_calls = 0
+
+    def collection_exists(self, collection_name: str) -> bool:
+        self._exists_calls += 1
+        return self._exists_calls > 1
+
+    def create_collection(self, **kwargs: Any) -> None:
+        raise RuntimeError("collection already exists")
+
+    def get_collection(self, collection_name: str) -> Any:
+        return SimpleNamespace(
+            config=SimpleNamespace(
+                params=SimpleNamespace(
+                    vectors={
+                        "dense": SimpleNamespace(
+                            size=384, distance=models.Distance.COSINE
+                        )
+                    },
+                    sparse_vectors={"sparse": object()},
+                )
+            )
+        )
+
+    def create_payload_index(self, **kwargs: Any) -> None:
+        self.payload_indexes.append(kwargs)
+
+
+def test_ensure_collection_tolerates_a_creation_race() -> None:
+    client = _RaceLosingClient()
+    index = _index(client, StubEmbedder())
+
+    index.ensure_collection()
+
+    fields = {
+        (call["collection_name"], call["field_name"]) for call in client.payload_indexes
+    }
+    assert fields == {("posts", "created_at"), ("posts_chunks", "post_id")}
+
+
+def test_ensure_collection_rejects_a_distance_mismatch() -> None:
+    client = QdrantClient(":memory:")
+    client.create_collection(
+        "posts",
+        vectors_config={
+            "dense": models.VectorParams(size=384, distance=models.Distance.DOT)
+        },
+        sparse_vectors_config={
+            "sparse": models.SparseVectorParams(modifier=models.Modifier.IDF)
+        },
+    )
+    index = _index(client, StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="distance"):
+        index.ensure_collection()
+
+
 def test_index_post_stores_a_minimal_payload() -> None:
     client = QdrantClient(":memory:")
     embedder = StubEmbedder()
