@@ -4,7 +4,7 @@ from typing import Protocol
 
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-from ..errors import RerankError
+from ..errors import rerank_errors
 
 
 class _RerankerModel(Protocol):
@@ -30,23 +30,17 @@ class FastEmbedRerankAdapter:
         if not documents:
             return []
         model = self._load_model()
-        try:
+        with rerank_errors("rerank failed"):
             return [float(score) for score in model.rerank(query, documents)]
-        except RerankError:
-            raise
-        except Exception as exc:
-            raise RerankError(f"rerank failed: {exc}") from exc
 
     def _load_model(self) -> _RerankerModel:
         if self._model is None:
             with self._lock:
                 if self._model is None:
-                    try:
+                    with rerank_errors(
+                        f"failed to load rerank model {self._model_name!r}"
+                    ):
                         self._model = TextCrossEncoder(
                             model_name=self._model_name, cache_dir=self._cache_dir
                         )
-                    except Exception as exc:
-                        raise RerankError(
-                            f"failed to load rerank model {self._model_name!r}: {exc}"
-                        ) from exc
         return self._model
