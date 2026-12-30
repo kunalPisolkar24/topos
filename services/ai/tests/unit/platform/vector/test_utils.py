@@ -7,13 +7,17 @@ from qdrant_client import models
 
 from app.platform.embedding.interfaces import EmbeddedText
 from app.platform.vector.adapters.utils.point import (
+    chunk_hit,
+    post_id_filter,
     to_payload,
     to_point_id,
+    to_post_id,
+    to_tags,
     to_vectors,
 )
 from app.platform.vector.errors import VectorStoreError, store_errors
-from app.platform.vector.inputs import PostIndexInput
-from app.platform.vector.utils.text import embedding_text
+from app.platform.vector.inputs import ChunkHit, PostChunk, PostIndexInput
+from app.platform.vector.utils.text import chunk_embedding_text, embedding_text
 
 
 def _post(**overrides: Any) -> PostIndexInput:
@@ -95,3 +99,70 @@ def test_store_errors_reraises_vector_store_errors_unwrapped() -> None:
 def test_store_errors_passes_through_on_success() -> None:
     with store_errors("anything"):
         pass
+
+
+def test_chunk_embedding_text_includes_heading_when_present() -> None:
+    chunk = PostChunk(heading="Intro", text="body text")
+
+    assert chunk_embedding_text("My Title", chunk) == "My Title\nIntro\nbody text"
+    assert (
+        chunk_embedding_text("My Title", PostChunk(heading="", text="body text"))
+        == "My Title\nbody text"
+    )
+
+
+def test_to_post_id_stringifies_and_defaults_to_none() -> None:
+    assert to_post_id({"post_id": 123}) == "123"
+    assert to_post_id({"post_id": "post-1"}) == "post-1"
+    assert to_post_id({}) is None
+    assert to_post_id({"post_id": None}) is None
+
+
+def test_to_tags_stringifies_and_defaults_to_empty() -> None:
+    assert to_tags({"tags": ["rust", 42]}) == ("rust", "42")
+    assert to_tags({}) == ()
+    assert to_tags({"tags": None}) == ()
+
+
+def test_post_id_filter_matches_the_post_id_field() -> None:
+    assert post_id_filter("post-1") == models.Filter(
+        must=[
+            models.FieldCondition(
+                key="post_id",
+                match=models.MatchValue(value="post-1"),
+            )
+        ]
+    )
+
+
+def test_chunk_hit_builds_hit_from_payload() -> None:
+    hit = chunk_hit(
+        {
+            "post_id": "post-9",
+            "title": "Nine",
+            "heading": "Intro",
+            "text": "chunk text",
+            "chunk_index": "2",
+        },
+        0.75,
+    )
+
+    assert hit == ChunkHit(
+        post_id="post-9",
+        title="Nine",
+        heading="Intro",
+        text="chunk text",
+        chunk_index=2,
+        score=0.75,
+    )
+
+
+def test_chunk_hit_rejects_missing_fields_and_bad_index() -> None:
+    assert chunk_hit({"text": "chunk text"}, 0.0) is None
+    assert chunk_hit({"post_id": "post-9"}, 0.0) is None
+    assert chunk_hit({"post_id": "post-9", "text": ""}, 0.0) is None
+
+    hit = chunk_hit({"post_id": "post-9", "text": "x", "chunk_index": "bad"}, 0.0)
+
+    assert hit is not None
+    assert hit.chunk_index == 0

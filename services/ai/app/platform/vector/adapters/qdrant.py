@@ -11,46 +11,24 @@ from ..inputs import (
     ChunkHit,
     FeedCandidate,
     IndexedPostVector,
-    PostChunk,
     PostIndexInput,
 )
 from ..utils.chunk import split_post_chunks
-from ..utils.text import embedding_text
+from ..utils.text import chunk_embedding_text, embedding_text
 from .utils.point import (
     CHUNK_PAYLOAD_FIELDS,
     DENSE_VECTOR,
     SPARSE_VECTOR,
+    chunk_hit,
+    post_id_filter,
     to_chunk_payload,
     to_chunk_point_id,
     to_payload,
     to_point_id,
+    to_post_id,
+    to_tags,
     to_vectors,
 )
-
-
-def _chunk_embedding_text(title: str, chunk: PostChunk) -> str:
-    if chunk.heading:
-        return f"{title}\n{chunk.heading}\n{chunk.text}"
-    return f"{title}\n{chunk.text}"
-
-
-def _chunk_hit(payload: dict[str, Any], score: float) -> ChunkHit | None:
-    post_id = payload.get("post_id")
-    text = payload.get("text")
-    if post_id is None or not text:
-        return None
-    try:
-        chunk_index = int(payload.get("chunk_index") or 0)
-    except (TypeError, ValueError):
-        chunk_index = 0
-    return ChunkHit(
-        post_id=str(post_id),
-        title=str(payload.get("title") or ""),
-        heading=str(payload.get("heading") or ""),
-        text=str(text),
-        chunk_index=chunk_index,
-        score=score,
-    )
 
 
 class QdrantPostIndex:
@@ -172,16 +150,7 @@ class QdrantPostIndex:
     def _delete_chunks(self, post_id: str) -> None:
         self._client.delete(
             collection_name=self._chunks_collection,
-            points_selector=models.FilterSelector(
-                filter=models.Filter(
-                    must=[
-                        models.FieldCondition(
-                            key="post_id",
-                            match=models.MatchValue(value=post_id),
-                        )
-                    ]
-                )
-            ),
+            points_selector=models.FilterSelector(filter=post_id_filter(post_id)),
         )
 
     def index_post(self, post: PostIndexInput) -> None:
@@ -197,7 +166,7 @@ class QdrantPostIndex:
         if chunks:
             embedded_chunks = self._embedder.embed_documents(
                 [
-                    _chunk_embedding_text(post.title, chunk)[: self._max_chars]
+                    chunk_embedding_text(post.title, chunk)[: self._max_chars]
                     for chunk in chunks
                 ]
             )
@@ -311,13 +280,13 @@ class QdrantPostIndex:
         candidates: list[FeedCandidate] = []
         for point in response.points:
             payload = point.payload or {}
-            post_id = payload.get("post_id")
+            post_id = to_post_id(payload)
             if post_id is None:
                 continue
             candidates.append(
                 FeedCandidate(
-                    post_id=str(post_id),
-                    tags=tuple(str(tag) for tag in payload.get("tags") or []),
+                    post_id=post_id,
+                    tags=to_tags(payload),
                     score=float(point.score),
                 )
             )
@@ -345,7 +314,7 @@ class QdrantPostIndex:
                     f"indexed post {post_id!r} has no usable dense vector"
                 )
             payload = points[0].payload or {}
-            tags = tuple(str(tag) for tag in payload.get("tags") or [])
+            tags = to_tags(payload)
         dense_values = cast(list[Any], dense)
         return IndexedPostVector(
             dense=tuple(float(component) for component in dense_values),
@@ -387,7 +356,7 @@ class QdrantPostIndex:
                 )
         hits: list[ChunkHit] = []
         for point in response.points:
-            hit = _chunk_hit(point.payload or {}, float(point.score))
+            hit = chunk_hit(point.payload or {}, float(point.score))
             if hit is not None:
                 hits.append(hit)
         return hits
@@ -399,21 +368,14 @@ class QdrantPostIndex:
             while True:
                 records, next_offset = self._client.scroll(
                     collection_name=self._chunks_collection,
-                    scroll_filter=models.Filter(
-                        must=[
-                            models.FieldCondition(
-                                key="post_id",
-                                match=models.MatchValue(value=post_id),
-                            )
-                        ]
-                    ),
+                    scroll_filter=post_id_filter(post_id),
                     limit=256,
                     offset=offset,
                     with_payload=CHUNK_PAYLOAD_FIELDS,
                     with_vectors=False,
                 )
                 for record in records:
-                    hit = _chunk_hit(record.payload or {}, 0.0)
+                    hit = chunk_hit(record.payload or {}, 0.0)
                     if hit is not None:
                         hits.append(hit)
                 if next_offset is None:
@@ -466,11 +428,12 @@ class QdrantPostIndex:
                 offset=offset,
                 with_payload=["post_id"],
             )
-        return [
-            str(point.payload["post_id"])
-            for point in response.points
-            if point.payload is not None and point.payload.get("post_id") is not None
-        ]
+        post_ids: list[str] = []
+        for point in response.points:
+            post_id = to_post_id(point.payload or {})
+            if post_id is not None:
+                post_ids.append(post_id)
+        return post_ids
 
     def close(self) -> None:
         self._client.close()
