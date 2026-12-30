@@ -203,6 +203,9 @@ class _FakePostIndex:
         self.index_error: Exception | None = None
         self.delete_error: Exception | None = None
 
+    def ping(self) -> None:
+        pass
+
     def ensure_collection(self) -> None:
         pass
 

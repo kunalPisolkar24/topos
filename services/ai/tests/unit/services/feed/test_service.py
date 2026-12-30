@@ -67,6 +67,9 @@ class _FakePostIndex:
         self.explore_candidates = explore_candidates
         self.calls: list[dict[str, object]] = []
 
+    def ping(self) -> None:
+        pass
+
     def ensure_collection(self) -> None:
         pass
 

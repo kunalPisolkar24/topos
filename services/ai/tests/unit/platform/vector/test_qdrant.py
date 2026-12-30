@@ -174,6 +174,17 @@ def _index(
     )
 
 
+def test_ping_passes_only_when_the_collection_exists() -> None:
+    client = QdrantClient(":memory:")
+    index = _index(client, StubEmbedder())
+
+    with pytest.raises(VectorStoreError, match="does not exist"):
+        index.ping()
+
+    index.ensure_collection()
+    index.ping()
+
+
 def test_ensure_collection_creates_dense_and_sparse_vectors() -> None:
     client = QdrantClient(":memory:")
     index = _index(client, StubEmbedder())

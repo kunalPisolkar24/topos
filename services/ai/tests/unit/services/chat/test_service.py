@@ -81,6 +81,9 @@ class FakePostIndex:
         self.chunks_by_post: dict[str, list[ChunkHit]] = {}
         self.related_results: dict[str, list[str]] = {}
 
+    def ping(self) -> None:
+        pass
+
     def ensure_collection(self) -> None:
         pass
 

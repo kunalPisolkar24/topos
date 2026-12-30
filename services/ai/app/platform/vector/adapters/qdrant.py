@@ -82,6 +82,13 @@ class QdrantPostIndex:
         self._chunk_max_per_post = chunk_max_per_post
         self._dense_score_threshold = dense_score_threshold
 
+    def ping(self) -> None:
+        with store_errors("failed to ping vector store"):
+            if not self._client.collection_exists(self._collection):
+                raise VectorStoreError(
+                    f"collection {self._collection!r} does not exist"
+                )
+
     def ensure_collection(self) -> None:
         with store_errors(
             f"failed to ensure collections {self._collection!r} "

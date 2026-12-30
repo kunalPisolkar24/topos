@@ -94,6 +94,9 @@ class StubPostIndex:
         self.fail_embedding = False
         self.fail_store = False
 
+    def ping(self) -> None:
+        pass
+
     def ensure_collection(self) -> None:
         pass
 

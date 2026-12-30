@@ -54,6 +54,9 @@ class _StubPostgres:
 
 
 class _StubPostIndex:
+    def ping(self) -> None:
+        pass
+
     def ensure_collection(self) -> None:
         pass
 
