@@ -4,7 +4,7 @@ from typing import Any, Protocol
 from fastembed import SparseTextEmbedding, TextEmbedding
 from qdrant_client import models
 
-from ..errors import EmbeddingError
+from ..errors import EmbeddingError, embedding_errors
 from ..interfaces import EmbeddedText
 from .utils.convert import to_dense_vector, to_sparse_vector
 
@@ -29,7 +29,7 @@ class FastEmbedAdapter:
         dense_model: _DenseModel | None = None,
         sparse_model: _SparseModel | None = None,
     ) -> None:
-        try:
+        with embedding_errors(f"failed to load embedding model {dense_model_name!r}"):
             self._dense: _DenseModel = (
                 dense_model
                 if dense_model is not None
@@ -40,12 +40,6 @@ class FastEmbedAdapter:
                 self._sparse = SparseTextEmbedding(
                     model_name=sparse_model_name, cache_dir=cache_dir
                 )
-        except EmbeddingError:
-            raise
-        except Exception as exc:
-            raise EmbeddingError(
-                f"failed to load embedding model {dense_model_name!r}: {exc}"
-            ) from exc
 
     def embed_documents(self, texts: list[str]) -> list[EmbeddedText]:
         return self._embed(texts, query=False)
@@ -56,7 +50,7 @@ class FastEmbedAdapter:
     def _embed(self, texts: list[str], *, query: bool) -> list[EmbeddedText]:
         if not texts:
             return []
-        try:
+        with embedding_errors("embedding failed"):
             dense_vectors = (
                 self._dense.query_embed(texts) if query else self._dense.embed(texts)
             )
@@ -66,10 +60,6 @@ class FastEmbedAdapter:
                 sparse = [None] * len(texts)
             else:
                 sparse = [to_sparse_vector(item) for item in self._sparse.embed(texts)]
-        except EmbeddingError:
-            raise
-        except Exception as exc:
-            raise EmbeddingError(f"embedding failed: {exc}") from exc
         if len(dense) != len(texts) or len(sparse) != len(texts):
             raise EmbeddingError(
                 f"expected {len(texts)} embeddings, got dense={len(dense)} sparse={len(sparse)}"

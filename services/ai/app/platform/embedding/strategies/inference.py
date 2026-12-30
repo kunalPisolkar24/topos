@@ -1,10 +1,7 @@
 from ..adapters.interfaces import EmbeddingAdapter
 from ..interfaces import EmbeddedText
-from ..utils.validate import (
-    ensure_count,
-    ensure_dense_document,
-    ensure_sparse_matches,
-)
+from ..utils.validate import ensure_dense_document, ensure_sparse_matches
+from .utils.embed import embed_documents, embed_query
 
 
 class InferenceStrategy:
@@ -13,16 +10,10 @@ class InferenceStrategy:
         self._sparse_enabled = sparse_enabled
 
     def embed_documents(self, texts: list[str]) -> list[EmbeddedText]:
-        embedded = self._adapter.embed_documents(texts)
-        ensure_count(texts, embedded)
-        for item in embedded:
-            self._validate(item)
-        return embedded
+        return embed_documents(self._adapter, texts, self._validate)
 
     def embed_query(self, text: str) -> EmbeddedText:
-        embedded = self._adapter.embed_query(text)
-        self._validate(embedded)
-        return embedded
+        return embed_query(self._adapter, text, self._validate)
 
     def _validate(self, item: EmbeddedText) -> None:
         ensure_dense_document(item)
