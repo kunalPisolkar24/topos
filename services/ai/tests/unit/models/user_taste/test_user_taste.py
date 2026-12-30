@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.models.user_taste.user_taste import UserTasteProfile, fold_profile
+from app.models.errors import ValidationError
+from app.models.user_taste.methods import fold_profile
+from app.models.user_taste.user_taste import UserTasteProfile
 
 _NOW = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
 _MODEL = "model-a"
@@ -178,30 +180,30 @@ def test_zero_post_vector_stays_zero() -> None:
 
 
 def test_non_positive_weight_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(weight=0.0)
 
 
 def test_empty_post_dense_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(post_dense=())
 
 
 def test_non_positive_tag_cap_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(tag_weight_cap=0.0)
 
 
 def test_max_tags_below_one_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(max_tags=0)
 
 
 def test_seen_cap_below_one_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(seen_cap=0)
 
 
 def test_previous_profile_for_another_user_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         _fold(_previous(user_id="user-2"))

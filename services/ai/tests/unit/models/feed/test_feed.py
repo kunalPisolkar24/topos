@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from app.models.feed.feed import (
-    ExplorerCursor,
-    FeedCursor,
+from app.models.feed.errors import InvalidCursorError
+from app.models.feed.feed import ExplorerCursor, FeedCursor
+from app.models.feed.methods import (
     build_reasons,
     decode_explorer_cursor,
     decode_feed_cursor,
@@ -42,7 +42,7 @@ def test_cursor_round_trips() -> None:
     ],
 )
 def test_cursor_rejects_malformed_values(value: str) -> None:
-    with pytest.raises(ValueError, match="invalid feed cursor"):
+    with pytest.raises(InvalidCursorError, match="invalid feed cursor"):
         decode_feed_cursor(value)
 
 
@@ -167,7 +167,7 @@ def test_explorer_cursor_round_trips() -> None:
     ],
 )
 def test_explorer_cursor_rejects_malformed_values(value: str) -> None:
-    with pytest.raises(ValueError, match="invalid feed cursor"):
+    with pytest.raises(InvalidCursorError, match="invalid feed cursor"):
         decode_explorer_cursor(value)
 
 

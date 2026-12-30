@@ -3,12 +3,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models.feed.feed import (
-    ExplorerCursor,
-    FeedCursor,
-    encode_explorer_cursor,
-    encode_feed_cursor,
-)
+from app.models.feed.feed import ExplorerCursor, FeedCursor
+from app.models.feed.methods import encode_explorer_cursor, encode_feed_cursor
 from app.models.user_taste.user_taste import UserTasteProfile
 from app.models.users.users import RecommendMode
 from app.platform.vector.inputs import ChunkHit, FeedCandidate, PostIndexInput

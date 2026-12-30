@@ -9,11 +9,8 @@ from fastapi.testclient import TestClient
 from app.api.router import api_router
 from app.handlers.middlewares.auth import APIKeyMiddleware
 from app.handlers.middlewares.telemetry import RequestTelemetryMiddleware
-from app.models.feed.feed import (
-    FeedCursor,
-    decode_feed_cursor,
-    encode_feed_cursor,
-)
+from app.models.feed.feed import FeedCursor
+from app.models.feed.methods import decode_feed_cursor, encode_feed_cursor
 from app.models.users.users import InteractionKind, RecommendMode
 from app.platform.embedding.errors import EmbeddingError
 from app.platform.llm.interfaces import ToolReply, ToolSpec, TurnMessage

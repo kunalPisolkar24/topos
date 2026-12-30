@@ -3,7 +3,8 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
-from ...models.user_taste.user_taste import UserTasteProfile, fold_profile
+from ...models.user_taste.methods import fold_profile
+from ...models.user_taste.user_taste import UserTasteProfile
 from ...platform.db.errors import db_errors
 from ...platform.db.interfaces import Db
 from ...platform.db.utils.row import require_row

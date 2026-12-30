@@ -3,9 +3,8 @@ import random
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from ...models.feed.feed import (
-    ExplorerCursor,
-    FeedCursor,
+from ...models.feed.feed import ExplorerCursor, FeedCursor
+from ...models.feed.methods import (
     build_reasons,
     decode_explorer_cursor,
     decode_feed_cursor,

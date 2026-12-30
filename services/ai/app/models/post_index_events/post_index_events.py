@@ -5,6 +5,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from .constants import (
+    DEFAULT_CLEANUP_BATCH,
+    DEFAULT_RETENTION_DAYS,
+    MAX_CLEANUP_BATCH,
+    MAX_RETENTION_DAYS,
+    MIN_CLEANUP_BATCH,
+    MIN_RETENTION_DAYS,
+)
+
 
 class PostIndexEventOperation(StrEnum):
     INDEX = "index"
@@ -34,8 +43,14 @@ class PostIndexEvent:
 
 
 class CleanupPostIndexEventsRequest(BaseModel):
-    batch_limit: int = Field(default=1000, ge=1, le=10000)
-    retention_days: int = Field(default=30, ge=1, le=365)
+    batch_limit: int = Field(
+        default=DEFAULT_CLEANUP_BATCH, ge=MIN_CLEANUP_BATCH, le=MAX_CLEANUP_BATCH
+    )
+    retention_days: int = Field(
+        default=DEFAULT_RETENTION_DAYS,
+        ge=MIN_RETENTION_DAYS,
+        le=MAX_RETENTION_DAYS,
+    )
 
 
 class CleanupPostIndexEventsResponse(BaseModel):
