@@ -29,6 +29,7 @@ def clean_html(html_text: str) -> str:
         return ""
     extractor = _TextExtractor()
     extractor.feed(html_text)
+    extractor.close()
     return " ".join(" ".join(extractor.parts).split())
 
 

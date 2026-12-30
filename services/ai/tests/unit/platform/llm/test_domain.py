@@ -8,6 +8,11 @@ def test_clean_html_strips_markup_and_hidden_blocks() -> None:
     assert clean_html(html) == "Hello rust world"
 
 
+def test_clean_html_flushes_trailing_partial_text() -> None:
+    assert clean_html("salt &am") == "salt &am"
+    assert clean_html("a <") == "a <"
+
+
 def test_clean_html_blank_input() -> None:
     assert clean_html("  ") == ""
     assert clean_html("<script>only script</script>") == ""
