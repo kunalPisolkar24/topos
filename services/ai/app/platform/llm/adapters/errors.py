@@ -1,3 +1,9 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import structlog
+from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
+
 from ..errors import (
     ContentFilteredError,
     LLMError,
@@ -6,6 +12,8 @@ from ..errors import (
     LLMTimeoutError,
     LLMUnavailableError,
 )
+
+logger = structlog.get_logger(__name__)
 
 _REJECTED_CODES = {
     "AccessDeniedException",
@@ -35,3 +43,25 @@ def stop_reason_error(stop_reason: str) -> LLMError | None:
     if stop_reason not in ("", "end_turn", "stop_sequence"):
         return LLMOutputError(f"unexpected stop reason ({stop_reason})")
     return None
+
+
+def ensure_stop_reason(stop_reason: str) -> None:
+    error = stop_reason_error(stop_reason)
+    if error is not None:
+        raise error
+
+
+@contextmanager
+def provider_errors() -> Iterator[None]:
+    try:
+        yield
+    except ClientError as exc:
+        code = str(exc.response.get("Error", {}).get("Code", ""))
+        logger.warning("llm call failed", provider="bedrock", error_code=code)
+        raise client_error(code) from exc
+    except ReadTimeoutError as exc:
+        logger.warning("llm call timed out", provider="bedrock")
+        raise LLMTimeoutError("bedrock read timed out") from exc
+    except (BotoCoreError, OSError) as exc:
+        logger.warning("llm call unreachable", provider="bedrock", error=str(exc))
+        raise LLMUnavailableError("bedrock unreachable") from exc

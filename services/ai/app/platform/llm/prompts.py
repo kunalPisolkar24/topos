@@ -86,9 +86,7 @@ EXPAND_QUERY_PROMPT = (
 )
 
 
-def rewrite_query_user_prompt(
-    query: str, history: list[tuple[str, str]], summary: str = ""
-) -> str:
+def _conversation_parts(summary: str, history: list[tuple[str, str]]) -> list[str]:
     parts: list[str] = []
     if summary:
         parts.append(f"Summary of earlier conversation:\n{summary}")
@@ -97,6 +95,20 @@ def rewrite_query_user_prompt(
             f"{role.capitalize()}: {content}" for role, content in history
         )
         parts.append(f"Conversation so far:\n{transcript}")
+    return parts
+
+
+def _excerpts(contexts: list[tuple[str, str]]) -> str:
+    return "\n\n".join(
+        f"[{index}] {title}\n{body}"
+        for index, (title, body) in enumerate(contexts, start=1)
+    )
+
+
+def rewrite_query_user_prompt(
+    query: str, history: list[tuple[str, str]], summary: str = ""
+) -> str:
+    parts = _conversation_parts(summary, history)
     parts.append(f"Question: {query}")
     return "\n\n".join(parts)
 
@@ -114,11 +126,7 @@ JUDGE_RELEVANCE_PROMPT = (
 
 def judge_user_prompt(query: str, contexts: list[tuple[str, str]]) -> str:
     if contexts:
-        excerpts = "\n\n".join(
-            f"[{index}] {title}\n{body}"
-            for index, (title, body) in enumerate(contexts, start=1)
-        )
-        return f"Question: {query}\n\nExcerpts:\n{excerpts}"
+        return f"Question: {query}\n\nExcerpts:\n{_excerpts(contexts)}"
     return f"Question: {query}\n\nExcerpts: (none)"
 
 
@@ -139,19 +147,8 @@ def chat_user_prompt(
     contexts: list[tuple[str, str]],
     summary: str = "",
 ) -> str:
-    parts: list[str] = []
-    if summary:
-        parts.append(f"Summary of earlier conversation:\n{summary}")
-    if history:
-        transcript = "\n".join(
-            f"{role.capitalize()}: {content}" for role, content in history
-        )
-        parts.append(f"Conversation so far:\n{transcript}")
+    parts = _conversation_parts(summary, history)
     if contexts:
-        excerpts = "\n\n".join(
-            f"[{index}] {title}\n{body}"
-            for index, (title, body) in enumerate(contexts, start=1)
-        )
-        parts.append(f"Relevant blog posts:\n{excerpts}")
+        parts.append(f"Relevant blog posts:\n{_excerpts(contexts)}")
     parts.append(f"Question: {query}")
     return "\n\n".join(parts)

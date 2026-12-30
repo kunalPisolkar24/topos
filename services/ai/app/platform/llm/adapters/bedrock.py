@@ -1,11 +1,7 @@
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
 from typing import Any
 
-import structlog
-from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
-
-from ..errors import LLMOutputError, LLMTimeoutError, LLMUnavailableError
+from ..errors import LLMOutputError
 from ..interfaces import (
     Completion,
     StreamEvent,
@@ -14,98 +10,15 @@ from ..interfaces import (
     ToolSpec,
     TurnMessage,
 )
-from .errors import client_error, stop_reason_error
-
-logger = structlog.get_logger(__name__)
-
-
-@contextmanager
-def _provider_errors() -> Iterator[None]:
-    try:
-        yield
-    except ClientError as exc:
-        code = str(exc.response.get("Error", {}).get("Code", ""))
-        logger.warning("llm call failed", provider="bedrock", error_code=code)
-        raise client_error(code) from exc
-    except ReadTimeoutError as exc:
-        logger.warning("llm call timed out", provider="bedrock")
-        raise LLMTimeoutError("bedrock read timed out") from exc
-    except (BotoCoreError, OSError) as exc:
-        logger.warning("llm call unreachable", provider="bedrock", error=str(exc))
-        raise LLMUnavailableError("bedrock unreachable") from exc
-
-
-def _content_blocks(response: Any) -> list[Any]:
-    if not isinstance(response, dict):
-        return []
-    message = response.get("output", {}).get("message", {})
-    if not isinstance(message, dict):
-        return []
-    blocks = message.get("content", [])
-    return blocks if isinstance(blocks, list) else []
-
-
-def _usage(response: Any) -> dict[str, Any]:
-    if not isinstance(response, dict):
-        return {}
-    usage = response.get("usage", {})
-    return usage if isinstance(usage, dict) else {}
-
-
-def _to_bedrock_messages(messages: Sequence[TurnMessage]) -> list[dict[str, Any]]:
-    converted: list[dict[str, Any]] = []
-    for message in messages:
-        if message.role == "user":
-            converted.append({"role": "user", "content": [{"text": message.text}]})
-        elif message.role == "assistant":
-            blocks: list[dict[str, Any]] = []
-            if message.text.strip():
-                blocks.append({"text": message.text})
-            for call in message.tool_calls:
-                blocks.append(
-                    {
-                        "toolUse": {
-                            "toolUseId": call.id,
-                            "name": call.name,
-                            "input": call.arguments,
-                        }
-                    }
-                )
-            if not blocks:
-                raise ValueError("assistant turn needs text or tool calls")
-            converted.append({"role": "assistant", "content": blocks})
-        elif message.role == "tool":
-            if not message.tool_result_id:
-                raise ValueError("tool turn needs tool_result_id")
-            converted.append(
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "toolResult": {
-                                "toolUseId": message.tool_result_id,
-                                "content": [{"text": message.text}],
-                            }
-                        }
-                    ],
-                }
-            )
-        else:
-            raise ValueError(f"unsupported turn role {message.role!r}")
-    return converted
-
-
-def _to_bedrock_tools(tools: Sequence[ToolSpec]) -> list[dict[str, Any]]:
-    return [
-        {
-            "toolSpec": {
-                "name": tool.name,
-                "description": tool.description,
-                "inputSchema": {"json": tool.input_schema},
-            }
-        }
-        for tool in tools
-    ]
+from .errors import ensure_stop_reason, provider_errors
+from .utils.convert import (
+    content_blocks,
+    extract_usage,
+    inference_config,
+    to_bedrock_messages,
+    to_bedrock_tools,
+    user_message,
+)
 
 
 class BedrockAdapter:
@@ -116,28 +29,23 @@ class BedrockAdapter:
     def complete(
         self, system: str, user: str, *, max_tokens: int, temperature: float
     ) -> Completion:
-        with _provider_errors():
+        with provider_errors():
             response = self._client.converse(
                 modelId=self._model_id,
                 system=[{"text": system}],
-                messages=[{"role": "user", "content": [{"text": user}]}],
-                inferenceConfig={
-                    "maxTokens": max_tokens,
-                    "temperature": temperature,
-                },
+                messages=[user_message(user)],
+                inferenceConfig=inference_config(max_tokens, temperature),
             )
 
         stop_reason = str(response.get("stopReason", ""))
-        error = stop_reason_error(stop_reason)
-        if error is not None:
-            raise error
+        ensure_stop_reason(stop_reason)
 
         text = "".join(
             str(block.get("text", ""))
-            for block in _content_blocks(response)
+            for block in content_blocks(response)
             if isinstance(block, dict)
         )
-        usage = _usage(response)
+        usage = extract_usage(response)
         return Completion(
             text=text,
             stop_reason=stop_reason,
@@ -150,15 +58,12 @@ class BedrockAdapter:
     ) -> Iterator[StreamEvent]:
         stop_reason = ""
         usage: dict[str, Any] = {}
-        with _provider_errors():
+        with provider_errors():
             response = self._client.converse_stream(
                 modelId=self._model_id,
                 system=[{"text": system}],
-                messages=[{"role": "user", "content": [{"text": user}]}],
-                inferenceConfig={
-                    "maxTokens": max_tokens,
-                    "temperature": temperature,
-                },
+                messages=[user_message(user)],
+                inferenceConfig=inference_config(max_tokens, temperature),
             )
             event_stream = (
                 response.get("stream", []) if isinstance(response, dict) else []
@@ -186,9 +91,7 @@ class BedrockAdapter:
                 if callable(close):
                     close()
 
-        error = stop_reason_error(stop_reason)
-        if error is not None:
-            raise error
+        ensure_stop_reason(stop_reason)
         yield StreamEvent(
             stop_reason=stop_reason,
             input_tokens=usage.get("inputTokens"),
@@ -205,30 +108,25 @@ class BedrockAdapter:
         max_tokens: int,
         temperature: float,
     ) -> ToolReply:
-        bedrock_messages = _to_bedrock_messages(messages)
-        with _provider_errors():
+        bedrock_messages = to_bedrock_messages(messages)
+        with provider_errors():
             response = self._client.converse(
                 modelId=self._model_id,
                 system=[{"text": system}],
                 messages=bedrock_messages,
-                toolConfig={"tools": _to_bedrock_tools(tools)},
-                inferenceConfig={
-                    "maxTokens": max_tokens,
-                    "temperature": temperature,
-                },
+                toolConfig={"tools": to_bedrock_tools(tools)},
+                inferenceConfig=inference_config(max_tokens, temperature),
             )
 
         stop_reason = (
             str(response.get("stopReason", "")) if isinstance(response, dict) else ""
         )
         if stop_reason != "tool_use":
-            error = stop_reason_error(stop_reason)
-            if error is not None:
-                raise error
+            ensure_stop_reason(stop_reason)
 
         text_parts: list[str] = []
         requests: list[ToolRequest] = []
-        for block in _content_blocks(response):
+        for block in content_blocks(response):
             if not isinstance(block, dict):
                 continue
             if "toolUse" in block:
@@ -248,7 +146,7 @@ class BedrockAdapter:
             elif "text" in block:
                 text_parts.append(str(block.get("text", "")))
 
-        usage = _usage(response)
+        usage = extract_usage(response)
         return ToolReply(
             text="".join(text_parts),
             tool_requests=tuple(requests),

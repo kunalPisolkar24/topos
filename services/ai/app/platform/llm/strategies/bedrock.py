@@ -4,9 +4,8 @@ from collections.abc import Iterator, Sequence
 import structlog
 
 from ..adapters.interfaces import LLMAdapter
-from ..errors import LLMOutputError
 from ..interfaces import ToolReply, ToolSpec, TurnMessage
-from ..utils.validate import ensure_text
+from ..utils.validate import ensure_reply_text_or_tool_calls, ensure_text
 
 logger = structlog.get_logger(__name__)
 
@@ -84,8 +83,7 @@ class BedrockStrategy:
         reply = self._adapter.tool_turn(
             system, messages, tools, max_tokens=max_tokens, temperature=temperature
         )
-        if not reply.text.strip() and not reply.tool_requests:
-            raise LLMOutputError("provider returned no text or tool requests")
+        ensure_reply_text_or_tool_calls(reply)
         logger.info(
             "llm tool turn",
             provider="bedrock",
