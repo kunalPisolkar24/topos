@@ -25,7 +25,7 @@ def test_prod_wiring_builds_both_aws_planes_secrets_first(
 
     class FakeSsm:
         def get_paginator(self, operation: str) -> Any:
-            return SimpleNamespace(paginate=lambda **kw: iter([{"Parameters": []}]))
+            return SimpleNamespace(paginate=lambda **_kw: iter([{"Parameters": []}]))
 
     def fake_client(service: str) -> Any:
         built.append(service)

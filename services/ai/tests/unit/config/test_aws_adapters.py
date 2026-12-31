@@ -8,10 +8,12 @@ from app.config.adapters.parameters import ParameterStoreAdapter
 from app.config.adapters.secrets_manager import SecretsManagerAdapter
 from app.config.errors import ConfigFetchError
 
-PAGE = {"Parameters": [
-    {"Name": "/topos/ai/EXAMPLE_KNOB", "Value": "1000", "Type": "String"},
-    {"Name": "/topos/ai/LOG_LEVEL", "Value": "INFO", "Type": "String"},
-]}
+PAGE = {
+    "Parameters": [
+        {"Name": "/topos/ai/EXAMPLE_KNOB", "Value": "1000", "Type": "String"},
+        {"Name": "/topos/ai/LOG_LEVEL", "Value": "INFO", "Type": "String"},
+    ]
+}
 
 
 class FakeClient:
@@ -48,7 +50,10 @@ class FakeClient:
 
 class FakePaginator:
     def __init__(
-        self, calls: list[tuple[str, Any]], pages: list[dict[str, Any]], error: Exception | None
+        self,
+        calls: list[tuple[str, Any]],
+        pages: list[dict[str, Any]],
+        error: Exception | None,
     ) -> None:
         self._calls = calls
         self._pages = pages
@@ -63,29 +68,42 @@ class FakePaginator:
 
 def _missing_secret() -> ClientError:
     return ClientError(
-        {"Error": {"Code": "ResourceNotFoundException", "Message": "missing"}}, "GetSecretValue"
+        {"Error": {"Code": "ResourceNotFoundException", "Message": "missing"}},
+        "GetSecretValue",
     )
 
 
 def _ssm_error() -> ClientError:
-    return ClientError({"Error": {"Code": "AccessDeniedException", "Message": "nope"}}, "GetParametersByPath")
+    return ClientError(
+        {"Error": {"Code": "AccessDeniedException", "Message": "nope"}},
+        "GetParametersByPath",
+    )
 
 
 def test_parameters_are_fetched_over_paged_calls_and_prefix_stripped() -> None:
-    client = FakeClient(pages=[PAGE, {"Parameters": [
-        {"Name": "/topos/ai/EXAMPLE_LIMIT", "Value": "7", "Type": "String"},
-    ]}])
+    client = FakeClient(
+        pages=[
+            PAGE,
+            {
+                "Parameters": [
+                    {"Name": "/topos/ai/EXAMPLE_LIMIT", "Value": "7", "Type": "String"},
+                ]
+            },
+        ]
+    )
 
     values = ParameterStoreAdapter(client).fetch()
 
     assert values == {"EXAMPLE_KNOB": "1000", "LOG_LEVEL": "INFO", "EXAMPLE_LIMIT": "7"}
     assert client.call_names() == ["get_paginator", "paginate"]
     paginate_kwargs = [kwargs for name, kwargs in client.calls() if name == "paginate"]
-    assert paginate_kwargs == [{
-        "Path": "/topos/ai/",
-        "Recursive": True,
-        "WithDecryption": False,
-    }]
+    assert paginate_kwargs == [
+        {
+            "Path": "/topos/ai/",
+            "Recursive": True,
+            "WithDecryption": False,
+        }
+    ]
 
 
 def test_an_empty_ssm_path_is_an_empty_plane_not_an_error() -> None:
@@ -114,9 +132,17 @@ def test_fetch_returns_a_copy_independent_of_the_cache() -> None:
 
 
 def test_a_securestring_on_the_config_plane_fails_loud() -> None:
-    pages = [{"Parameters": [{
-        "Name": "/topos/ai/API_KEY", "Value": "*", "Type": "SecureString",
-    }]}]
+    pages = [
+        {
+            "Parameters": [
+                {
+                    "Name": "/topos/ai/API_KEY",
+                    "Value": "*",
+                    "Type": "SecureString",
+                }
+            ]
+        }
+    ]
 
     with pytest.raises(ConfigFetchError, match="SecureString"):
         ParameterStoreAdapter(FakeClient(pages=pages))

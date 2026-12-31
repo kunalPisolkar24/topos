@@ -36,7 +36,9 @@ class ObservabilityService:
         self._logs = deps.logs
         self._in_flight = _InFlight()
         meter: Meter = deps.metrics.meter()
-        meter.create_observable_gauge(INSTRUMENT_IN_FLIGHT, callbacks=[self._in_flight_value])
+        meter.create_observable_gauge(
+            INSTRUMENT_IN_FLIGHT, callbacks=[self._in_flight_value]
+        )
 
     def _in_flight_value(self, _options: object) -> Iterator[Observation]:
         yield Observation(self._in_flight.value())

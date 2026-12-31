@@ -7,8 +7,12 @@ from app.platform.observability.otel.otlp import (
 
 
 def test_urls_join_the_endpoint_to_its_signal_path() -> None:
-    assert traces_url("https://otlp.nr-data.net") == "https://otlp.nr-data.net/v1/traces"
-    assert metrics_url("https://otlp.nr-data.net") == "https://otlp.nr-data.net/v1/metrics"
+    assert (
+        traces_url("https://otlp.nr-data.net") == "https://otlp.nr-data.net/v1/traces"
+    )
+    assert (
+        metrics_url("https://otlp.nr-data.net") == "https://otlp.nr-data.net/v1/metrics"
+    )
     assert logs_url("https://otlp.nr-data.net") == "https://otlp.nr-data.net/v1/logs"
 
 

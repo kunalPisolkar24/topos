@@ -50,9 +50,13 @@ def test_missing_explicit_plane_fails_loud_with_the_fix(tmp_path: Path) -> None:
     assert "make env" in str(excinfo.value)
 
 
-def test_default_path_without_a_file_is_an_empty_plane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_default_path_without_a_file_is_an_empty_plane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv(dotenv_module.DOTENV_PATH_VAR, raising=False)
-    monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", tmp_path / "absent" / ".env")
+    monkeypatch.setattr(
+        dotenv_module, "_DEFAULT_DOTENV_PATH", tmp_path / "absent" / ".env"
+    )
 
     adapter = DotEnvAdapter()
 
@@ -60,11 +64,15 @@ def test_default_path_without_a_file_is_an_empty_plane(tmp_path: Path, monkeypat
     assert adapter.get("A") is None
 
 
-def test_default_resolution_ignores_the_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_default_resolution_ignores_the_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv(dotenv_module.DOTENV_PATH_VAR, raising=False)
     grounded = tmp_path / "grounded"
     grounded.mkdir()
-    monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"]))
+    monkeypatch.setattr(
+        dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"])
+    )
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
@@ -75,17 +83,24 @@ def test_default_resolution_ignores_the_working_directory(tmp_path: Path, monkey
 def test_default_path_is_the_package_anchored_environments_env() -> None:
     service_root = Path(dotenv_module.__file__).resolve().parents[3]
 
-    assert dotenv_module._DEFAULT_DOTENV_PATH == service_root / "infra" / "environments" / ".env"
+    assert (
+        dotenv_module._DEFAULT_DOTENV_PATH
+        == service_root / "infra" / "environments" / ".env"
+    )
 
 
-def test_env_override_supplies_the_plane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_env_override_supplies_the_plane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     plane = _plane(tmp_path, ["A=1"])
     monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, str(plane))
 
     assert DotEnvAdapter().get("A") == "1"
 
 
-def test_env_override_without_a_plane_fails_loud_with_its_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_env_override_without_a_plane_fails_loud_with_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     missing = tmp_path / "custom" / ".env"
     monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, str(missing))
 
@@ -94,7 +109,9 @@ def test_env_override_without_a_plane_fails_loud_with_its_path(tmp_path: Path, m
     assert str(missing) in str(excinfo.value)
 
 
-def test_env_override_pointing_at_a_directory_fails_loud(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_env_override_pointing_at_a_directory_fails_loud(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     directory = tmp_path / "plane"
     directory.mkdir()
     monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, str(directory))
@@ -103,10 +120,14 @@ def test_env_override_pointing_at_a_directory_fails_loud(tmp_path: Path, monkeyp
         DotEnvAdapter()
 
 
-def test_blank_env_override_falls_back_to_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_blank_env_override_falls_back_to_the_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     grounded = tmp_path / "grounded"
     grounded.mkdir()
-    monkeypatch.setattr(dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"]))
+    monkeypatch.setattr(
+        dotenv_module, "_DEFAULT_DOTENV_PATH", _plane(grounded, ["A=1"])
+    )
     monkeypatch.setenv(dotenv_module.DOTENV_PATH_VAR, "   ")
 
     assert DotEnvAdapter().get("A") == "1"

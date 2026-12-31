@@ -45,11 +45,14 @@ class _StubAdapter:
         self._order.append(self._name)
 
 
-def _stub_pipeline(order: list[str], *, traces_fail: bool = False) -> ObservabilityService:
+def _stub_pipeline(
+    order: list[str], *, traces_fail: bool = False
+) -> ObservabilityService:
     return ObservabilityService(
         ObservabilityDependencies(
             traces=cast(
-                TracesAdapter, cast(object, _StubAdapter("traces", order, fail=traces_fail))
+                TracesAdapter,
+                cast(object, _StubAdapter("traces", order, fail=traces_fail)),
             ),
             metrics=cast(MetricsAdapter, cast(object, _StubAdapter("metrics", order))),
             logs=cast(LogsAdapter, cast(object, _StubAdapter("logs", order))),
@@ -75,7 +78,9 @@ def _pipeline() -> _Pipeline:
     return service, (span_exporter, metric_exporter, log_exporter)
 
 
-def _metric_points(exporter: MemoryMetricExporter) -> dict[str, list[tuple[dict[str, object], Any]]]:
+def _metric_points(
+    exporter: MemoryMetricExporter,
+) -> dict[str, list[tuple[dict[str, object], Any]]]:
     points: dict[str, list[tuple[dict[str, object], Any]]] = {}
     for batch in exporter.batches:
         for resource_batch in batch.resource_metrics:

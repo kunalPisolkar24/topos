@@ -79,7 +79,7 @@ class RecordingClient:
         self._search_payloads = search_payloads
         self._scroll_payloads = scroll_payloads or []
 
-    def collection_exists(self, collection_name: str) -> bool:
+    def collection_exists(self, _collection_name: str) -> bool:
         return False
 
     def create_collection(self, **kwargs: Any) -> None:
@@ -235,14 +235,14 @@ class _RaceLosingClient:
         self.payload_indexes: list[dict[str, Any]] = []
         self._exists_calls = 0
 
-    def collection_exists(self, collection_name: str) -> bool:
+    def collection_exists(self, _collection_name: str) -> bool:
         self._exists_calls += 1
         return self._exists_calls > 1
 
     def create_collection(self, **kwargs: Any) -> None:
         raise RuntimeError("collection already exists")
 
-    def get_collection(self, collection_name: str) -> Any:
+    def get_collection(self, _collection_name: str) -> Any:
         return SimpleNamespace(
             config=SimpleNamespace(
                 params=SimpleNamespace(

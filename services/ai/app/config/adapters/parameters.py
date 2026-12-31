@@ -20,8 +20,12 @@ class ParameterStoreAdapter:
 
         try:
             paginator = self._client.get_paginator("get_parameters_by_path")
-            pages = paginator.paginate(Path=self._ssm_prefix, Recursive=True, WithDecryption=False)
-            parameters = [entry for page in pages for entry in page.get("Parameters", [])]
+            pages = paginator.paginate(
+                Path=self._ssm_prefix, Recursive=True, WithDecryption=False
+            )
+            parameters = [
+                entry for page in pages for entry in page.get("Parameters", [])
+            ]
         except (BotoCoreError, ClientError) as error:
             raise ConfigFetchError(
                 f'could not read the SSM path "{self._ssm_prefix}": {error}; {PLANE_FETCH_FIX}'

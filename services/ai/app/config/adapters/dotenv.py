@@ -9,7 +9,9 @@ from .constants import DOTENV_FETCH_FIX, DOTENV_PATH_VAR
 
 logger = structlog.get_logger(__name__)
 
-_DEFAULT_DOTENV_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
+_DEFAULT_DOTENV_PATH = (
+    Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
+)
 
 
 class DotEnvAdapter:

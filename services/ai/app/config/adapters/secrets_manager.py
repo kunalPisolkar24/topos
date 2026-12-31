@@ -6,7 +6,9 @@ from .interfaces import SecretsManagerClient
 
 
 class SecretsManagerAdapter:
-    def __init__(self, client: SecretsManagerClient, *, secret_name: str = SECRET_NAME) -> None:
+    def __init__(
+        self, client: SecretsManagerClient, *, secret_name: str = SECRET_NAME
+    ) -> None:
         self._client = client
         self._secret_name = secret_name
         self._values = self._fetch()
@@ -34,7 +36,11 @@ class SecretsManagerAdapter:
         try:
             blob = json.loads(raw)
         except json.JSONDecodeError as error:
-            raise ConfigFetchError(f'secret "{self._secret_name}" is not a JSON blob: {error}') from error
+            raise ConfigFetchError(
+                f'secret "{self._secret_name}" is not a JSON blob: {error}'
+            ) from error
         if not isinstance(blob, dict):
-            raise ConfigFetchError(f'secret "{self._secret_name}" is not a JSON blob (got {type(blob).__name__})')
+            raise ConfigFetchError(
+                f'secret "{self._secret_name}" is not a JSON blob (got {type(blob).__name__})'
+            )
         return {str(key): str(value) for key, value in blob.items()}
