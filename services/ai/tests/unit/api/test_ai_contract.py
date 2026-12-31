@@ -28,8 +28,8 @@ from app.platform.vector.inputs import (
     IndexedPostVector,
     PostIndexInput,
 )
+from app.services.chat.chat import ChatServiceImpl
 from app.services.chat.inputs import ChatDependencies
-from app.services.chat.service import ChatServiceImpl
 from app.services.feed.inputs import FeedPage
 from app.services.interaction_events.inputs import InteractionOutcome
 from app.services.post_index_events.inputs import PostIndexOutcome

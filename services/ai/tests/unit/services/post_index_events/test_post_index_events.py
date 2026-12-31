@@ -19,7 +19,9 @@ from app.services.post_index_events.inputs import (
     PostIndexEventDependencies,
     PostIndexOutcome,
 )
-from app.services.post_index_events.service import PostIndexEventServiceImpl
+from app.services.post_index_events.post_index_events import (
+    PostIndexEventServiceImpl,
+)
 
 _LEASE = timedelta(seconds=120)
 

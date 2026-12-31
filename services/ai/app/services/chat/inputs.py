@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import NotRequired, TypedDict
 
 from ...platform.llm.interfaces import LLMProvider
 from ...platform.rerank.interfaces import Reranker
@@ -39,6 +40,23 @@ class GroundedPost:
     post_id: str
     title: str
     excerpts: tuple[str, ...]
+
+
+class ChatState(TypedDict):
+    query: str
+    thread_id: str
+    top_k: int
+    summary: str
+    history: list[HistoryTurn]
+    rewritten_query: str
+    posts: list[GroundedPost]
+    retrieval_rounds: int
+    judge_relevant: bool | None
+    judge_post_count: int
+    tool_calls_made: int
+    answer: str
+    cited_post_ids: list[str]
+    deadline_at: NotRequired[float]
 
 
 @dataclass(frozen=True)

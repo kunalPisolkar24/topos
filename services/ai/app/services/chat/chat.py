@@ -6,8 +6,9 @@ import structlog
 from ...platform.embedding.errors import EmbeddingError
 from ...platform.llm.errors import LLMError, LLMUnavailableError
 from ...platform.vector.errors import VectorStoreError
-from .graph import ChatState, build_chat_graph
-from .inputs import ChatDependencies, ChatEvent, ChatInput, ChatResult, HistoryTurn
+from .graph import build_chat_graph
+from .inputs import ChatDependencies, ChatEvent, ChatInput, ChatResult, ChatState
+from .validations import normalize_history, require_query
 
 logger = structlog.get_logger(__name__)
 
@@ -55,27 +56,12 @@ class ChatServiceImpl:
         yield ChatEvent(done=True, cited_post_ids=cited)
 
     def _initial_state(self, request: ChatInput) -> ChatState:
-        query = request.query.strip()
-        if not query:
-            raise ValueError("query must not be blank")
-        summary = ""
-        turns: list[HistoryTurn] = []
-        for index, turn in enumerate(request.history):
-            role = turn.role.strip()
-            content = turn.content.strip()
-            if role == "summary":
-                if index != 0:
-                    raise ValueError("summary turn must be the first history entry")
-                summary = content
-                continue
-            if role not in ("user", "assistant"):
-                raise ValueError(f"unsupported history role: {role!r}")
-            if content:
-                turns.append(HistoryTurn(role=role, content=content))
-        total_chars = sum(len(turn.content) for turn in turns)
-        while turns and total_chars > self._dependencies.max_history_chars:
-            total_chars -= len(turns.pop(0).content)
-        turns = turns[-self._dependencies.max_history_turns :]
+        query = require_query(request)
+        summary, turns = normalize_history(
+            request.history,
+            max_chars=self._dependencies.max_history_chars,
+            max_turns=self._dependencies.max_history_turns,
+        )
         top_k = (
             request.top_k
             if request.top_k is not None

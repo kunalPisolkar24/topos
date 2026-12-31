@@ -33,20 +33,24 @@ from ..repository.post_index_events.post_index_events import (
     DbPostIndexEventRepository,
 )
 from ..repository.user_taste.user_taste import DbUserTasteRepository
+from ..services.chat.chat import ChatServiceImpl
 from ..services.chat.inputs import ChatDependencies
 from ..services.chat.interfaces import ChatService
-from ..services.chat.service import ChatServiceImpl
+from ..services.feed.feed import FeedServiceImpl
 from ..services.feed.inputs import FeedDependencies
 from ..services.feed.interfaces import FeedService
-from ..services.feed.service import FeedServiceImpl
 from ..services.interaction_events.inputs import InteractionEventDependencies
+from ..services.interaction_events.interaction_events import (
+    InteractionEventServiceImpl,
+)
 from ..services.interaction_events.interfaces import InteractionEventService
-from ..services.interaction_events.service import InteractionEventServiceImpl
 from ..services.post_index_events.inputs import PostIndexEventDependencies
 from ..services.post_index_events.interfaces import PostIndexEventService
-from ..services.post_index_events.service import PostIndexEventServiceImpl
+from ..services.post_index_events.post_index_events import (
+    PostIndexEventServiceImpl,
+)
 from ..services.user_taste.inputs import UserTasteDependencies
-from ..services.user_taste.service import UserTasteRecorder
+from ..services.user_taste.user_taste import UserTasteRecorder
 
 _DB_CONNECT_BUDGET_SECONDS = 15.0
 _DB_CONNECT_RETRY_SECONDS = 1.0

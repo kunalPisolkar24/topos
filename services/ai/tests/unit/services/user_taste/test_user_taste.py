@@ -8,7 +8,7 @@ from app.platform.db.errors import DbError
 from app.platform.vector.errors import PostNotIndexedError, VectorStoreError
 from app.platform.vector.inputs import IndexedPostVector
 from app.services.user_taste.inputs import UserTasteDependencies
-from app.services.user_taste.service import UserTasteRecorder
+from app.services.user_taste.user_taste import UserTasteRecorder
 
 _INDEXED = IndexedPostVector(dense=(0.5, 0.5), tags=("go", "rust"))
 

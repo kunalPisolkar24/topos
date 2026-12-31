@@ -1,17 +1,19 @@
-from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
-
-import structlog
 
 from ...models.post_index_events.post_index_events import (
     PostIndexEventOperation,
     PostIndexEventStatus,
 )
-from ...platform.db.errors import DbError
 from ...platform.embedding.errors import EmbeddingError
 from ...platform.vector.errors import VectorStoreError
 from ...platform.vector.inputs import PostIndexInput
 from ..utils.errors import truncate_error
+from ..utils.lifecycle import (
+    cleanup_cutoff,
+    complete_safely,
+    mark_failed_safely,
+    should_reclaim,
+)
 from .constants import (
     CONSUMER,
     MAX_CLEANUP_BATCH,
@@ -20,8 +22,6 @@ from .constants import (
     MIN_RETENTION_DAYS,
 )
 from .inputs import PostIndexEventDependencies, PostIndexOutcome
-
-logger = structlog.get_logger(__name__)
 
 
 class PostIndexEventServiceImpl:
@@ -53,38 +53,35 @@ class PostIndexEventServiceImpl:
         return self._outcome_after(event_id, claim)
 
     def _mark_failed(self, event_id: str, claim: UUID, error: str) -> None:
-        try:
-            self._events.fail(
-                CONSUMER, event_id, claim, truncate_error(error, MAX_LAST_ERROR_CHARS)
-            )
-        except DbError as exc:
-            logger.warning(
-                "post index event fail bookkeeping failed",
-                event_id=event_id,
-                error=str(exc),
-            )
+        mark_failed_safely(
+            lambda: self._events.fail(
+                CONSUMER,
+                event_id,
+                claim,
+                truncate_error(error, MAX_LAST_ERROR_CHARS),
+            ),
+            event_id=event_id,
+            label="post index event",
+        )
 
     def _outcome_after(self, event_id: str, claim: UUID) -> PostIndexOutcome:
-        try:
-            completed = self._events.complete(CONSUMER, event_id, claim)
-        except DbError as exc:
-            logger.warning(
-                "post index event completion bookkeeping failed",
-                event_id=event_id,
-                error=str(exc),
-            )
-            return PostIndexOutcome.INDEXED
-        return PostIndexOutcome.INDEXED if completed else PostIndexOutcome.IN_PROGRESS
+        completed = complete_safely(
+            lambda: self._events.complete(CONSUMER, event_id, claim),
+            event_id=event_id,
+            label="post index event",
+        )
+        if completed is False:
+            return PostIndexOutcome.IN_PROGRESS
+        return PostIndexOutcome.INDEXED
 
     def cleanup(self, batch_limit: int, retention_days: int) -> int:
-        if batch_limit < 1 or batch_limit > MAX_CLEANUP_BATCH:
-            raise ValueError(f"batch_limit must be between 1 and {MAX_CLEANUP_BATCH}")
-        if retention_days < MIN_RETENTION_DAYS or retention_days > MAX_RETENTION_DAYS:
-            raise ValueError(
-                f"retention_days must be between {MIN_RETENTION_DAYS} "
-                f"and {MAX_RETENTION_DAYS}"
-            )
-        cutoff = datetime.now(UTC) - timedelta(days=retention_days)
+        cutoff = cleanup_cutoff(
+            batch_limit,
+            retention_days,
+            max_batch_limit=MAX_CLEANUP_BATCH,
+            min_retention_days=MIN_RETENTION_DAYS,
+            max_retention_days=MAX_RETENTION_DAYS,
+        )
         return self._events.cleanup(batch_limit, cutoff)
 
     def _claim(
@@ -103,11 +100,7 @@ class PostIndexEventServiceImpl:
             raise ValueError("event_id already used for a different post or operation")
         if row.status is PostIndexEventStatus.COMPLETED:
             return PostIndexOutcome.DUPLICATE
-        stale = (
-            row.status is PostIndexEventStatus.PROCESSING
-            and datetime.now(UTC) - row.claimed_at >= self._lease
-        )
-        if row.status is PostIndexEventStatus.FAILED or stale:
+        if should_reclaim(row.status, row.claimed_at, self._lease):
             new_token = uuid4()
             if self._events.reclaim(CONSUMER, event_id, row.claim_token, new_token):
                 return new_token

@@ -16,13 +16,13 @@ from app.platform.llm.prompts import (
 )
 from app.platform.rerank.errors import RerankError
 from app.platform.vector.inputs import ChunkHit, FeedCandidate, PostIndexInput
+from app.services.chat.chat import ChatServiceImpl
 from app.services.chat.constants import NOT_FOUND_TEXT
 from app.services.chat.inputs import (
     ChatDependencies,
     ChatInput,
     HistoryTurn,
 )
-from app.services.chat.service import ChatServiceImpl
 
 
 class FakeLLM:

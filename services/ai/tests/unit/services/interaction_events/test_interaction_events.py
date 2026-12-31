@@ -16,7 +16,9 @@ from app.services.interaction_events.inputs import (
     InteractionEventDependencies,
     InteractionOutcome,
 )
-from app.services.interaction_events.service import InteractionEventServiceImpl
+from app.services.interaction_events.interaction_events import (
+    InteractionEventServiceImpl,
+)
 
 _LEASE = timedelta(seconds=120)
 

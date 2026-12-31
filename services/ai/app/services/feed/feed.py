@@ -1,5 +1,3 @@
-import math
-import random
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -15,45 +13,16 @@ from ...models.user_taste.user_taste import UserTasteProfile
 from ...models.users.users import RecommendMode
 from ...platform.vector.inputs import FeedCandidate
 from .inputs import FeedDependencies, FeedPage
+from .utils.ranking import (
+    after_anchor,
+    is_cold_profile,
+    order_candidates,
+    random_vector,
+)
 
 
-def _is_cold(profile: UserTasteProfile | None, model: str, vector_size: int) -> bool:
-    return (
-        profile is None
-        or profile.total_weight <= 0
-        or profile.embedding_model != model
-        or len(profile.dense_vector) != vector_size
-    )
-
-
-def _ordered(candidates: list[FeedCandidate]) -> list[FeedCandidate]:
-    return sorted(
-        candidates, key=lambda candidate: (-candidate.score, candidate.post_id)
-    )
-
-
-def _after(
-    ordered: list[FeedCandidate],
-    score: float | None,
-    post_id: str | None,
-) -> list[FeedCandidate]:
-    if score is None or post_id is None:
-        return ordered
-    return [
-        candidate
-        for candidate in ordered
-        if candidate.score < score
-        or (candidate.score == score and candidate.post_id > post_id)
-    ]
-
-
-def _random_vector(seed: int, size: int) -> tuple[float, ...]:
-    rng = random.Random(seed)
-    vector = [rng.gauss(0.0, 1.0) for _ in range(size)]
-    norm = math.sqrt(sum(component**2 for component in vector))
-    if norm == 0:
-        return tuple(vector)
-    return tuple(component / norm for component in vector)
+def _empty_page() -> FeedPage:
+    return FeedPage(post_ids=[], reasons={}, next_cursor=None, total=0)
 
 
 class FeedServiceImpl:
@@ -67,6 +36,14 @@ class FeedServiceImpl:
         self._window = dependencies.window
         self._explorer_interval = dependencies.explorer_interval
 
+    def _warm_profile(self, user_id: str) -> UserTasteProfile | None:
+        profile = self._profiles.get(user_id)
+        if profile is None or is_cold_profile(
+            profile, self._embedding_model, self._vector_size
+        ):
+            return None
+        return profile
+
     def recommend(
         self,
         user_id: str,
@@ -79,11 +56,9 @@ class FeedServiceImpl:
         anchor = decode_feed_cursor(cursor) if cursor is not None else None
         if anchor is not None and anchor.mode is not mode:
             raise ValueError("feed cursor mode does not match mode")
-        profile = self._profiles.get(user_id)
-        if profile is None or _is_cold(
-            profile, self._embedding_model, self._vector_size
-        ):
-            return FeedPage(post_ids=[], reasons={}, next_cursor=None, total=0)
+        profile = self._warm_profile(user_id)
+        if profile is None:
+            return _empty_page()
         days = (
             self._fresh_recency_days
             if mode is RecommendMode.FRESH
@@ -95,9 +70,9 @@ class FeedServiceImpl:
             created_after=datetime.now(UTC) - timedelta(days=days),
             limit=self._window,
         )
-        ordered = _ordered(candidates)
+        ordered = order_candidates(candidates)
         if anchor is not None:
-            ordered = _after(ordered, anchor.score, anchor.post_id)
+            ordered = after_anchor(ordered, anchor.score, anchor.post_id)
         page = ordered[:limit]
         next_cursor = None
         if len(ordered) > limit:
@@ -122,17 +97,15 @@ class FeedServiceImpl:
         limit: int,
     ) -> FeedPage:
         state = decode_explorer_cursor(cursor) if cursor is not None else None
-        profile = self._profiles.get(user_id)
-        if profile is None or _is_cold(
-            profile, self._embedding_model, self._vector_size
-        ):
-            return FeedPage(post_ids=[], reasons={}, next_cursor=None, total=0)
+        profile = self._warm_profile(user_id)
+        if profile is None:
+            return _empty_page()
         depth = state.depth if state is not None else 0
         if depth >= self._window:
-            return FeedPage(post_ids=[], reasons={}, next_cursor=None, total=0)
+            return _empty_page()
         seed = state.seed if state is not None else secrets.randbits(63)
         since = datetime.now(UTC) - timedelta(days=self._default_recency_days)
-        exploit_ordered = _ordered(
+        exploit_ordered = order_candidates(
             self._post_index.feed_candidates(
                 profile.dense_vector,
                 exclude_post_ids=profile.seen_post_ids,
@@ -140,7 +113,7 @@ class FeedServiceImpl:
                 limit=self._window,
             )
         )
-        exploit_remaining = _after(
+        exploit_remaining = after_anchor(
             exploit_ordered,
             state.exploit_score if state is not None else None,
             state.exploit_post_id if state is not None else None,
@@ -148,15 +121,15 @@ class FeedServiceImpl:
         explore_exclude = tuple(profile.seen_post_ids) + tuple(
             candidate.post_id for candidate in exploit_ordered
         )
-        explore_ordered = _ordered(
+        explore_ordered = order_candidates(
             self._post_index.feed_candidates(
-                _random_vector(seed, self._vector_size),
+                random_vector(seed, self._vector_size),
                 exclude_post_ids=explore_exclude,
                 created_after=since,
                 limit=self._window,
             )
         )
-        explore_remaining = _after(
+        explore_remaining = after_anchor(
             explore_ordered,
             state.explore_score if state is not None else None,
             state.explore_post_id if state is not None else None,

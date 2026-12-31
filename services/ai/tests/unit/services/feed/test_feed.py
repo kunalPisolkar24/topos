@@ -8,8 +8,8 @@ from app.models.feed.methods import encode_explorer_cursor, encode_feed_cursor
 from app.models.user_taste.user_taste import UserTasteProfile
 from app.models.users.users import RecommendMode
 from app.platform.vector.inputs import ChunkHit, FeedCandidate, PostIndexInput
+from app.services.feed.feed import FeedServiceImpl
 from app.services.feed.inputs import FeedDependencies
-from app.services.feed.service import FeedServiceImpl
 
 _MODEL = "test-model"
 _NOW = datetime(2026, 1, 15, tzinfo=UTC)
