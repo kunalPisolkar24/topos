@@ -2,11 +2,11 @@ import json
 
 from pydantic import ValidationError
 
-from ...models.generation.generation import PostGenerationResponse
-from ...platform.llm.errors import LLMOutputError
-from ...platform.llm.utils.sanitize import sanitize_post_html
-from ...platform.llm.utils.text import extract_json
-from .constants import MAX_TAGS
+from ....platform.llm.errors import LLMOutputError
+from ....platform.llm.utils.sanitize import sanitize_post_html
+from ....platform.llm.utils.text import extract_json
+from ..constants import MAX_TAGS
+from ..dto import PostGenerationResponse
 
 
 def normalize_tags(value: object) -> list[str]:

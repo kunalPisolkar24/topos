@@ -1,12 +1,9 @@
 from fastapi import Request
 
-from ...models.post_index_events.post_index_events import (
-    CleanupPostIndexEventsRequest,
-    CleanupPostIndexEventsResponse,
-)
 from ...platform.db.errors import DbError
+from ..utils.errors import idempotency_store_unavailable, invalid_input
 from ..utils.provider import post_index_event_provider
-from .errors import idempotency_store_unavailable, invalid_input
+from .dto import CleanupPostIndexEventsRequest, CleanupPostIndexEventsResponse
 
 
 def cleanup_post_index_events(

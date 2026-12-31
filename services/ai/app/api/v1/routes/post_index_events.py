@@ -1,10 +1,8 @@
 from fastapi import APIRouter
 
+from ....handlers.post_index_events.dto import CleanupPostIndexEventsResponse
 from ....handlers.post_index_events.post_index_events import (
     cleanup_post_index_events,
-)
-from ....models.post_index_events.post_index_events import (
-    CleanupPostIndexEventsResponse,
 )
 
 router = APIRouter(prefix="/ai")

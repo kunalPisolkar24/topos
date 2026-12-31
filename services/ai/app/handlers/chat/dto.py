@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from ...services.chat.inputs import ChatInput, HistoryTurn
+
 
 class ChatMessage(BaseModel):
     role: str = Field(min_length=1, max_length=32)
@@ -23,3 +25,15 @@ class ChatChunk(BaseModel):
     done: bool = False
     cited_post_ids: list[str] = Field(default_factory=list)
     error: str = ""
+
+
+def to_input(request: ChatRequest) -> ChatInput:
+    return ChatInput(
+        query=request.query,
+        history=[
+            HistoryTurn(role=message.role, content=message.content)
+            for message in request.history
+        ],
+        top_k=request.top_k,
+        thread_id=request.thread_id,
+    )

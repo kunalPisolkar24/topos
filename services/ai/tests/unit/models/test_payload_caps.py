@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from app.models.chat.chat import ChatMessage, ChatRequest
-from app.models.posts.posts import IndexPostRequest, SearchRequest
+from app.handlers.chat.dto import ChatMessage, ChatRequest
+from app.handlers.posts.dto import IndexPostRequest, SearchRequest
 
 
 def test_index_post_rejects_oversized_fields() -> None:

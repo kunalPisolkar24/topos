@@ -1,14 +1,14 @@
 from fastapi import APIRouter
 
+from ....handlers.generation.dto import (
+    PostGenerationResponse,
+    SummaryResponse,
+    TagsResponse,
+)
 from ....handlers.generation.generation import (
     create_summary,
     create_tags,
     generate_post,
-)
-from ....models.generation.generation import (
-    PostGenerationResponse,
-    SummaryResponse,
-    TagsResponse,
 )
 
 router = APIRouter(prefix="/ai")

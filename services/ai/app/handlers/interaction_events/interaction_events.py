@@ -1,12 +1,9 @@
 from fastapi import Request
 
-from ...models.interaction_events.interaction_events import (
-    CleanupInteractionEventsRequest,
-    CleanupInteractionEventsResponse,
-)
 from ...platform.db.errors import DbError
+from ..utils.errors import idempotency_store_unavailable, invalid_input
 from ..utils.provider import interaction_event_provider
-from .errors import idempotency_store_unavailable, invalid_input
+from .dto import CleanupInteractionEventsRequest, CleanupInteractionEventsResponse
 
 
 def cleanup_interaction_events(

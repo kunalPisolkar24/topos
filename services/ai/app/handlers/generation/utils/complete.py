@@ -1,6 +1,6 @@
 from ....platform.llm.errors import LLMError, LLMOutputError
 from ....platform.llm.interfaces import LLMProvider
-from ..errors import to_http_error
+from ...utils.errors import llm_to_http_error
 
 
 def llm_complete(
@@ -18,4 +18,4 @@ def llm_complete(
     except LLMOutputError:
         raise
     except LLMError as exc:
-        raise to_http_error(exc) from exc
+        raise llm_to_http_error(exc) from exc

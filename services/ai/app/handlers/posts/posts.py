@@ -1,35 +1,19 @@
 from fastapi import Header, Request, Response
 
-from ...models.posts.posts import (
-    IndexPostRequest,
-    RelatedResponse,
-    SearchRequest,
-    SearchResponse,
-)
 from ...platform.db.errors import DbError
 from ...platform.embedding.errors import EmbeddingError
 from ...platform.vector.errors import VectorStoreError
 from ...platform.vector.inputs import PostIndexInput
 from ...services.post_index_events.inputs import PostIndexOutcome
-from ..utils.provider import post_index_event_provider, post_index_provider
-from .errors import (
-    embedding_failed,
+from ..utils.errors import (
     idempotency_store_unavailable,
-    indexing_in_progress,
     invalid_input,
-    store_unavailable,
+    vector_store_unavailable,
 )
-
-_MAX_IDEMPOTENCY_KEY_LENGTH = 255
-
-
-def _event_id(idempotency_key: str | None) -> str:
-    event_id = (idempotency_key or "").strip()
-    if not event_id:
-        raise invalid_input(ValueError("Idempotency-Key header is required"))
-    if len(event_id) > _MAX_IDEMPOTENCY_KEY_LENGTH:
-        raise invalid_input(ValueError("Idempotency-Key header is too long"))
-    return event_id
+from ..utils.provider import post_index_event_provider, post_index_provider
+from ..utils.validations import require_idempotency_key
+from .dto import IndexPostRequest, RelatedResponse, SearchRequest, SearchResponse
+from .errors import embedding_failed, indexing_in_progress
 
 
 def index_post(
@@ -38,7 +22,7 @@ def index_post(
     http_request: Request,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> dict[str, str]:
-    event_id = _event_id(idempotency_key)
+    event_id = require_idempotency_key(idempotency_key)
     try:
         post = PostIndexInput(
             post_id=post_id,
@@ -55,7 +39,7 @@ def index_post(
     except EmbeddingError as exc:
         raise embedding_failed() from exc
     except VectorStoreError as exc:
-        raise store_unavailable() from exc
+        raise vector_store_unavailable() from exc
     except DbError as exc:
         raise idempotency_store_unavailable() from exc
     except ValueError as exc:
@@ -70,11 +54,11 @@ def delete_post(
     http_request: Request,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> Response:
-    event_id = _event_id(idempotency_key)
+    event_id = require_idempotency_key(idempotency_key)
     try:
         outcome = post_index_event_provider(http_request).delete_post(event_id, post_id)
     except VectorStoreError as exc:
-        raise store_unavailable() from exc
+        raise vector_store_unavailable() from exc
     except DbError as exc:
         raise idempotency_store_unavailable() from exc
     except ValueError as exc:
@@ -92,7 +76,7 @@ def search_posts(request: SearchRequest, http_request: Request) -> SearchRespons
     except EmbeddingError as exc:
         raise embedding_failed() from exc
     except VectorStoreError as exc:
-        raise store_unavailable() from exc
+        raise vector_store_unavailable() from exc
     return SearchResponse(post_ids=post_ids, total=len(post_ids))
 
 
@@ -100,5 +84,5 @@ def related_posts(post_id: str, http_request: Request) -> RelatedResponse:
     try:
         post_ids = post_index_provider(http_request).related(post_id)
     except VectorStoreError as exc:
-        raise store_unavailable() from exc
+        raise vector_store_unavailable() from exc
     return RelatedResponse(post_ids=post_ids, total=len(post_ids))
