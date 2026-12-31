@@ -1,0 +1,220 @@
+name: AI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/ai/**"
+      - ".github/workflows/ai.yaml"
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/ai/**"
+      - ".github/workflows/ai.yaml"
+
+env:
+  DOCKER_IMAGE_NAME: kunalpisolkar/topos-ai
+  SERVICE_PATH: ./services/ai
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-assurance:
+    name: Run Tests & Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Poetry
+        run: pip install --no-cache-dir poetry==2.5.1
+
+      - name: Cache Poetry virtualenv
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SERVICE_PATH }}/.venv
+          key: poetry-${{ runner.os }}-3.14-${{ hashFiles('services/ai/pyproject.toml', 'services/ai/poetry.lock') }}
+          restore-keys: |
+            poetry-${{ runner.os }}-3.14-
+
+      - name: Install Dependencies
+        run: |
+          poetry config virtualenvs.in-project true
+          poetry install --no-interaction
+
+      - name: Run lint
+        run: make lint
+
+      - name: Run deadcode check
+        run: make deadcode
+
+      - name: Run typecheck
+        run: make typecheck
+
+      - name: Run Tests & Enforce Coverage
+        run: make test-cov
+
+  integration:
+    name: Container Integration Tests
+    needs: quality-assurance
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Poetry
+        run: pip install --no-cache-dir poetry==2.5.1
+
+      - name: Cache Poetry virtualenv
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SERVICE_PATH }}/.venv
+          key: poetry-${{ runner.os }}-3.14-${{ hashFiles('services/ai/pyproject.toml', 'services/ai/poetry.lock') }}
+          restore-keys: |
+            poetry-${{ runner.os }}-3.14-
+
+      - name: Install Dependencies
+        run: |
+          poetry config virtualenvs.in-project true
+          poetry install --no-interaction
+
+      - name: Run Container Integration Tests
+        run: make test-integration
+
+  load-test-smoke:
+    name: Run Smoke Load Test
+    needs: quality-assurance
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Create the service env file
+        run: make env
+
+      - name: Load rig env file
+        run: make load-env
+
+      - name: Start the datastores
+        run: |
+          make db-up
+          make vector-up
+
+      - name: Start the Floci Bedrock emulator
+        run: make floci-up
+
+      - name: Cache FastEmbed models
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.SERVICE_PATH }}/.cache/fastembed
+          key: ai-fastembed-${{ runner.os }}-${{ hashFiles('services/ai/app/config/constants.py', 'services/ai/poetry.lock', 'services/ai/infra/environments/.env.example') }}
+          restore-keys: |
+            ai-fastembed-${{ runner.os }}-
+
+      - name: Prepare the bind-mounted model cache
+        run: |
+          mkdir -p .cache/fastembed
+          chmod 777 .cache/fastembed
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for the smoke rig
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ env.SERVICE_PATH }}
+          file: ${{ env.SERVICE_PATH }}/Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ env.DOCKER_IMAGE_NAME }}:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Apply migrations from the image
+        run: |
+          set -a; . infra/environments/.env; set +a
+          DATABASE_URL_MIGRATE="${DATABASE_URL_MIGRATE:-$DATABASE_URL}"
+          docker run --rm --network host -e DATABASE_URL="$DATABASE_URL_MIGRATE" \
+            ${{ env.DOCKER_IMAGE_NAME }}:ci /app/dbmate --migrations-dir /migrations --no-dump-schema --migration-lock --url "$DATABASE_URL_MIGRATE" up
+
+      - name: Run smoke scenario (service + k6 containers)
+        run: |
+          docker compose -f infra/compose/compose.load.yml -f infra/compose/compose.ci.yml \
+            run --rm k6 run /load/scenarios/smoke.js
+
+      - name: Tear down the rig
+        if: always()
+        run: docker compose -f infra/compose/compose.load.yml -f infra/compose/compose.ci.yml down -v --remove-orphans
+
+  build-and-push:
+    name: Build & Push Docker Image
+    needs: [quality-assurance, integration, load-test-smoke]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ env.SERVICE_PATH }}
+          file: ${{ env.SERVICE_PATH }}/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache,mode=max
