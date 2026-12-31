@@ -1,0 +1,577 @@
+version: 1
+project: topos
+
+defaults:
+  region: ap-southeast-2
+  seeder_policy: [state_bucket]
+  inject:
+    - {var: TF_VAR_aws_region, manifest: region}
+    - {var: TF_VAR_service_slug, manifest: slug}
+
+planes:
+  floci:
+    endpoint: http://localhost:4566
+  aws: {}
+  dev: {}
+
+policies:
+  state_bucket:
+    - sid: RunTerraformStateBucket
+      actions:
+        - s3:CreateBucket
+        - s3:DeleteBucket
+        - s3:ListBucket
+        - s3:ListBucketVersions
+        - s3:GetBucketVersioning
+        - s3:PutBucketVersioning
+      resources:
+        - arn:aws:s3:::${bucket}
+    - sid: RunTerraformStateObjects
+      actions:
+        - s3:GetObject
+        - s3:GetObjectVersion
+        - s3:PutObject
+        - s3:DeleteObject
+        - s3:DeleteObjectVersion
+      resources:
+        - arn:aws:s3:::${bucket}/*
+
+  infra_fabric:
+    - sid: ManageStreamingFabric
+      actions:
+        - kafka:CreateCluster
+        - kafka:CreateClusterServerless
+        - kafka:DeleteCluster
+        - kafka:DescribeCluster
+        - kafka:GetBootstrapBrokers
+        - kafka:ListTagsForResource
+        - kafka:TagResource
+        - kafka:UntagResource
+      resources:
+        - arn:aws:kafka:${region}:${account}:cluster/${resources:msk_cluster}/*
+    - sid: ManageCacheFabric
+      actions:
+        - elasticache:CreateServerlessCache
+        - elasticache:DeleteServerlessCache
+        - elasticache:DescribeServerlessCaches
+        - elasticache:ModifyServerlessCache
+        - elasticache:ListTagsForResource
+        - elasticache:AddTagsToResource
+        - elasticache:RemoveTagsFromResource
+      resources:
+        - arn:aws:elasticache:${region}:${account}:serverlesscache:${resources:elasticache_serverless}
+    - sid: ManageDatabaseFabric
+      actions:
+        - rds:CreateDBCluster
+        - rds:DeleteDBCluster
+        - rds:DescribeDBClusters
+        - rds:ModifyDBCluster
+        - rds:CreateDBInstance
+        - rds:DeleteDBInstance
+        - rds:DescribeDBInstances
+        - rds:ModifyDBInstance
+        - rds:CreateDBSubnetGroup
+        - rds:DeleteDBSubnetGroup
+        - rds:DescribeDBSubnetGroups
+        - rds:ListTagsForResource
+        - rds:AddTagsToResource
+        - rds:RemoveTagsFromResource
+      resources:
+        - arn:aws:rds:${region}:${account}:cluster:${resources:aurora_cluster}
+        - arn:aws:rds:${region}:${account}:db:${resources:aurora_cluster}-writer
+        - arn:aws:rds:${region}:${account}:db:${resources:aurora_cluster}-reader-*
+        - arn:aws:rds:${region}:${account}:subgrp:${resources:aurora_cluster}-subnet-group
+    - sid: ManageDocumentDbFabric
+      actions:
+        - docdb:CreateDBCluster
+        - docdb:DeleteDBCluster
+        - docdb:DescribeDBClusters
+        - docdb:ModifyDBCluster
+        - docdb:CreateDBInstance
+        - docdb:DeleteDBInstance
+        - docdb:DescribeDBInstances
+        - docdb:CreateDBSubnetGroup
+        - docdb:DeleteDBSubnetGroup
+        - docdb:DescribeDBSubnetGroups
+        - docdb:ListTagsForResource
+        - docdb:AddTagsToResource
+        - docdb:RemoveTagsFromResource
+      resources:
+        - arn:aws:rds:${region}:${account}:cluster:${resources:documentdb_cluster}
+        - arn:aws:rds:${region}:${account}:db:${resources:documentdb_cluster}-writer
+        - arn:aws:rds:${region}:${account}:db:${resources:documentdb_cluster}-reader-*
+        - arn:aws:rds:${region}:${account}:subgrp:${resources:documentdb_cluster}-subnet-group
+    - sid: ManageBedrockFabric
+      actions:
+        - iam:CreatePolicy
+        - iam:DeletePolicy
+        - iam:GetPolicy
+        - iam:GetPolicyVersion
+        - iam:ListPolicyVersions
+        - iam:CreatePolicyVersion
+        - iam:SetDefaultPolicyVersion
+        - iam:TagPolicy
+        - iam:UntagPolicy
+      resources:
+        - arn:aws:iam::${account}:policy:${resources:bedrock_model}-bedrock-invoke
+
+  service_secrets:
+    - sid: ManageServiceSecret
+      actions:
+        - secretsmanager:CreateSecret
+        - secretsmanager:PutSecretValue
+        - secretsmanager:UpdateSecret
+        - secretsmanager:DeleteSecret
+        - secretsmanager:DescribeSecret
+        - secretsmanager:GetSecretValue
+        - secretsmanager:GetResourcePolicy
+        - secretsmanager:ListSecretVersionIds
+        - secretsmanager:TagResource
+      resources:
+        - arn:aws:secretsmanager:${region}:${account}:secret:${resources:secrets_blob}-*
+    - sid: ManageServiceConfig
+      actions:
+        - ssm:PutParameter
+        - ssm:DeleteParameter
+        - ssm:GetParameter
+        - ssm:GetParameters
+        - ssm:GetParametersByPath
+        - ssm:AddTagsToResource
+        - ssm:ListTagsForResource
+      resources:
+        - arn:aws:ssm:${region}:${account}:parameter${resources:ssm_parameters}*
+    - sid: DescribeSsmParameters
+      actions:
+        - ssm:DescribeParameters
+      resources:
+        - "*"
+
+schema:
+  resources:
+    msk_cluster:
+      tf_module: msk
+      tf_var: msk_clusters
+      attributes:
+        name: {type: string, required: true}
+    elasticache_serverless:
+      tf_module: elasticache
+      tf_var: cache_clusters
+      attributes:
+        name: {type: string, required: true}
+        engine: {type: string, enum: [redis]}
+        major_engine_version: {type: string}
+        max_data_storage_gb: {type: int, min: 1, max: 5000}
+        max_ecpu_per_second: {type: int, min: 1000, max: 15000000}
+    documentdb_cluster:
+      tf_module: documentdb
+      tf_var: documentdb_clusters
+      attributes:
+        name: {type: string, required: true}
+        engine_version: {type: string, pattern: '^(5\.0\.[0-9]+|8\.0\.[0-9]+)$'}
+        database_name: {type: string}
+        port: {type: int, min: 1, max: 65535}
+        min_dcu: {type: float, min: 0.5, max: 256}
+        max_dcu: {type: float, min: 0.5, max: 256}
+        num_read_replicas: {type: int, min: 0}
+        storage_encrypted: {type: bool}
+        backup_retention_days: {type: int, min: 1, max: 35}
+        deletion_protection: {type: bool}
+        skip_final_snapshot: {type: bool}
+    aurora_cluster:
+      tf_module: aurora
+      tf_var: db_clusters
+      attributes:
+        name: {type: string, required: true}
+        engine: {type: string, enum: [aurora-postgresql]}
+        engine_version: {type: string}
+        database_name: {type: string}
+        port: {type: int, min: 1, max: 65535}
+        min_acu: {type: float, min: 0.5, max: 128}
+        max_acu: {type: float, max: 128}
+        num_read_replicas: {type: int, min: 0, max: 15}
+        storage_encrypted: {type: bool}
+        backup_retention_days: {type: int, min: 1, max: 35}
+        deletion_protection: {type: bool}
+        skip_final_snapshot: {type: bool}
+        proxy_enabled: {type: bool}
+    bedrock_model:
+      tf_module: bedrock
+      tf_var: bedrock_models
+      attributes:
+        name: {type: string, required: true}
+        inference_profile_id: {type: string, pattern: '^[a-z0-9][a-z0-9.-]{2,120}$'}
+    secrets_blob:
+      tf_var: blob
+      tf_var_shape: values
+      attributes:
+        keys: {type: list, required: true}
+        optional_keys: {type: list}
+    ssm_parameters:
+      tf_var: ssm_parameters
+      tf_var_shape: values
+      attributes:
+        keys: {type: list, required: true}
+        optional_keys: {type: list}
+
+layers:
+  - name: infra
+    defaults:
+      inject:
+        - {var: TF_VAR_emulator_endpoint, manifest: plane_endpoint, planes: [floci]}
+        - {var: TF_VAR_cache_subnet_ids, values: CACHE_SUBNET_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_cache_security_group_ids, values: CACHE_SECURITY_GROUP_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_docdb_master_username, values: DOCDB_MASTER_USERNAME}
+        - {var: TF_VAR_docdb_master_password, values: DOCDB_MASTER_PASSWORD}
+        - {var: TF_VAR_docdb_subnet_ids, values: DOCDB_SUBNET_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_docdb_security_group_ids, values: DOCDB_SECURITY_GROUP_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_msk_subnet_ids, values: MSK_SUBNET_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_msk_security_group_ids, values: MSK_SECURITY_GROUP_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_db_master_username, values: DB_MASTER_USERNAME}
+        - {var: TF_VAR_db_master_password, values: DB_MASTER_PASSWORD}
+        - {var: TF_VAR_db_subnet_ids, values: DB_SUBNET_IDS, format: csv_json, default: ""}
+        - {var: TF_VAR_db_security_group_ids, values: DB_SECURITY_GROUP_IDS, format: csv_json, default: ""}
+    stacks:
+      - name: infra
+        slug: infra
+        seeder_role: ${project}-infra-seeder
+        driver: terraform
+        seeder_policy: [infra_fabric]
+        values: iac/infra/envs/.env
+        terraform: iac/infra/terraform
+    components:
+      - id: db
+        label: Postgres
+        stack: infra
+        resources:
+          - type: aurora_cluster
+            name: ${project}-dev-users
+            attributes:
+              engine: aurora-postgresql
+              engine_version: "16.4"
+              database_name: users_db
+              port: 5432
+              min_acu: 0.5
+              max_acu: 1
+              num_read_replicas: 0
+              storage_encrypted: true
+              backup_retention_days: 7
+              deletion_protection: false
+              skip_final_snapshot: true
+              proxy_enabled: false
+        provides: [db_connection_urls]
+        compose: iac/infra/docker/postgres/compose.yml
+
+      - id: cache
+        label: Cache
+        stack: infra
+        resources:
+          - type: elasticache_serverless
+            name: ${project}-dev-cache
+            attributes:
+              engine: redis
+              major_engine_version: "7"
+              max_data_storage_gb: 5
+              max_ecpu_per_second: 5000
+        provides: [cache_endpoint_urls]
+        compose: iac/infra/docker/redis/compose.yml
+
+      - id: documentdb
+        label: DocumentDB
+        stack: infra
+        resources:
+          - type: documentdb_cluster
+            name: ${project}-dev-content
+            attributes:
+              engine_version: "8.0.0"
+              database_name: content_db
+              port: 27017
+              min_dcu: 0.5
+              max_dcu: 1
+              num_read_replicas: 0
+              storage_encrypted: true
+              backup_retention_days: 7
+              deletion_protection: false
+              skip_final_snapshot: true
+        provides: [documentdb_connection_uris]
+        compose: iac/infra/docker/mongo/compose.yml
+
+      - id: kafka
+        label: Kafka
+        stack: infra
+        resources:
+          - type: msk_cluster
+            name: ${project}-dev-kafka
+        provides: [msk_bootstrap_brokers_sasl_iam]
+        compose: iac/infra/docker/redpanda/compose.yml
+
+      - id: bedrock
+        label: Bedrock
+        stack: infra
+        resources:
+          - type: bedrock_model
+            name: haiku-5-5
+            attributes:
+              inference_profile_id: global.anthropic.claude-haiku-5-5
+        provides: [bedrock_inference_profile_ids]
+
+  - name: secrets
+    planes: [floci, aws]
+    defaults:
+      recovery_window: 30
+      inject:
+        - {var: TF_VAR_emulator_endpoint, manifest: plane_endpoint, planes: [floci]}
+        - {var: TF_VAR_secret_recovery_window, manifest: recovery_window}
+        - {var: TF_VAR_secret_recovery_window, value: "0", planes: [floci]}
+        - {var: TF_VAR_secret_recovery_window, values: SECRET_RECOVERY_WINDOW, planes: [aws]}
+    stacks:
+      - name: content
+        slug: content
+        seeder_role: ${project}-content-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/content/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
+
+      - name: users
+        slug: users
+        seeder_role: ${project}-users-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/users/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
+
+      - name: scheduler
+        slug: scheduler
+        seeder_role: ${project}-scheduler-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/scheduler/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
+
+      - name: workers
+        slug: workers
+        seeder_role: ${project}-workers-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/workers/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
+    components:
+      - id: content-secrets
+        label: Content secrets
+        stack: content
+        resources:
+          - type: secrets_blob
+            name: ${project}/content/secrets
+            attributes:
+              optional_keys: [NEW_RELIC_LICENSE_KEY]
+              keys: [API_KEY, MONGO_URI, NEW_RELIC_LICENSE_KEY]
+          - type: ssm_parameters
+            name: /${project}/content/
+            attributes:
+              optional_keys: [MONGO_MAX_POOL_SIZE, MONGO_MIN_POOL_SIZE, MONGO_MAX_CONN_IDLE_TIME, MONGO_CONNECT_TIMEOUT, MONGO_SERVER_SELECTION_TIMEOUT, REDIS_POOL_SIZE, REDIS_MIN_IDLE_CONNS, REDIS_CONN_MAX_IDLE_TIME, REDIS_POOL_TIMEOUT, REDIS_DIAL_TIMEOUT, REDIS_READ_TIMEOUT, REDIS_WRITE_TIMEOUT, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION, OTEL_TRACE_SAMPLE_RATIO]
+              keys:
+                - PORT
+                - DRAIN_TIMEOUT
+                - LOG_LEVEL
+                - MONGO_DATABASE
+                - MONGO_MAX_POOL_SIZE
+                - MONGO_MIN_POOL_SIZE
+                - MONGO_MAX_CONN_IDLE_TIME
+                - MONGO_CONNECT_TIMEOUT
+                - MONGO_SERVER_SELECTION_TIMEOUT
+                - REDIS_ENDPOINT
+                - REDIS_POOL_SIZE
+                - REDIS_MIN_IDLE_CONNS
+                - REDIS_CONN_MAX_IDLE_TIME
+                - REDIS_POOL_TIMEOUT
+                - REDIS_DIAL_TIMEOUT
+                - REDIS_READ_TIMEOUT
+                - REDIS_WRITE_TIMEOUT
+                - QUERY_TIMEOUT
+                - LOCK_TTL
+                - RATE_LIMIT_READ_MAX
+                - RATE_LIMIT_CREATE_MAX
+                - RATE_LIMIT_WRITE_MAX
+                - OTEL_EXPORTER_OTLP_ENDPOINT
+                - OTEL_SERVICE_NAME
+                - OTEL_SERVICE_VERSION
+                - OTEL_TRACE_SAMPLE_RATIO
+        rules:
+          - {kind: min_length, key: API_KEY, value: 16}
+          - {kind: min_length, key: MONGO_URI, value: 16}
+          - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
+          - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
+
+      - id: users-secrets
+        label: Users secrets
+        stack: users
+        resources:
+          - type: secrets_blob
+            name: ${project}/users/secrets
+            attributes:
+              optional_keys: [IPGEOLOCATION_API_KEY, NEW_RELIC_LICENSE_KEY]
+              keys: [API_KEY, DATABASE_URL, IPGEOLOCATION_API_KEY, NEW_RELIC_LICENSE_KEY]
+          - type: ssm_parameters
+            name: /${project}/users/
+            attributes:
+              optional_keys: [POSTGRES_MAX_CONNS, POSTGRES_MIN_IDLE_CONNS, POSTGRES_MAX_CONN_IDLE_TIME, POSTGRES_MAX_CONN_LIFETIME, POSTGRES_HEALTH_CHECK_PERIOD, POSTGRES_CONNECT_TIMEOUT, REDIS_POOL_SIZE, REDIS_MIN_IDLE_CONNS, REDIS_CONN_MAX_IDLE_TIME, REDIS_POOL_TIMEOUT, REDIS_DIAL_TIMEOUT, REDIS_READ_TIMEOUT, REDIS_WRITE_TIMEOUT, ARGON2_MEMORY_KIB, ARGON2_ITERATIONS, ARGON2_PARALLELISM, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION, OTEL_TRACE_SAMPLE_RATIO]
+              keys:
+                - GOOGLE_CLIENT_ID
+                - PORT
+                - DRAIN_TIMEOUT
+                - LOG_LEVEL
+                - REDIS_ENDPOINT
+                - POSTGRES_MAX_CONNS
+                - POSTGRES_MIN_IDLE_CONNS
+                - POSTGRES_MAX_CONN_IDLE_TIME
+                - POSTGRES_MAX_CONN_LIFETIME
+                - POSTGRES_HEALTH_CHECK_PERIOD
+                - POSTGRES_CONNECT_TIMEOUT
+                - REDIS_POOL_SIZE
+                - REDIS_MIN_IDLE_CONNS
+                - REDIS_CONN_MAX_IDLE_TIME
+                - REDIS_POOL_TIMEOUT
+                - REDIS_DIAL_TIMEOUT
+                - REDIS_READ_TIMEOUT
+                - REDIS_WRITE_TIMEOUT
+                - QUERY_TIMEOUT
+                - SESSION_TTL
+                - SESSION_MAX_LIFETIME
+                - LOCK_TTL
+                - RATE_LIMIT_READ_MAX
+                - RATE_LIMIT_WRITE_MAX
+                - ARGON2_MEMORY_KIB
+                - ARGON2_ITERATIONS
+                - ARGON2_PARALLELISM
+                - GEO_TRACKING_ENABLED
+                - OTEL_EXPORTER_OTLP_ENDPOINT
+                - OTEL_SERVICE_NAME
+                - OTEL_SERVICE_VERSION
+                - OTEL_TRACE_SAMPLE_RATIO
+        rules:
+          - {kind: min_length, key: API_KEY, value: 16}
+          - {kind: min_length, key: DATABASE_URL, value: 16}
+          - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
+          - {kind: required_with, trigger: GEO_TRACKING_ENABLED, key: IPGEOLOCATION_API_KEY, min_length: 1}
+          - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
+
+      - id: scheduler-secrets
+        label: Scheduler secrets
+        stack: scheduler
+        resources:
+          - type: secrets_blob
+            name: ${project}/scheduler/secrets
+            attributes:
+              optional_keys: [NEW_RELIC_LICENSE_KEY]
+              keys: [USERS_API_KEY, CONTENT_API_KEY, AI_API_KEY, NEW_RELIC_LICENSE_KEY]
+          - type: ssm_parameters
+            name: /${project}/scheduler/
+            attributes:
+              optional_keys: [SESSION_CLEANUP_SPEC, OUTBOX_RELAY_SPEC, POST_INDEX_CLEANUP_SPEC, INTERACTION_CLEANUP_SPEC, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION, OTEL_TRACE_SAMPLE_RATIO]
+              keys:
+                - PORT
+                - DRAIN_TIMEOUT
+                - LOG_LEVEL
+                - USERS_BASE_URL
+                - CONTENT_BASE_URL
+                - AI_BASE_URL
+                - JOB_TIMEOUT
+                - SESSION_CLEANUP_BATCH_LIMIT
+                - SESSION_CLEANUP_SPEC
+                - OUTBOX_BATCH_LIMIT
+                - OUTBOX_CLAIM_LEASE
+                - OUTBOX_RELAY_SPEC
+                - POST_INDEX_CLEANUP_BATCH_LIMIT
+                - POST_INDEX_CLEANUP_RETENTION_DAYS
+                - POST_INDEX_CLEANUP_SPEC
+                - INTERACTION_CLEANUP_BATCH_LIMIT
+                - INTERACTION_CLEANUP_RETENTION_DAYS
+                - INTERACTION_CLEANUP_SPEC
+                - KAFKA_BROKERS
+                - KAFKA_POSTS_TOPIC_PARTITIONS
+                - KAFKA_USER_INTERACTED_TOPIC_PARTITIONS
+                - KAFKA_AUTH
+                - OTEL_EXPORTER_OTLP_ENDPOINT
+                - OTEL_SERVICE_NAME
+                - OTEL_SERVICE_VERSION
+                - OTEL_TRACE_SAMPLE_RATIO
+        rules:
+          - {kind: min_length, key: USERS_API_KEY, value: 16}
+          - {kind: min_length, key: CONTENT_API_KEY, value: 16}
+          - {kind: min_length, key: AI_API_KEY, value: 16}
+          - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
+          - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
+
+      - id: workers-secrets
+        label: Workers secrets
+        stack: workers
+        resources:
+          - type: secrets_blob
+            name: ${project}/workers/secrets
+            attributes:
+              optional_keys: [NEW_RELIC_LICENSE_KEY]
+              keys: [CONTENT_API_KEY, AI_API_KEY, NEW_RELIC_LICENSE_KEY]
+          - type: ssm_parameters
+            name: /${project}/workers/
+            attributes:
+              optional_keys: [OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION, OTEL_TRACE_SAMPLE_RATIO]
+              keys:
+                - PORT
+                - DRAIN_TIMEOUT
+                - LOG_LEVEL
+                - CONTENT_BASE_URL
+                - AI_BASE_URL
+                - KAFKA_BROKERS
+                - KAFKA_AUTH
+                - KAFKA_DLQ_TOPIC
+                - KAFKA_GROUP_ID
+                - KAFKA_USER_INTERACTED_GROUP_ID
+                - KAFKA_PROCESS_TIMEOUT
+                - KAFKA_MAX_ATTEMPTS
+                - KAFKA_RETRY_BACKOFF
+                - OTEL_EXPORTER_OTLP_ENDPOINT
+                - OTEL_SERVICE_NAME
+                - OTEL_SERVICE_VERSION
+                - OTEL_TRACE_SAMPLE_RATIO
+        rules:
+          - {kind: min_length, key: CONTENT_API_KEY, value: 16}
+          - {kind: min_length, key: AI_API_KEY, value: 16}
+          - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
+          - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
+
+  - name: deployment
+    planes: [dev]
+    components:
+      - id: content
+        label: Content
+        stack: content
+        compose: services/content/infra/compose/compose.yml
+        consumes:
+          - {key: MONGO_URI, stack: infra, output: documentdb_connection_uris, item: "${project}-dev-content", optional: true}
+          - {key: REDIS_ENDPOINT, stack: infra, output: cache_endpoint_urls, item: "${project}-dev-cache", optional: true}
+
+      - id: users
+        label: Users
+        stack: users
+        compose: services/users/infra/compose/compose.yml
+        consumes:
+          - {key: DATABASE_URL, stack: infra, output: db_connection_urls, item: "${project}-dev-users", optional: true}
+          - {key: REDIS_ENDPOINT, stack: infra, output: cache_endpoint_urls, item: "${project}-dev-cache", optional: true}
+
+      - id: scheduler
+        label: Scheduler
+        stack: scheduler
+        compose: services/scheduler/infra/compose/compose.yml
+        consumes:
+          - {key: KAFKA_BROKERS, stack: infra, output: msk_bootstrap_brokers_sasl_iam, item: "${project}-dev-kafka", optional: true}
+
+      - id: workers
+        label: Workers
+        stack: workers
+        compose: services/workers/infra/compose/compose.yml
+        consumes:
+          - {key: KAFKA_BROKERS, stack: infra, output: msk_bootstrap_brokers_sasl_iam, item: "${project}-dev-kafka", optional: true}
