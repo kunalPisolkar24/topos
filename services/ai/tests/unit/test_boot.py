@@ -4,6 +4,7 @@ from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
+from langsmith.client import Client
 
 from app.boot import lifecycle as boot
 from app.boot import wiring
@@ -271,10 +272,10 @@ def test_lifespan_wires_the_llm_from_settings(
 ) -> None:
     resolved = settings()
     sentinel = object()
-    built_with: list[Settings] = []
+    built_with: list[tuple[Settings, Any]] = []
 
-    def build(candidate: Settings) -> object:
-        built_with.append(candidate)
+    def build(candidate: Settings, langsmith_client: Any = None) -> object:
+        built_with.append((candidate, langsmith_client))
         return sentinel
 
     monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, resolved))
@@ -289,7 +290,7 @@ def test_lifespan_wires_the_llm_from_settings(
             assert app.state.llm is sentinel
 
     asyncio.run(exercise())
-    assert built_with == [resolved]
+    assert built_with == [(resolved, None)]
 
 
 def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
@@ -330,7 +331,11 @@ def test_build_llm_wires_bedrock_with_endpoint_and_retry_config(
     assert wiring.build_llm(settings) == (
         "strategy",
         ("adapter", "client", "global.anthropic.claude-haiku-5-5"),
-        {"model_id": "global.anthropic.claude-haiku-5-5"},
+        {
+            "model_id": "global.anthropic.claude-haiku-5-5",
+            "langsmith_client": None,
+            "langsmith_project": "topos-ai",
+        },
     )
     assert built["region"] == "ap-south-1"
     assert built["endpoint_url"] == "http://localhost:4566"
@@ -488,7 +493,8 @@ def test_build_chat_service_wires_dependencies(
     )
     llm = cast(LLMProvider, object())
     post_index = cast(PostIndex, object())
-    wiring.build_chat_service(settings, llm, post_index, None)
+    langsmith_client = cast(Client, object())
+    wiring.build_chat_service(settings, llm, post_index, None, langsmith_client)
 
     dependencies = captured["dependencies"]
     assert dependencies.llm is llm
@@ -499,6 +505,69 @@ def test_build_chat_service_wires_dependencies(
     assert dependencies.max_history_chars == 12000
     assert dependencies.max_context_chars == 12000
     assert dependencies.judge_enabled is True
+    assert dependencies.langsmith_client is langsmith_client
+    assert dependencies.langsmith_project == "topos-ai"
+
+
+def test_build_langsmith_client_stays_disabled_without_a_key(
+    settings: _SettingsFactory,
+) -> None:
+    assert wiring.build_langsmith_client(settings()) is None
+
+
+def test_build_langsmith_client_wires_key_endpoint_and_sample_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeClient:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+
+    monkeypatch.setattr(wiring, "Client", FakeClient)
+    settings = Settings.model_validate(
+        {
+            "api_key": "a" * 20,
+            "database_url": _DATABASE_URL,
+            "langsmith_api_key": "ls-key",
+            "langsmith_endpoint": "https://example.com",
+            "langsmith_sample_rate": "0.25",
+        }
+    )
+
+    client = wiring.build_langsmith_client(settings)
+
+    assert isinstance(client, FakeClient)
+    assert captured == {
+        "api_url": "https://example.com",
+        "api_key": "ls-key",
+        "tracing_sampling_rate": 0.25,
+    }
+
+
+def test_lifespan_flushes_langsmith_on_exit(
+    monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
+) -> None:
+    events: list[str] = []
+
+    class FakeLangSmith:
+        def flush(self) -> None:
+            events.append("langsmith")
+
+    monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
+    monkeypatch.setattr(boot, "build_langsmith_client", lambda _: FakeLangSmith())
+    monkeypatch.setattr(
+        boot, "build_observability_service", lambda *_: SpyObservability()
+    )
+    app = FastAPI()
+
+    async def exercise() -> None:
+        async with boot.lifespan(app):
+            pass
+
+    asyncio.run(exercise())
+
+    assert events == ["langsmith"]
 
 
 def test_build_reranker_returns_none_when_disabled() -> None:

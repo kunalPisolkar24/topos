@@ -1,7 +1,11 @@
 from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from typing import Any, cast
 
 import pytest
+from langsmith.client import Client
 
+import app.platform.llm.strategies.bedrock as bedrock_strategy
 from app.platform.llm.errors import LLMOutputError
 from app.platform.llm.interfaces import (
     Completion,
@@ -145,3 +149,178 @@ def test_tool_turn_empty_reply_maps_to_output_error() -> None:
             max_tokens=128,
             temperature=0.2,
         )
+
+
+class _FakeRun:
+    def __init__(self) -> None:
+        self.set_calls: list[dict[str, Any]] = []
+
+    def set(self, **kwargs: Any) -> None:
+        self.set_calls.append(kwargs)
+
+
+def _patch_run(
+    monkeypatch: pytest.MonkeyPatch, run: _FakeRun, captured: dict[str, Any]
+) -> None:
+    @contextmanager
+    def fake_llm_run(
+        client: Any,
+        project: Any,
+        name: str,
+        inputs: dict[str, Any],
+        metadata: dict[str, Any],
+    ) -> Iterator[_FakeRun]:
+        captured.update(
+            client=client, project=project, name=name, inputs=inputs, metadata=metadata
+        )
+        yield run
+
+    monkeypatch.setattr(bedrock_strategy, "llm_run", fake_llm_run)
+
+
+def _traced(
+    adapter: StubAdapter,
+) -> BedrockStrategy:
+    return BedrockStrategy(
+        adapter,
+        model_id=_MODEL,
+        langsmith_client=cast(Client, object()),
+        langsmith_project="topos-ai",
+    )
+
+
+def test_complete_records_an_llm_run_with_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, adapter = _strategy("hello world")
+    run = _FakeRun()
+    captured: dict[str, Any] = {}
+    _patch_run(monkeypatch, run, captured)
+
+    text = _traced(adapter).complete("sys", "user", max_tokens=128, temperature=0.2)
+
+    assert text == "hello world"
+    assert captured["name"] == "bedrock.complete"
+    assert captured["project"] == "topos-ai"
+    assert captured["inputs"] == {"system": "sys", "user": "user"}
+    assert captured["metadata"]["model_id"] == _MODEL
+    assert run.set_calls == [
+        {
+            "outputs": {"text": "hello world", "stop_reason": "end_turn"},
+            "usage_metadata": {
+                "input_tokens": 10,
+                "output_tokens": 3,
+                "total_tokens": 13,
+            },
+        }
+    ]
+
+
+def test_complete_without_token_usage_records_outputs_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter = StubAdapter(
+        Completion(
+            text="hello", stop_reason="end_turn", input_tokens=None, output_tokens=None
+        )
+    )
+    run = _FakeRun()
+    _patch_run(monkeypatch, run, {})
+
+    _traced(adapter).complete("sys", "user", max_tokens=128, temperature=0.2)
+
+    assert run.set_calls == [{"outputs": {"text": "hello", "stop_reason": "end_turn"}}]
+
+
+def test_an_unusable_completion_never_ends_the_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, adapter = _strategy("  ")
+    run = _FakeRun()
+    _patch_run(monkeypatch, run, {})
+
+    with pytest.raises(LLMOutputError):
+        _traced(adapter).complete("sys", "user", max_tokens=128, temperature=0.2)
+
+    assert run.set_calls == []
+
+
+def test_stream_records_the_joined_text_and_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, adapter = _strategy(
+        "unused",
+        stream_events=[
+            StreamEvent(delta="hello "),
+            StreamEvent(delta="world"),
+            StreamEvent(
+                stop_reason="end_turn", input_tokens=10, output_tokens=3, finished=True
+            ),
+        ],
+    )
+    run = _FakeRun()
+    captured: dict[str, Any] = {}
+    _patch_run(monkeypatch, run, captured)
+
+    deltas = list(
+        _traced(adapter).stream("sys", "user", max_tokens=128, temperature=0.2)
+    )
+
+    assert deltas == ["hello ", "world"]
+    assert captured["name"] == "bedrock.stream"
+    assert run.set_calls == [
+        {
+            "outputs": {"text": "hello world", "stop_reason": "end_turn"},
+            "usage_metadata": {
+                "input_tokens": 10,
+                "output_tokens": 3,
+                "total_tokens": 13,
+            },
+        }
+    ]
+
+
+def test_tool_turn_records_requests_and_usage(monkeypatch: pytest.MonkeyPatch) -> None:
+    reply = ToolReply(
+        text="",
+        tool_requests=(
+            ToolRequest(id="t1", name="search_posts", arguments={"query": "x"}),
+        ),
+        stop_reason="tool_use",
+        input_tokens=10,
+        output_tokens=3,
+    )
+    _, adapter = _strategy("unused", tool_reply=reply)
+    run = _FakeRun()
+    captured: dict[str, Any] = {}
+    _patch_run(monkeypatch, run, captured)
+    tools = [ToolSpec(name="search_posts", description="d", input_schema={})]
+
+    _traced(adapter).tool_turn(
+        "sys",
+        [TurnMessage(role="user", text="q")],
+        tools,
+        max_tokens=128,
+        temperature=0.2,
+    )
+
+    assert captured["name"] == "bedrock.tool_turn"
+    assert captured["inputs"]["tools"] == [
+        {"name": "search_posts", "description": "d", "input_schema": {}}
+    ]
+    assert run.set_calls == [
+        {
+            "outputs": {
+                "text": "",
+                "stop_reason": "tool_use",
+                "tool_requests": [
+                    {"id": "t1", "name": "search_posts", "arguments": {"query": "x"}}
+                ],
+            },
+            "usage_metadata": {
+                "input_tokens": 10,
+                "output_tokens": 3,
+                "total_tokens": 13,
+            },
+        }
+    ]

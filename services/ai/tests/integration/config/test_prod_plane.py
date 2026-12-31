@@ -10,7 +10,7 @@ from app.config.load import load
 LOCAL_AWS_ADDR = ("127.0.0.1", 4566)
 PLANE_PATH = Path(__file__).resolve().parents[3] / "infra" / "environments" / ".env"
 
-_SECRET_NAMES = ("API_KEY", "NEW_RELIC_LICENSE_KEY")
+_SECRET_NAMES = ("API_KEY", "LANGSMITH_API_KEY", "NEW_RELIC_LICENSE_KEY")
 _TEXT_KNOBS = ("OTEL_SERVICE_NAME",)
 _OPTIONAL_KNOBS = ("OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_VERSION")
 

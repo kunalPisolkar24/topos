@@ -6,6 +6,7 @@ from app.config.utils.validators import (
     log_level,
     lowered_trimmed,
     optional_http_url,
+    optional_trimmed,
     sample_ratio,
     trimmed_optional,
     trimmed_required,
@@ -23,6 +24,14 @@ def test_trimmed_optional_maps_none_to_empty_and_trims() -> None:
     assert trimmed_optional(" value ") == "value"
     with pytest.raises(TypeError, match="value must be a string"):
         trimmed_optional(3)
+
+
+def test_optional_trimmed_maps_blank_to_none_and_trims() -> None:
+    assert optional_trimmed(None) is None
+    assert optional_trimmed(" ") is None
+    assert optional_trimmed(" value ") == "value"
+    with pytest.raises(TypeError, match="value must be a string"):
+        optional_trimmed(3)
 
 
 def test_trimmed_required_rejects_non_strings() -> None:
@@ -88,7 +97,7 @@ def test_log_level_rejects_unknown_values() -> None:
 
 @pytest.mark.parametrize("value", [0.0, -0.5, 1.5])
 def test_sample_ratio_stays_inside_its_unit_interval(value: float) -> None:
-    with pytest.raises(ValueError, match="otel_trace_sample_ratio"):
+    with pytest.raises(ValueError, match="trace sample ratio"):
         sample_ratio(value)
 
 

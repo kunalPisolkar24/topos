@@ -17,6 +17,15 @@ def trimmed_optional(value: object) -> str:
     return value.strip()
 
 
+def optional_trimmed(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise TypeError("value must be a string")
+    trimmed = value.strip()
+    return trimmed or None
+
+
 def trimmed_required(value: object) -> str:
     if not isinstance(value, str):
         raise TypeError("value must be a non-empty string")
@@ -74,7 +83,5 @@ def log_level(value: object) -> str:
 
 def sample_ratio(value: float) -> float:
     if not 0.0 < value <= 1.0:
-        raise ValueError(
-            "otel_trace_sample_ratio must lie in the interval (0, 1] (observability.md)"
-        )
+        raise ValueError("trace sample ratio must lie in the interval (0, 1]")
     return value

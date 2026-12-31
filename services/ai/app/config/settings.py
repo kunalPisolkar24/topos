@@ -33,6 +33,7 @@ from .constants import (
     DEFAULT_FEED_RECENCY_DAYS,
     DEFAULT_FEED_WINDOW,
     DEFAULT_INTERACTION_CLAIM_LEASE_SECONDS,
+    DEFAULT_LANGSMITH_PROJECT,
     DEFAULT_LOG_LEVEL,
     DEFAULT_OTEL_SERVICE_NAME,
     DEFAULT_POST_INDEX_CLAIM_LEASE_SECONDS,
@@ -59,6 +60,7 @@ from .utils.validators import (
     log_level,
     lowered_trimmed,
     optional_http_url,
+    optional_trimmed,
     sample_ratio,
     trimmed_optional,
     trimmed_required,
@@ -75,6 +77,11 @@ class Settings(BaseModel):
     otel_service_name: str = DEFAULT_OTEL_SERVICE_NAME
     otel_service_version: str | None = None
     otel_trace_sample_ratio: float = 1.0
+
+    langsmith_api_key: str | None = None
+    langsmith_endpoint: str | None = None
+    langsmith_project: str = Field(default=DEFAULT_LANGSMITH_PROJECT, min_length=1)
+    langsmith_sample_rate: float = 1.0
 
     log_level: str = DEFAULT_LOG_LEVEL
 
@@ -185,6 +192,7 @@ class Settings(BaseModel):
         "bedrock_model_id",
         "aws_region",
         "embedding_model",
+        "langsmith_project",
         "qdrant_collection",
         "rerank_model",
         mode="before",
@@ -197,6 +205,16 @@ class Settings(BaseModel):
     @classmethod
     def _optional_endpoint(cls, value: object) -> str | None:
         return optional_http_url(value, "AWS_ENDPOINT_URL")
+
+    @field_validator("langsmith_endpoint", mode="before")
+    @classmethod
+    def _optional_langsmith_endpoint(cls, value: object) -> str | None:
+        return optional_http_url(value, "LANGSMITH_ENDPOINT")
+
+    @field_validator("langsmith_api_key", mode="before")
+    @classmethod
+    def _optional_langsmith_key(cls, value: object) -> str | None:
+        return optional_trimmed(value)
 
     @model_validator(mode="after")
     def _gate_observability(self) -> "Settings":
@@ -219,10 +237,18 @@ class Settings(BaseModel):
     def _known_log_level(cls, value: object) -> str:
         return log_level(value)
 
-    @field_validator("otel_trace_sample_ratio")
+    @field_validator("otel_trace_sample_ratio", "langsmith_sample_rate")
     @classmethod
     def _sample_stays_inside_its_unit_interval(cls, value: float) -> float:
         return sample_ratio(value)
+
+    @model_validator(mode="after")
+    def _gate_langsmith(self) -> "Settings":
+        if self.langsmith_endpoint is not None and not self.langsmith_api_key:
+            raise ValueError(
+                "LANGSMITH_ENDPOINT is set, so LANGSMITH_API_KEY must also be set"
+            )
+        return self
 
     @classmethod
     def from_provider(cls, provider: Source) -> "Settings":

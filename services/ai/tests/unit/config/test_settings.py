@@ -190,6 +190,64 @@ def test_the_sample_ratio_dials_a_partial_push() -> None:
     assert settings.otel_trace_sample_ratio == 0.25
 
 
+def test_a_langsmith_endpoint_without_a_key_fails_the_boot() -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider(
+                {
+                    "API_KEY": "a" * 20,
+                    "LANGSMITH_ENDPOINT": "https://api.smith.langchain.com",
+                }
+            )
+        )
+
+
+def test_blank_langsmith_values_leave_tracing_disabled() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "LANGSMITH_API_KEY": " ",
+                "LANGSMITH_ENDPOINT": " ",
+            }
+        )
+    )
+
+    assert settings.langsmith_api_key is None
+    assert settings.langsmith_endpoint is None
+    assert settings.langsmith_project == "topos-ai"
+    assert settings.langsmith_sample_rate == 1.0
+
+
+def test_langsmith_values_resolve_trimmed_and_the_sample_rate_dials() -> None:
+    settings = Settings.from_provider(
+        StubProvider(
+            {
+                "API_KEY": "a" * 20,
+                "LANGSMITH_API_KEY": " ls-key ",
+                "LANGSMITH_ENDPOINT": " https://api.smith.langchain.com ",
+                "LANGSMITH_PROJECT": " topos-ai ",
+                "LANGSMITH_SAMPLE_RATE": "0.25",
+            }
+        )
+    )
+
+    assert settings.langsmith_api_key == "ls-key"
+    assert settings.langsmith_endpoint == "https://api.smith.langchain.com"
+    assert settings.langsmith_project == "topos-ai"
+    assert settings.langsmith_sample_rate == 0.25
+
+
+@pytest.mark.parametrize("seeded", ["0", "1.5", "not a ratio"])
+def test_a_langsmith_sample_rate_outside_its_unit_interval_fails_the_boot(
+    seeded: str,
+) -> None:
+    with pytest.raises(ValidationError):
+        Settings.from_provider(
+            StubProvider({"API_KEY": "a" * 20, "LANGSMITH_SAMPLE_RATE": seeded})
+        )
+
+
 @pytest.mark.parametrize(
     ("seeded", "expected"),
     [

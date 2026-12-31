@@ -1,7 +1,10 @@
 from collections.abc import Iterator, Sequence
 from datetime import datetime
+from typing import Any, cast
 
 import pytest
+from langchain_core.callbacks.base import BaseCallbackHandler
+from langsmith.client import Client
 
 from app.platform.llm.errors import (
     ContentFilteredError,
@@ -23,6 +26,7 @@ from app.services.chat.inputs import (
     ChatInput,
     HistoryTurn,
 )
+from app.services.chat.utils.tracing import chat_trace_config
 
 
 class FakeLLM:
@@ -171,6 +175,7 @@ def _service(
     max_context_chars: int = 12000,
     deadline_seconds: float = 120.0,
     judge_enabled: bool = True,
+    langsmith_client: Client | None = None,
 ) -> ChatServiceImpl:
     return ChatServiceImpl(
         ChatDependencies(
@@ -183,6 +188,8 @@ def _service(
             max_context_chars=max_context_chars,
             judge_enabled=judge_enabled,
             deadline_seconds=deadline_seconds,
+            langsmith_client=langsmith_client,
+            langsmith_project="topos-ai" if langsmith_client is not None else None,
         )
     )
 
@@ -677,3 +684,70 @@ def test_context_budget_truncates_posts() -> None:
     assert "FirstTitle" in answer_user
     assert "SecondTitle" not in answer_user
     assert "ThirdTitle" not in answer_user
+
+
+def test_a_langsmith_client_traces_the_chat_graph(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    llm = FakeLLM()
+    index = FakePostIndex()
+    index.chunk_results["What is rust?"] = _three_posts()
+    client = cast(Client, object())
+    captured: dict[str, Any] = {}
+
+    class _NoopTracer(BaseCallbackHandler):
+        pass
+
+    def fake_tracer(**kwargs: Any) -> _NoopTracer:
+        captured.update(kwargs)
+        return _NoopTracer()
+
+    monkeypatch.setattr("app.services.chat.utils.tracing.LangChainTracer", fake_tracer)
+    service = _service(llm, index, langsmith_client=client)
+
+    class _GraphSpy:
+        def __init__(self, inner: Any) -> None:
+            self._inner = inner
+            self.config: Any = None
+
+        def stream(self, state: Any, **kwargs: Any) -> Iterator[Any]:
+            self.config = kwargs.get("config")
+            return self._inner.stream(state, **kwargs)
+
+    spy = _GraphSpy(service._graph)
+    service._graph = cast(Any, spy)
+
+    result = service.answer(_input())
+
+    assert result.content == "answer [1]"
+    assert captured["client"] is client
+    assert captured["project_name"] == "topos-ai"
+    assert spy.config["run_name"] == "chat"
+    assert spy.config["tags"] == ["chat"]
+    assert spy.config["metadata"] == {"thread_id": "chat-1", "session_id": "chat-1"}
+    assert isinstance(spy.config["callbacks"][0], _NoopTracer)
+
+
+def test_chat_trace_config_stays_empty_without_a_client() -> None:
+    assert chat_trace_config(None, "topos-ai", "chat-1") == {}
+
+
+def test_chat_trace_config_names_the_run_and_thread() -> None:
+    client = cast(Client, object())
+
+    config = cast(Any, chat_trace_config(client, "topos-ai", "chat-1"))
+
+    assert config["run_name"] == "chat"
+    assert config["tags"] == ["chat"]
+    assert config["metadata"] == {"thread_id": "chat-1", "session_id": "chat-1"}
+    tracer = config["callbacks"][0]  # type: ignore[index]
+    assert tracer.client is client
+    assert tracer.project_name == "topos-ai"
+
+
+def test_chat_trace_config_omits_session_for_a_blank_thread() -> None:
+    client = cast(Client, object())
+
+    config = cast(Any, chat_trace_config(client, "topos-ai", ""))
+
+    assert config["metadata"] == {"thread_id": ""}

@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from typing import NotRequired, TypedDict
 
+from langsmith.client import Client
+
 from ...platform.llm.interfaces import LLMProvider
 from ...platform.rerank.interfaces import Reranker
 from ...platform.vector.interfaces import PostIndex
@@ -70,3 +72,5 @@ class ChatDependencies:
     max_context_chars: int
     judge_enabled: bool
     deadline_seconds: float = 120.0
+    langsmith_client: Client | None = None
+    langsmith_project: str | None = None

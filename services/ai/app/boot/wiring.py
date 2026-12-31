@@ -3,6 +3,7 @@ from contextlib import suppress
 from datetime import timedelta
 
 from botocore.config import Config
+from langsmith.client import Client
 from psycopg import Connection
 from psycopg_pool import ConnectionPool
 from qdrant_client import QdrantClient
@@ -56,7 +57,19 @@ _DB_CONNECT_BUDGET_SECONDS = 15.0
 _DB_CONNECT_RETRY_SECONDS = 1.0
 
 
-def build_llm(settings: Settings) -> LLMProvider:
+def build_langsmith_client(settings: Settings) -> Client | None:
+    if not settings.langsmith_api_key:
+        return None
+    return Client(
+        api_url=settings.langsmith_endpoint,
+        api_key=settings.langsmith_api_key,
+        tracing_sampling_rate=settings.langsmith_sample_rate,
+    )
+
+
+def build_llm(
+    settings: Settings, langsmith_client: Client | None = None
+) -> LLMProvider:
     factory = AWSClientFactory(
         settings.aws_region, endpoint_url=settings.aws_endpoint_url
     )
@@ -67,7 +80,12 @@ def build_llm(settings: Settings) -> LLMProvider:
     )
     client = factory.create_client("bedrock-runtime", config=config)
     adapter = BedrockAdapter(client, settings.bedrock_model_id)
-    return BedrockStrategy(adapter, model_id=settings.bedrock_model_id)
+    return BedrockStrategy(
+        adapter,
+        model_id=settings.bedrock_model_id,
+        langsmith_client=langsmith_client,
+        langsmith_project=settings.langsmith_project,
+    )
 
 
 def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
@@ -204,6 +222,7 @@ def build_chat_service(
     llm: LLMProvider,
     post_index: PostIndex,
     reranker: Reranker | None,
+    langsmith_client: Client | None = None,
 ) -> ChatService:
     return ChatServiceImpl(
         ChatDependencies(
@@ -216,6 +235,8 @@ def build_chat_service(
             max_context_chars=settings.chat_max_context_chars,
             judge_enabled=settings.chat_judge_enabled,
             deadline_seconds=settings.bedrock_timeout_seconds * 2,
+            langsmith_client=langsmith_client,
+            langsmith_project=settings.langsmith_project,
         )
     )
 

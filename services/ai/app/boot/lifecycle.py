@@ -15,6 +15,7 @@ from .wiring import (
     build_embedding_provider,
     build_feed_service,
     build_interaction_event_service,
+    build_langsmith_client,
     build_llm,
     build_post_index,
     build_post_index_event_service,
@@ -44,8 +45,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     obs = None
     post_index = None
     db = None
+    langsmith_client = None
     try:
-        llm = build_llm(settings)
+        langsmith_client = build_langsmith_client(settings)
+        llm = build_llm(settings, langsmith_client)
         app.state.llm = llm
         embedder = build_embedding_provider(settings)
         db = build_db(settings)
@@ -60,7 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         feed = build_feed_service(db, post_index, settings)
         app.state.feed = feed
         reranker = build_reranker(settings)
-        chat = build_chat_service(settings, llm, post_index, reranker)
+        chat = build_chat_service(settings, llm, post_index, reranker, langsmith_client)
         app.state.chat = chat
         obs = build_observability_service(
             BuildObservabilityInput(settings=settings, app=app, flick=flick)
@@ -68,6 +71,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.observability = obs
         logger.info("config plane", plane=str(flick))
         logger.info("observability", realization=type(obs).__name__)
+        logger.info(
+            "langsmith",
+            realization=type(langsmith_client).__name__
+            if langsmith_client is not None
+            else "disabled",
+            project=settings.langsmith_project,
+            sample_rate=settings.langsmith_sample_rate,
+        )
         logger.info(
             "llm", realization=type(llm).__name__, model=settings.bedrock_model_id
         )
@@ -96,6 +107,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
             _shutdown_step("db", db.close)
         if post_index is not None:
             _shutdown_step("post_index", post_index.close)
+        if langsmith_client is not None:
+            _shutdown_step("langsmith", langsmith_client.flush)
         if obs is not None:
             logger.info("shutdown complete")
             _shutdown_step("observability", obs.shutdown)

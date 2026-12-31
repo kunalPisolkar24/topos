@@ -8,6 +8,7 @@ from ...platform.llm.errors import LLMError, LLMUnavailableError
 from ...platform.vector.errors import VectorStoreError
 from .graph import build_chat_graph
 from .inputs import ChatDependencies, ChatEvent, ChatInput, ChatResult, ChatState
+from .utils.tracing import chat_trace_config
 from .validations import normalize_history, require_query
 
 logger = structlog.get_logger(__name__)
@@ -39,7 +40,15 @@ class ChatServiceImpl:
     def _stream(self, state: ChatState) -> Iterator[ChatEvent]:
         cited: list[str] = []
         try:
-            for payload in self._graph.stream(state, stream_mode="custom"):
+            for payload in self._graph.stream(
+                state,
+                stream_mode="custom",
+                config=chat_trace_config(
+                    self._dependencies.langsmith_client,
+                    self._dependencies.langsmith_project,
+                    state["thread_id"],
+                ),
+            ):
                 if isinstance(payload, str):
                     yield ChatEvent(delta=payload)
                 elif isinstance(payload, dict):
