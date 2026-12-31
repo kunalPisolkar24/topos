@@ -1,0 +1,132 @@
+name: Gateway
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/gateway/**"
+      - "services/users/graph/schema.graphqls"
+      - "services/content/graph/schema.graphqls"
+      - ".github/workflows/gateway.yaml"
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - "services/gateway/**"
+      - "services/users/graph/schema.graphqls"
+      - "services/content/graph/schema.graphqls"
+      - ".github/workflows/gateway.yaml"
+
+env:
+  DOCKER_IMAGE_NAME: kunalpisolkar/topos-gateway
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-assurance:
+    name: Verify Supergraph and Router Boot
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rover
+        run: |
+          curl -sSL https://rover.apollo.dev/nix/latest | VERSION=v1.1.0 sh
+          echo "$HOME/.rover/bin" >> "$GITHUB_PATH"
+
+      - name: Compose Supergraph
+        env:
+          APOLLO_ELV2_LICENSE: accept
+          APOLLO_TELEMETRY_DISABLED: "true"
+          APOLLO_ROVER_ALLOW_AUTOMATIC_DOWNLOAD: "true"
+        run: |
+          mkdir -p subgraphs
+          cp services/users/graph/schema.graphqls subgraphs/users.graphql
+          cp services/content/graph/schema.graphqls subgraphs/content.graphql
+          cp services/gateway/supergraph.yaml supergraph.yaml
+          rover supergraph compose --config ./supergraph.yaml > /tmp/supergraph.graphql
+          test -s /tmp/supergraph.graphql
+
+      - name: Validate Compose Config
+        run: |
+          cp services/gateway/infra/environments/.env.example services/gateway/infra/environments/.env
+          docker compose -f services/gateway/infra/compose/compose.yml config -q
+
+      - name: Smoke Boot Router
+        run: |
+          docker run -d --name gateway-smoke -p 4000:4000 \
+            -e USERS_API_KEY=ci-users-key -e CONTENT_API_KEY=ci-content-key \
+            -e NEW_RELIC_LICENSE_KEY=dummy-dev-license-key \
+            -e NEW_RELIC_METRICS_ENABLED=false -e NEW_RELIC_TRACING_ENABLED=false \
+            -v "$PWD/services/gateway/router.yaml:/router.yaml:ro" \
+            -v /tmp/supergraph.graphql:/supergraph.graphql:ro \
+            ghcr.io/apollographql/router:v2.19.2 \
+            --config /router.yaml --supergraph /supergraph.graphql
+          ok=""
+          for i in $(seq 1 10); do
+            if curl -s --max-time 3 -X POST http://localhost:4000/graphql \
+                 -H 'content-type: application/json' \
+                 -d '{"query":"{ __typename }"}' | grep -q '"__typename":"Query"'; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          docker logs gateway-smoke || true
+          docker rm -f gateway-smoke
+          if [ -z "$ok" ]; then
+            echo "router did not answer on /graphql"
+            exit 1
+          fi
+
+  build-and-push:
+    name: Build & Push Docker Image
+    needs: quality-assurance
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/gateway
+          file: ./services/gateway/Dockerfile
+          build-contexts: |
+            users=./services/users
+            content=./services/content
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache,mode=max
