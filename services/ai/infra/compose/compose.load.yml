@@ -1,0 +1,42 @@
+name: ai-load
+
+include:
+  - compose.yml
+  - compose.k6.yml
+
+services:
+  ai:
+    container_name: ai-load
+    restart: "no"
+    ports: !override []
+    environment:
+      ENV_TYPE: dev
+      AWS_ENDPOINT_URL: http://host.docker.internal:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 1G
+    networks:
+      - loadnet
+
+  k6:
+    depends_on:
+      ai:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+networks:
+  loadnet:

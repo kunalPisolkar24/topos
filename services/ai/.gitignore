@@ -5,3 +5,5 @@ htmlcov/
 .cache/
 __pycache__/
 infra/environments/.env
+infra/environments/.env.load
+!infra/environments/.env.load.example

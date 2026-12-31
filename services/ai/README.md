@@ -50,6 +50,8 @@ make typecheck
 make help
 ```
 
+Load: `make load-env && make load-test` (k6 rig; see `tests/load/README.md`).
+
 ## Project structure
 
 ```text

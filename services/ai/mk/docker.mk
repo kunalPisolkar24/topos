@@ -11,7 +11,9 @@ ENV_FILE := $(if $(wildcard infra/environments/.env),infra/environments/.env,inf
 COMPOSE := docker compose --env-file $(ENV_FILE) -f infra/compose/compose.yml
 PROJECT := topos-ai
 
-.PHONY: build migrate-up-image up down logs ps db-up db-down help-docker
+QDRANT_COMPOSE := docker compose -f ../../iac/infra/docker/qdrant/compose.yml
+
+.PHONY: build migrate-up-image up down logs ps db-up db-down vector-up vector-down help-docker
 
 help-docker:
 	@echo "Docker commands (mk/docker.mk):"
@@ -23,6 +25,8 @@ help-docker:
 	@echo "  ps              compose ps"
 	@echo "  db-up           start the shared local postgres and ensure the ai_db database and ai role"
 	@echo "  db-down         shared postgres compose down (the volume and its data stay)"
+	@echo "  vector-up       start the shared local qdrant (iac stack) and wait until healthy"
+	@echo "  vector-down     shared qdrant compose down (the volume and its data stay)"
 	@echo ""
 
 build:
@@ -69,3 +73,11 @@ db-up:
 
 db-down:
 	$(POSTGRES_COMPOSE) down --remove-orphans
+
+vector-up:
+	$(QDRANT_COMPOSE) up -d --wait
+	@echo ""
+	@echo "  qdrant  http://localhost:6333 (ensured)"
+
+vector-down:
+	$(QDRANT_COMPOSE) down --remove-orphans
