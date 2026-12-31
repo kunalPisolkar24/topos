@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from app.boot import wiring
+from app.boot.utils import db as boot_db_wait
 from app.config.settings import Settings
 from app.platform.db.errors import DbError
 
@@ -83,7 +84,7 @@ def test_build_db_retries_until_the_ping_succeeds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _captured, fake = _wire(monkeypatch, failures=2)
-    monkeypatch.setattr(wiring, "_DB_CONNECT_RETRY_SECONDS", 0.0)
+    monkeypatch.setattr(boot_db_wait, "DB_CONNECT_RETRY_SECONDS", 0.0)
 
     db = wiring.build_db(_settings())
 
@@ -96,8 +97,8 @@ def test_build_db_fails_loudly_when_the_budget_runs_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _captured, fake = _wire(monkeypatch, failures=999)
-    monkeypatch.setattr(wiring, "_DB_CONNECT_BUDGET_SECONDS", 0.03)
-    monkeypatch.setattr(wiring, "_DB_CONNECT_RETRY_SECONDS", 0.01)
+    monkeypatch.setattr(boot_db_wait, "DB_CONNECT_BUDGET_SECONDS", 0.03)
+    monkeypatch.setattr(boot_db_wait, "DB_CONNECT_RETRY_SECONDS", 0.01)
 
     with pytest.raises(DbError, match="connect db"):
         wiring.build_db(_settings())

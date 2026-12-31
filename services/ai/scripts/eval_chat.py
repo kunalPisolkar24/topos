@@ -8,8 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from eval_data import CASES, CORPUS
 
+from app.boot.services import build_chat_service
+from app.boot.state import BootState
 from app.boot.wiring import (
-    build_chat_service,
     build_embedding_provider,
     build_llm,
     build_post_index,
@@ -47,7 +48,7 @@ def main() -> int:
     parser.add_argument("--no-judge", action="store_true")
     args = parser.parse_args()
 
-    _, settings = load()
+    flick, settings = load()
     updates: dict[str, object] = {}
     if args.no_reranker:
         updates["chat_rerank_enabled"] = False
@@ -58,9 +59,12 @@ def main() -> int:
     mode = "floci" if settings.aws_endpoint_url else "real"
     cases = _smoke_cases() if args.smoke else CASES
 
-    llm = build_llm(settings)
+    state = BootState(flick=flick, settings=settings)
+    state.llm = build_llm(settings)
     embedder = build_embedding_provider(settings)
+    state.embedder = embedder
     post_index = build_post_index(settings, embedder)
+    state.post_index = post_index
     plumbing_failures: list[str] = []
     citation_failures: list[str] = []
     grounded_total = grounded_cited = 0
@@ -79,8 +83,8 @@ def main() -> int:
                     created_at=base + timedelta(days=index),
                 )
             )
-        reranker = build_reranker(settings)
-        service = build_chat_service(settings, llm, post_index, reranker)
+        state.reranker = build_reranker(settings)
+        service = build_chat_service(settings, state)
         print(
             f"MODE={mode} cases={len(cases)} "
             f"rerank={'off' if args.no_reranker else 'on'} "

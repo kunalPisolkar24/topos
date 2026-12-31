@@ -7,7 +7,9 @@ from fastapi import FastAPI
 from langsmith.client import Client
 
 from app.boot import lifecycle as boot
-from app.boot import wiring
+from app.boot import services, wiring
+from app.boot.state import BootState
+from app.boot.utils import boot_logging
 from app.config import load as config_loader
 from app.config.settings import Settings
 from app.config.types import DeploymentEnvironment
@@ -201,7 +203,7 @@ def test_lifespan_configures_logging_from_the_settings(
         )
 
     monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
-    monkeypatch.setattr(boot, "configure_logging", capture)
+    monkeypatch.setattr(boot_logging, "configure_logging", capture)
     monkeypatch.setattr(
         boot, "build_observability_service", lambda *_: SpyObservability()
     )
@@ -237,7 +239,7 @@ def test_lifespan_flushes_when_a_later_wiring_step_fails(
 
     monkeypatch.setattr(boot, "load", lambda: (DeploymentEnvironment.DEV, settings()))
     monkeypatch.setattr(boot, "build_observability_service", lambda *_: obs)
-    monkeypatch.setattr(boot, "logger", FlakyLogger())
+    monkeypatch.setattr(boot_logging, "logger", FlakyLogger())
     app = FastAPI()
 
     async def exercise() -> None:
@@ -486,7 +488,7 @@ def test_build_chat_service_wires_dependencies(
         captured["dependencies"] = dependencies
         return dependencies
 
-    monkeypatch.setattr(wiring, "ChatServiceImpl", fake_impl)
+    monkeypatch.setattr(services, "ChatServiceImpl", fake_impl)
 
     settings = Settings.model_validate(
         {"api_key": "a" * 20, "database_url": _DATABASE_URL}
@@ -494,7 +496,14 @@ def test_build_chat_service_wires_dependencies(
     llm = cast(LLMProvider, object())
     post_index = cast(PostIndex, object())
     langsmith_client = cast(Client, object())
-    wiring.build_chat_service(settings, llm, post_index, None, langsmith_client)
+    state = BootState(
+        flick=DeploymentEnvironment.DEV,
+        settings=settings,
+        llm=llm,
+        post_index=post_index,
+        langsmith_client=langsmith_client,
+    )
+    services.build_chat_service(settings, state)
 
     dependencies = captured["dependencies"]
     assert dependencies.llm is llm
@@ -596,14 +605,20 @@ def test_build_interaction_event_service_wires_the_taste_recorder(
         def __init__(self, dependencies: object) -> None:
             captured["recorder_dependencies"] = dependencies
 
-    monkeypatch.setattr(wiring, "DbUserTasteRepository", FakeProfilesRepository)
-    monkeypatch.setattr(wiring, "UserTasteRecorder", FakeRecorder)
+    monkeypatch.setattr(services, "DbUserTasteRepository", FakeProfilesRepository)
+    monkeypatch.setattr(services, "UserTasteRecorder", FakeRecorder)
 
     resolved = settings()
     db = cast(Db, cast(object, _StubDb()))
     post_index = cast(PostIndex, cast(object, _StubPostIndex()))
+    state = BootState(
+        flick=DeploymentEnvironment.DEV,
+        settings=resolved,
+        db=db,
+        post_index=post_index,
+    )
 
-    service = wiring.build_interaction_event_service(db, post_index, resolved)
+    service = services.build_interaction_event_service(resolved, state)
 
     assert service is not None
     assert captured["profiles_kwargs"] == {
@@ -617,3 +632,86 @@ def test_build_interaction_event_service_wires_the_taste_recorder(
     assert dependencies.view_weight == 1.0
     assert dependencies.like_weight == 3.0
     assert dependencies.save_weight == 5.0
+
+
+def test_build_feed_service_wires_the_taste_repository(
+    monkeypatch: pytest.MonkeyPatch, settings: _SettingsFactory
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeProfilesRepository:
+        def __init__(self, db: object, **kwargs: object) -> None:
+            captured["profiles_instance"] = self
+            captured["profiles_db"] = db
+            captured["profiles_kwargs"] = kwargs
+
+    def fake_impl(dependencies: object) -> object:
+        captured["dependencies"] = dependencies
+        return dependencies
+
+    monkeypatch.setattr(services, "DbUserTasteRepository", FakeProfilesRepository)
+    monkeypatch.setattr(services, "FeedServiceImpl", fake_impl)
+
+    resolved = settings()
+    db = cast(Db, cast(object, _StubDb()))
+    post_index = cast(PostIndex, cast(object, _StubPostIndex()))
+    state = BootState(
+        flick=DeploymentEnvironment.DEV,
+        settings=resolved,
+        db=db,
+        post_index=post_index,
+    )
+
+    services.build_feed_service(resolved, state)
+
+    assert captured["profiles_db"] is db
+    assert captured["profiles_kwargs"] == {
+        "embedding_model": resolved.embedding_model,
+        "tag_weight_cap": 10.0,
+        "max_tags": 64,
+        "seen_cap": 200,
+    }
+    dependencies = captured["dependencies"]
+    assert dependencies.profiles is captured["profiles_instance"]
+    assert dependencies.post_index is post_index
+    assert dependencies.embedding_model == resolved.embedding_model
+    assert dependencies.vector_size == resolved.qdrant_vector_size
+    assert dependencies.default_recency_days == resolved.feed_recency_days
+    assert dependencies.fresh_recency_days == resolved.feed_fresh_recency_days
+    assert dependencies.window == resolved.feed_window
+    assert dependencies.explorer_interval == resolved.feed_explorer_interval
+
+
+def test_service_builders_fail_loudly_on_an_incomplete_boot_state(
+    settings: _SettingsFactory,
+) -> None:
+    resolved = settings()
+    db = cast(Db, cast(object, _StubDb()))
+    post_index = cast(PostIndex, cast(object, _StubPostIndex()))
+
+    empty = BootState(flick=DeploymentEnvironment.DEV, settings=resolved)
+    with pytest.raises(RuntimeError, match="boot state is missing db"):
+        services.build_feed_service(resolved, empty)
+
+    db_only = BootState(flick=DeploymentEnvironment.DEV, settings=resolved, db=db)
+    with pytest.raises(RuntimeError, match="boot state is missing post_index"):
+        services.build_post_index_event_service(resolved, db_only)
+
+    no_llm = BootState(
+        flick=DeploymentEnvironment.DEV,
+        settings=resolved,
+        db=db,
+        post_index=post_index,
+    )
+    with pytest.raises(RuntimeError, match="boot state is missing llm"):
+        services.build_chat_service(resolved, no_llm)
+
+
+def test_build_stores_fails_loudly_without_an_embedder(
+    settings: _SettingsFactory,
+) -> None:
+    resolved = settings()
+    state = BootState(flick=DeploymentEnvironment.DEV, settings=resolved)
+
+    with pytest.raises(RuntimeError, match="boot state is missing embedder"):
+        boot._build_stores(resolved, state)

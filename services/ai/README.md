@@ -56,7 +56,7 @@ make help
 services/ai/
 ├── app/                    the service
 │   ├── main.py             FastAPI app: mounts the versioned router
-│   ├── boot/               lifespan + wiring: config, observability, shutdown flush
+│   ├── boot/               lifespan (lifecycle.py) + BootState (state.py): wiring.py platform builders, services.py service builders, constants.py budgets, utils/ logging, closers, db wait, settings helpers
 │   ├── api/                pure versioned routes (v1/routes)
 │   ├── handlers/           controllers by domain (generation/, posts/, post_index_events/, interaction_events/, chat/, users/, probes/) with dto.py wire types per domain; middlewares/ key guard and request telemetry; utils/ shared provider accessors, HTTP error factories, idempotency-key validation
 │   ├── models/             domain types by domain (feed/, user_taste/, users/ enums, interaction_events/, post_index_events/); methods.py/validations.py/errors.py/constants.py split out where present, shared ValidationError in models/errors.py
