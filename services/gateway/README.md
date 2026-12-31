@@ -47,6 +47,15 @@ gateway must only be reachable from the web service, which validates the
 session against users' `GET /api/v1/me` and asserts the user id. A client
 that can reach `:4000` directly can impersonate any user to content.
 
+## Observability
+
+Metrics and traces push over OTLP/gRPC directly to New Relic
+(`NEW_RELIC_OTLP_ENDPOINT`, `NEW_RELIC_LICENSE_KEY`), like the other
+services — no collector in between. Both exporters default to enabled;
+the local compose stack disables them. The endpoint variable is
+New Relic–named because the Router refuses to boot when the standard
+`OTEL_EXPORTER_OTLP_ENDPOINT` environment variable is set.
+
 ## Configuration
 
 | Setting | Value | Where |
@@ -57,3 +66,4 @@ that can reach `:4000` directly can impersonate any user to content.
 | GraphQL listen | `0.0.0.0:4000/graphql` | `router.yaml` |
 | Health/metrics | `0.0.0.0:8088` | `router.yaml` |
 | Subgraph keys | `USERS_API_KEY`, `CONTENT_API_KEY` | `infra/environments/.env` |
+| New Relic OTLP | `NEW_RELIC_OTLP_ENDPOINT`, `NEW_RELIC_LICENSE_KEY` | `router.yaml`, `infra/environments/.env` |

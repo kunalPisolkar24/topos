@@ -25,13 +25,22 @@ include_subgraph_errors:
 telemetry:
   exporters:
     metrics:
-      prometheus:
-        enabled: true
-        listen: 0.0.0.0:8088
+      otlp:
+        enabled: "${env.NEW_RELIC_METRICS_ENABLED:-true}"
+        protocol: grpc
+        temporality: delta
+        endpoint: "${env.NEW_RELIC_OTLP_ENDPOINT:-https://otlp.eu01.nr-data.net:4317}/v1/metrics"
+        grpc:
+          metadata:
+            api-key: "${env.NEW_RELIC_LICENSE_KEY}"
     tracing:
       otlp:
-        enabled: ${env.OTEL_TRACING_ENABLED:-true}
-        endpoint: ${env.OTEL_TRACING_ENDPOINT:-http://otel-collector:4317}
+        enabled: "${env.NEW_RELIC_TRACING_ENABLED:-true}"
+        protocol: grpc
+        endpoint: "${env.NEW_RELIC_OTLP_ENDPOINT:-https://otlp.eu01.nr-data.net:4317}"
+        grpc:
+          metadata:
+            api-key: "${env.NEW_RELIC_LICENSE_KEY}"
 
 headers:
   subgraphs:
