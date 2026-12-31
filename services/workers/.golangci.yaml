@@ -1,0 +1,19 @@
+version: "2"
+
+run:
+  tests: true
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+  exclusions:
+    generated: lax
+
+formatters:
+  enable:
+    - gofmt

@@ -265,7 +265,7 @@ func unwrapGzip(t *testing.T, payload []byte) []byte {
 	if err != nil {
 		return payload
 	}
-	defer gunzip.Close()
+	defer func() { _ = gunzip.Close() }()
 	plain, err := io.ReadAll(gunzip)
 	if err != nil {
 		t.Fatalf("unwrapping the gzipped payload: %v", err)

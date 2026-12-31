@@ -18,7 +18,7 @@ func TestRunReturnsListenFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	srv := &http.Server{Addr: listener.Addr().String(), Handler: http.NewServeMux()}
 	if err := server.Run(srv, time.Second, zap.NewNop()); err == nil {
@@ -60,7 +60,9 @@ func TestShutdownReportsDrainFailure(t *testing.T) {
 		t.Fatal("an active handler must fail the drain")
 	}
 	close(release)
-	<-stopped
+	if err := <-stopped; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		t.Fatalf("serve after release: %v", err)
+	}
 }
 
 func TestShutdownDrainsTheServer(t *testing.T) {
