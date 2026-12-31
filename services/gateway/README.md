@@ -4,8 +4,7 @@ Apollo Router (stock binary, no source code) composing the `users` and
 `content` GraphQL subgraphs into one endpoint at `:4000/graphql`. The
 supergraph is composed at image build time from
 `services/users/graph/schema.graphqls` and
-`services/content/graph/schema.graphqls`; the previous gateway under
-[`slop/`](slop/) is kept only as a stale reference.
+`services/content/graph/schema.graphqls`.
 
 ## Run
 
