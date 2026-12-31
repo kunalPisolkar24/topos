@@ -10,7 +10,7 @@ from app.models.interaction_events.interaction_events import InteractionEventSta
 from app.models.users.users import InteractionKind
 from app.platform.db.errors import DbError
 from app.platform.db.interfaces import Db
-from app.repository.interaction_events.db import (
+from app.repository.interaction_events.interaction_events import (
     DbInteractionEventRepository,
 )
 

@@ -26,9 +26,13 @@ from ..platform.rerank.interfaces import Reranker
 from ..platform.rerank.strategies.fastembed import FastEmbedRerankStrategy
 from ..platform.vector.adapters.qdrant import QdrantPostIndex
 from ..platform.vector.interfaces import PostIndex
-from ..repository.interaction_events.db import DbInteractionEventRepository
-from ..repository.post_index_events.db import DbPostIndexEventRepository
-from ..repository.user_taste.db import DbUserTasteRepository
+from ..repository.interaction_events.interaction_events import (
+    DbInteractionEventRepository,
+)
+from ..repository.post_index_events.post_index_events import (
+    DbPostIndexEventRepository,
+)
+from ..repository.user_taste.user_taste import DbUserTasteRepository
 from ..services.chat.inputs import ChatDependencies
 from ..services.chat.interfaces import ChatService
 from ..services.chat.service import ChatServiceImpl

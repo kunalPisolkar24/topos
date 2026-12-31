@@ -1,10 +1,12 @@
 from collections.abc import Sequence
 from typing import Any
 
+from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from ...models.user_taste.methods import fold_profile
 from ...models.user_taste.user_taste import UserTasteProfile
+from ...models.user_taste.validations import validate_fold_inputs
 from ...platform.db.errors import db_errors
 from ...platform.db.interfaces import Db
 from ...platform.db.utils.row import require_row
@@ -21,6 +23,13 @@ def _to_profile(row: tuple[Any, ...]) -> UserTasteProfile:
         created_at=row[6],
         updated_at=row[7],
     )
+
+
+def _fetch_profile_row(conn: Connection, user_id: str) -> tuple[Any, ...] | None:
+    return conn.execute(
+        "SELECT * FROM user_taste_profiles_get(%s)",
+        (user_id,),
+    ).fetchone()
 
 
 class DbUserTasteRepository:
@@ -44,13 +53,8 @@ class DbUserTasteRepository:
             db_errors("get user taste profile"),
             self._db.connection() as conn,
         ):
-            row = conn.execute(
-                "SELECT * FROM user_taste_profiles_get(%s)",
-                (user_id,),
-            ).fetchone()
-        if row is None:
-            return None
-        return _to_profile(row)
+            row = _fetch_profile_row(conn, user_id)
+        return _to_profile(row) if row is not None else None
 
     def fold(
         self,
@@ -60,10 +64,15 @@ class DbUserTasteRepository:
         post_tags: Sequence[str],
         weight: float,
     ) -> UserTasteProfile:
-        if weight <= 0:
-            raise ValueError("weight must be positive")
-        if not post_dense:
-            raise ValueError("post_dense must not be empty")
+        validate_fold_inputs(
+            None,
+            user_id=user_id,
+            post_dense=post_dense,
+            weight=weight,
+            tag_weight_cap=self._tag_weight_cap,
+            max_tags=self._max_tags,
+            seen_cap=self._seen_cap,
+        )
         with (
             db_errors("fold user taste profile"),
             self._db.connection() as conn,
@@ -72,10 +81,7 @@ class DbUserTasteRepository:
                 "SELECT user_taste_profiles_lock(%s)",
                 (user_id,),
             )
-            row = conn.execute(
-                "SELECT * FROM user_taste_profiles_get(%s)",
-                (user_id,),
-            ).fetchone()
+            row = _fetch_profile_row(conn, user_id)
             previous = _to_profile(row) if row is not None else None
             folded = fold_profile(
                 previous,

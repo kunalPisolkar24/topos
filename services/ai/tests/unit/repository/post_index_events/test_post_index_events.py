@@ -12,7 +12,9 @@ from app.models.post_index_events.post_index_events import (
 )
 from app.platform.db.errors import DbError
 from app.platform.db.interfaces import Db
-from app.repository.post_index_events.db import DbPostIndexEventRepository
+from app.repository.post_index_events.post_index_events import (
+    DbPostIndexEventRepository,
+)
 
 _NOW = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
 

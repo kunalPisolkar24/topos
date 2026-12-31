@@ -18,11 +18,13 @@ from app.models.post_index_events.post_index_events import (
     PostIndexEventStatus,
 )
 from app.models.users.users import InteractionKind
-from app.repository.interaction_events.db import (
+from app.repository.interaction_events.interaction_events import (
     DbInteractionEventRepository,
 )
-from app.repository.post_index_events.db import DbPostIndexEventRepository
-from app.repository.user_taste.db import DbUserTasteRepository
+from app.repository.post_index_events.post_index_events import (
+    DbPostIndexEventRepository,
+)
+from app.repository.user_taste.user_taste import DbUserTasteRepository
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "database" / "migrations"
 

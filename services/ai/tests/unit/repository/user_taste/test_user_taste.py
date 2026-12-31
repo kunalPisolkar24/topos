@@ -7,7 +7,7 @@ import pytest
 
 from app.platform.db.errors import DbError
 from app.platform.db.interfaces import Db
-from app.repository.user_taste.db import DbUserTasteRepository
+from app.repository.user_taste.user_taste import DbUserTasteRepository
 
 _NOW = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
 _STORED_AT = datetime(2026, 12, 28, 11, 0, tzinfo=UTC)
