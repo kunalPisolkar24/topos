@@ -1,0 +1,53 @@
+cors:
+  origins:
+    - "http://localhost:3000"
+    - "http://localhost:5173"
+    - "${env.FRONTEND_PUBLIC_ORIGIN:-http://localhost:3000}"
+    - "https://studio.apollographql.com"
+  allow_credentials: true
+  allow_headers:
+    - "Content-Type"
+    - "X-Session-Id"
+    - "X-User-Id"
+
+supergraph:
+  listen: 0.0.0.0:4000
+  path: /graphql
+  introspection: true
+
+health_check:
+  path: /health
+  listen: 0.0.0.0:8088
+
+include_subgraph_errors:
+  all: true
+
+telemetry:
+  exporters:
+    metrics:
+      prometheus:
+        enabled: true
+        listen: 0.0.0.0:8088
+    tracing:
+      otlp:
+        enabled: ${env.OTEL_TRACING_ENABLED:-true}
+        endpoint: ${env.OTEL_TRACING_ENDPOINT:-http://otel-collector:4317}
+
+headers:
+  subgraphs:
+    users:
+      request:
+        operations:
+          - propagate:
+              named: "X-Session-Id"
+          - insert:
+              name: "x-api-key"
+              value: "${env.USERS_API_KEY}"
+    content:
+      request:
+        operations:
+          - propagate:
+              named: "X-User-Id"
+          - insert:
+              name: "x-api-key"
+              value: "${env.CONTENT_API_KEY}"

@@ -113,6 +113,7 @@ type ComplexityRoot struct {
 	}
 
 	Post struct {
+		Author        func(childComplexity int) int
 		AuthorID      func(childComplexity int) int
 		Body          func(childComplexity int) int
 		CreatedAt     func(childComplexity int) int
@@ -516,6 +517,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PaginatedPosts.TotalPosts(childComplexity), true
 
+	case "Post.author":
+		if e.complexity.Post.Author == nil {
+			break
+		}
+
+		return e.complexity.Post.Author(childComplexity), true
 	case "Post.authorId":
 		if e.complexity.Post.AuthorID == nil {
 			break
@@ -1842,6 +1849,8 @@ func (ec *executionContext) fieldContext_Entity_findPostByID(ctx context.Context
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -2387,6 +2396,8 @@ func (ec *executionContext) fieldContext_Mutation_createPost(ctx context.Context
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -2456,6 +2467,8 @@ func (ec *executionContext) fieldContext_Mutation_updatePost(ctx context.Context
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -2688,6 +2701,8 @@ func (ec *executionContext) fieldContext_PaginatedPosts_posts(_ context.Context,
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -3019,6 +3034,41 @@ func (ec *executionContext) fieldContext_Post_authorId(_ context.Context, field 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Post_author(ctx context.Context, field graphql.CollectedField, obj *model.Post) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Post_author,
+		func(ctx context.Context) (any, error) {
+			return obj.Author, nil
+		},
+		nil,
+		ec.marshalOUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋcontentᚋgraphᚋmodelᚐUser,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Post_author(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Post",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_User_id(ctx, field)
+			case "posts":
+				return ec.fieldContext_User_posts(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
 		},
 	}
 	return fc, nil
@@ -3359,6 +3409,8 @@ func (ec *executionContext) fieldContext_Query_post(ctx context.Context, field g
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -3428,6 +3480,8 @@ func (ec *executionContext) fieldContext_Query_postBySlug(ctx context.Context, f
 				return ec.fieldContext_Post_summaryStatus(ctx, field)
 			case "authorId":
 				return ec.fieldContext_Post_authorId(ctx, field)
+			case "author":
+				return ec.fieldContext_Post_author(ctx, field)
 			case "tags":
 				return ec.fieldContext_Post_tags(ctx, field)
 			case "createdAt":
@@ -6291,6 +6345,8 @@ func (ec *executionContext) _Post(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "author":
+			out.Values[i] = ec._Post_author(ctx, field, obj)
 		case "tags":
 			out.Values[i] = ec._Post_tags(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -8366,6 +8422,13 @@ func (ec *executionContext) marshalOSummaryStatus2ᚖgithubᚗcomᚋkunalPisolka
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOUser2ᚖgithubᚗcomᚋkunalPisolkar24ᚋtoposᚋservicesᚋcontentᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._User(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalO_Entity2githubᚗcomᚋ99designsᚋgqlgenᚋpluginᚋfederationᚋfedruntimeᚐEntity(ctx context.Context, sel ast.SelectionSet, v fedruntime.Entity) graphql.Marshaler {

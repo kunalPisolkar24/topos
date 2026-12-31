@@ -167,6 +167,22 @@ func (r *mutationResolver) LinkOAuthAccount(ctx context.Context, provider model.
 	return linkedAccountsModel(linked), nil
 }
 
+// Me is the resolver for the me field.
+func (r *queryResolver) Me(ctx context.Context) (*model.User, error) {
+	if r.Users == nil {
+		return nil, apierrors.ErrUnimplemented
+	}
+	userID, _, err := authenticatedIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := r.Users.GetMe(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return userModel(user), nil
+}
+
 // Sessions is the resolver for the sessions field.
 func (r *queryResolver) Sessions(ctx context.Context) ([]*model.Session, error) {
 	if r.SessionService == nil {

@@ -70,6 +70,7 @@ type Post @key(fields: "id") {
   summary: String
   summaryStatus: SummaryStatus
   authorId: ID!
+  author: User
   tags: [String!]!
   createdAt: String!
   updatedAt: String!

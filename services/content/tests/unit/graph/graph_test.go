@@ -554,6 +554,9 @@ func TestPostQueriesArePublicAndMissingIsNull(t *testing.T) {
 	if post == nil || post.ID != "post-1" || post.Summary != nil {
 		t.Fatalf("post = %+v, want the stored post with a null summary", post)
 	}
+	if post.Author == nil || post.Author.ID != "author-1" {
+		t.Fatalf("post author = %+v, want the author-1 representation", post.Author)
+	}
 
 	missing, err := resolver.Query().Post(ctx, "missing")
 	if err != nil || missing != nil {

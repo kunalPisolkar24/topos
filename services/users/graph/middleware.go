@@ -16,8 +16,6 @@ import (
 	"github.com/kunalPisolkar24/topos/services/users/internal/platform/observability"
 )
 
-// MiddlewareDeps is everything the field middleware needs beyond the
-// resolver: session resolution, activity touch, limiting, telemetry.
 type MiddlewareDeps struct {
 	Sessions    auth.SessionLookup
 	Activity    *activity.Toucher
@@ -25,9 +23,8 @@ type MiddlewareDeps struct {
 	Telemetry   observability.Telemetry
 }
 
-// protectedFields need an authenticated session; everything else on
-// the root types (register, login, oauthSignIn) is public.
 var protectedFields = map[string]bool{
+	"Query.me":                  true,
 	"Query.sessions":            true,
 	"Query.linkedAccounts":      true,
 	"Mutation.logout":           true,
@@ -51,10 +48,6 @@ func fieldScope(object string) (ratelimit.Scope, bool) {
 	return "", false
 }
 
-// FieldMiddleware is the Connect interceptor chain, per top-level
-// field: telemetry span, session auth (protected fields), activity
-// touch, then the rate limiter, in that order. Federation fields
-// (_service, _entities) and nested fields pass straight through.
 func FieldMiddleware(deps MiddlewareDeps) graphql.FieldMiddleware {
 	telemetry := deps.Telemetry
 	if telemetry == nil {

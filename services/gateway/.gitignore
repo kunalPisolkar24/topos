@@ -1,0 +1,2 @@
+infra/environments/.env
+!infra/environments/.env.example

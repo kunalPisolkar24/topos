@@ -64,6 +64,7 @@ input UpdateProfileInput {
 }
 
 type Query {
+  me: User!
   sessions: [Session!]!
   linkedAccounts: [LinkedAccount!]!
 }

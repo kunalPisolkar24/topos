@@ -69,6 +69,12 @@ func (stubSessions) GetSessionByID(_ context.Context, id uuid.UUID) (sessionsmod
 	}}, nil
 }
 
+type allowLimiter struct{}
+
+func (allowLimiter) Consume(context.Context, string, string, int) (limiter.Decision, error) {
+	return limiter.Decision{Allowed: true, Limit: 100, Remaining: 99, ResetAfter: time.Minute}, nil
+}
+
 type denyLimiter struct{}
 
 func (denyLimiter) Consume(context.Context, string, string, int) (limiter.Decision, error) {
@@ -249,6 +255,32 @@ func TestFieldMiddlewareProtectsSessions(t *testing.T) {
 	env := postGraphQL(t, baseURL, `query { sessions { id } }`, nil, "")
 	if env.errCode() != "UNAUTHENTICATED" {
 		t.Fatalf("sessions without session code = %q, want UNAUTHENTICATED", env.errCode())
+	}
+}
+
+func TestMeResolvesSessionUser(t *testing.T) {
+	baseURL := newGraphStack(t, observability.NullTelemetry{}, allowLimiter{})
+
+	env := postGraphQL(t, baseURL, `query { me { id username } }`, nil, testSessionID.String())
+	if code := env.errCode(); code != "" {
+		t.Fatalf("me errors = %q, want none", code)
+	}
+	var data struct {
+		Me struct {
+			ID       string `json:"id"`
+			Username string `json:"username"`
+		} `json:"me"`
+	}
+	if err := json.Unmarshal(env.Data, &data); err != nil {
+		t.Fatalf("decode data: %v", err)
+	}
+	if data.Me.ID != testUserID.String() || data.Me.Username != "ada_lovelace" {
+		t.Fatalf("me data = %+v, want session user ada_lovelace", data.Me)
+	}
+
+	env = postGraphQL(t, baseURL, `query { me { id } }`, nil, "")
+	if env.errCode() != "UNAUTHENTICATED" {
+		t.Fatalf("me without session code = %q, want UNAUTHENTICATED", env.errCode())
 	}
 }
 

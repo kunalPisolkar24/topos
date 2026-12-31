@@ -72,6 +72,7 @@ type Post struct {
 	Summary       *string        `json:"summary,omitempty"`
 	SummaryStatus *SummaryStatus `json:"summaryStatus,omitempty"`
 	AuthorID      string         `json:"authorId"`
+	Author        *User          `json:"author,omitempty"`
 	Tags          []string       `json:"tags"`
 	CreatedAt     string         `json:"createdAt"`
 	UpdatedAt     string         `json:"updatedAt"`

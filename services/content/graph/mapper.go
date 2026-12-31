@@ -101,6 +101,10 @@ func postModel(post postmodels.Post) *model.Post {
 	if tags == nil {
 		tags = []string{}
 	}
+	var author *model.User
+	if post.AuthorID != "" {
+		author = &model.User{ID: post.AuthorID}
+	}
 	return &model.Post{
 		ID:            post.ID,
 		Title:         post.Title,
@@ -110,6 +114,7 @@ func postModel(post postmodels.Post) *model.Post {
 		Summary:       summaryPtr(post.Summary),
 		SummaryStatus: summaryStatusModel(post.SummaryStatus),
 		AuthorID:      post.AuthorID,
+		Author:        author,
 		Tags:          tags,
 		CreatedAt:     formatTime(post.CreatedAt),
 		UpdatedAt:     formatTime(post.UpdatedAt),
