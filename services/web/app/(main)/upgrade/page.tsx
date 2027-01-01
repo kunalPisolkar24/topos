@@ -3,8 +3,8 @@ import type { Metadata } from "next"
 import { UpgradeView } from "@/features/upgrade/components/upgrade-view"
 
 export const metadata: Metadata = {
-  title: "Upgrade | Detect AI",
-  description: "Upgrade your Detect AI plan",
+  title: "Upgrade | Topos",
+  description: "Upgrade your Topos plan",
 }
 
 export default function UpgradePage() {

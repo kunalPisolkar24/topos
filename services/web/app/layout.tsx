@@ -9,8 +9,8 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DetectAI",
-  description: "DetectAI web application",
+  title: "Topos",
+  description: "Topos web application",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

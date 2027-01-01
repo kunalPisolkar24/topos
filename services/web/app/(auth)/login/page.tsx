@@ -6,7 +6,7 @@ import { authErrorMessage } from "@/features/auth/errors"
 export const instant = false
 
 export const metadata: Metadata = {
-  title: "Log in | Detect AI",
+  title: "Log in | Topos",
   description: "Sign in to your account",
 }
 

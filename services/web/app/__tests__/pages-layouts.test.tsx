@@ -111,11 +111,11 @@ function findAll(el: El, pred: (e: El) => boolean): El[] {
 describe("static landing pages mount their feature sections with metadata", () => {
   it("about/contact/privacy/support/terms pages", async () => {
     const cases = [
-      [AboutPage, markers.About, aboutMetadata, "About | Detect AI"],
-      [ContactPage, markers.Contact, contactMetadata, "Contact | Detect AI"],
-      [PrivacyPage, markers.Privacy, privacyMetadata, "Privacy Policy | Detect AI"],
-      [SupportPage, markers.Support, supportMetadata, "Support | Detect AI"],
-      [TermsPage, markers.Terms, termsMetadata, "Terms of Service | Detect AI"],
+      [AboutPage, markers.About, aboutMetadata, "About | Topos"],
+      [ContactPage, markers.Contact, contactMetadata, "Contact | Topos"],
+      [PrivacyPage, markers.Privacy, privacyMetadata, "Privacy Policy | Topos"],
+      [SupportPage, markers.Support, supportMetadata, "Support | Topos"],
+      [TermsPage, markers.Terms, termsMetadata, "Terms of Service | Topos"],
     ] as const
     for (const [page, markerComponent, metadata, title] of cases) {
       const el = page() as El
@@ -145,12 +145,12 @@ describe("auth pages", () => {
   it("signup page mounts SignupForm with metadata", () => {
     const el = SignupPage() as El
     expect(el.type).toBe(markers.SignupForm)
-    expect(signupMetadata.title).toBe("Sign up | Detect AI")
+    expect(signupMetadata.title).toBe("Sign up | Topos")
   })
 
   it("login with no params: no callback, no initial error; instant=false and metadata", async () => {
     expect(loginInstant).toBe(false)
-    expect(loginMetadata.title).toBe("Log in | Detect AI")
+    expect(loginMetadata.title).toBe("Log in | Topos")
     const el = (await LoginPage({ searchParams: Promise.resolve({}) })) as El
     expect(el.type).toBe(markers.LoginForm)
     expect(el.props.callbackUrl).toBeUndefined()
@@ -205,7 +205,7 @@ describe("main app pages", () => {
     const el = ChatPage() as El
     expect(el.type).toBe(markers.ChatView)
     expect(el.key).toBe("new")
-    expect(chatMetadata.title).toBe("Chat | Detect AI")
+    expect(chatMetadata.title).toBe("Chat | Topos")
   })
 
   it("chat session route wraps async page in Suspense; inner page passes chatId and key", async () => {
@@ -226,14 +226,14 @@ describe("main app pages", () => {
     expect(el.type).toBe("main")
     const views = findAll(el, (e) => e.type === markers.SettingsView)
     expect(views).toHaveLength(1)
-    expect(settingsMetadata.title).toBe("Settings | Detect AI")
+    expect(settingsMetadata.title).toBe("Settings | Topos")
   })
 
   it("upgrade page mounts UpgradeView inside scrollable main", () => {
     const el = UpgradePage() as El
     expect(el.type).toBe("main")
     expect(findAll(el, (e) => e.type === markers.UpgradeView)).toHaveLength(1)
-    expect(upgradeMetadata.title).toBe("Upgrade | Detect AI")
+    expect(upgradeMetadata.title).toBe("Upgrade | Topos")
   })
 
   it("main layout places sidebar, mobile sidebar, and children in the shell", () => {
@@ -247,7 +247,7 @@ describe("main app pages", () => {
 
 describe("root layout", () => {
   it("nests providers in order inside html/body with toaster and metadata", () => {
-    expect(rootMetadata.title).toBe("DetectAI")
+    expect(rootMetadata.title).toBe("Topos")
     const el = RootLayout({ children: "root-body" } as never) as unknown as El
     expect(el.type).toBe("html")
     expect(el.props.className).toContain("font-inter")

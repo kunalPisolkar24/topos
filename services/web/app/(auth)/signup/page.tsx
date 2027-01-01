@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { SignupForm } from "@/features/auth/components/signup"
 
 export const metadata: Metadata = {
-  title: "Sign up | Detect AI",
+  title: "Sign up | Topos",
   description: "Create a new account",
 }
 
