@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - cp /tmp/redpanda.yaml /etc/redpanda/redpanda.yaml && exec rpk redpanda start --config=/etc/redpanda/redpanda.yaml --mode dev-container --smp 1 --memory=${REDPANDA_MEMORY_MB:-384}M --advertise-kafka-addr internal://redpanda:9092,external://localhost:${REDPANDA_PORT:-9092} --advertise-rpc-addr redpanda:33145 --default-log-level=info
+      - cp /tmp/redpanda.yaml /etc/redpanda/redpanda.yaml && exec rpk redpanda start --config=/etc/redpanda/redpanda.yaml --mode dev-container --smp 1 --memory=${REDPANDA_MEMORY_MB:-384}M --advertise-kafka-addr internal://redpanda:9092,external://host.docker.internal:${REDPANDA_PORT:-9092} --advertise-rpc-addr redpanda:33145 --default-log-level=info
     environment:
       # Dev-mode protected mode would otherwise restrict unauthenticated listeners to loopback.
       REDPANDA_PROTECTED_MODE: "false"
