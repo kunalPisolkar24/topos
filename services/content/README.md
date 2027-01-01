@@ -2,9 +2,9 @@
 
 GraphQL federation subgraph for Topos content (posts, tags, chats, reader interactions) backed by MongoDB with a Redis cache overlay and OTel telemetry to New Relic when configured.
 
-**Migration in progress.** This service is being rebuilt as a single binary (`cmd/api`) on the same platform conventions as `services/users` — config planes, observability seam, cache overlay. The legacy implementation (Apollo Federation subgraph plus worker, search-worker, personalizer, and DLQ-replay binaries) is preserved under [`slop/`](slop/) as the source for the domain port; it is not built or run from here. Background workers are intentionally not part of this service yet.
+Single binary (`cmd/api`) on the same platform conventions as `services/users` — config planes, observability seam, cache overlay. Background work lives in `services/workers` and `services/scheduler`, which consume this service's outbox and internal post endpoints; search, related posts, and recommendations are served by `services/ai`.
 
-Today the binary serves the chat contract as a GraphQL subgraph at `POST /graphql` (schema in [`graph/schema.graphqls`](graph/schema.graphqls), `Chat` is the federated `@key` entity): queries `chat` (meta + head page), `chats` (cursor page of summaries), and `chatHistory` (cursor page, newest-first); mutations `createChat`, `renameChat`, `deleteChat`, `saveUserMessage`, and `saveAssistantMessage`. It will grow the rest of the `slop/` domain (posts, tags, review workflow) field by field on the same shape.
+The binary serves the GraphQL federation subgraph at `POST /graphql` (schema in [`graph/schema.graphqls`](graph/schema.graphqls); `Chat` and `Post` are federated `@key` entities, `User.posts` extends the user entity): chat queries `chat` (meta + head page), `chats` (cursor page of summaries), and `chatHistory` (cursor page, newest-first) with mutations `createChat`, `renameChat`, `deleteChat`, `saveUserMessage`, and `saveAssistantMessage`; post and tag queries `post`, `postBySlug`, `posts`, `postsByTag`, and `tags` with mutations `createPost`, `updatePost`, `deletePost`, `recordPostView`, `likePost`, and `savePost`.
 
 ## Run
 
@@ -50,16 +50,15 @@ services/content/
 │   ├── app/boot             composition root, lifecycle, wiring
 │   ├── app/server           HTTP server, SIGINT/SIGTERM drain
 │   ├── router               gin engine: probes, /graphql mount, middleware wiring
-│   ├── handlers/            probes, apierrors, middlewares/ (auth, ratelimit, client)
-│   ├── services/            chats/ use cases (ChatService contract), cache/ cache-aside decorator
-│   ├── repository/          Mongo aggregator; chats/ MongoDB access, keyset cursor, indexes
+│   ├── handlers/            probes, apierrors, posts/ + outbox/ internal REST, middlewares/ (auth, ratelimit, client)
+│   ├── services/            chats/, posts/, tags/, interactions/ use cases, cache/ cache-aside decorator
+│   ├── repository/          Mongo aggregator; chats/, posts/, tags/, interactions/, events/ access, keyset cursor, indexes
 │   ├── platform/            db · cache (client/keys/store/decorator/limiter/lock/coalescer/util/setup) · observability
 │   ├── config/              typed Config, Resolve, dev/prod planes
-│   └── models/              sentinel errors; chats/ shapes, enums, limits, cursor codec
+│   └── models/              sentinel errors; chats/, posts/, tags/, interactions/, events/ shapes, enums, limits, cursor codec
 ├── graph/                   GraphQL schema (schema.graphqls) + gqlgen federation server + resolvers
 ├── infra/                   compose/ stacks, environments/ env templates
-├── tests/                   unit + integration + load (k6)
-└── slop/                    legacy content service — port source, not built
+└── tests/                   unit + integration + load (k6)
 ```
 
 ## Quick reference
