@@ -291,8 +291,8 @@ layers:
         provides: [cache_endpoint_urls]
         compose: iac/infra/docker/redis/compose.yml
 
-      - id: documentdb
-        label: DocumentDB
+      - id: mongo
+        label: Mongo
         stack: infra
         resources:
           - type: documentdb_cluster
