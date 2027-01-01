@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useLogoutAction } from "@/features/chat/hooks/layout/user-menu/use-logout-action"
 import { useMenuNavigation } from "@/features/chat/hooks/layout/user-menu/use-menu-navigation"
-import { useUpgradeEligibility } from "@/features/chat/hooks/layout/user-menu/use-upgrade-eligibility"
 import { useUserIdentity } from "@/features/chat/hooks/layout/user-menu/use-user-identity"
 import { useUserMenu } from "@/features/chat/hooks/layout/user-menu/use-user-menu"
 import { createTestQueryClient, jsonResponse, queryClientWrapper } from "@/__tests__/support/test-utils"
@@ -93,43 +92,22 @@ describe("useUserIdentity", () => {
   })
 })
 
-describe("useUpgradeEligibility", () => {
-  it.each([
-    [null, false],
-    [{ premium: false }, true],
-    [{ premium: true }, false],
-  ] as const)("usage %j -> showUpgrade %s", (usage, expected) => {
-    mocks.usage = usage as { premium: boolean } | null
-    const { result } = renderHook(() => useUpgradeEligibility())
-    expect(result.current.showUpgrade).toBe(expected)
-  })
-})
-
 describe("useMenuNavigation", () => {
   it("plain navigations just push; drawer navigations close + onNavigate first", () => {
     const onNavigate = vi.fn()
     const closeDrawer = vi.fn()
     const { result } = renderHook(() => useMenuNavigation({ onNavigate, closeDrawer }))
 
-    act(() => result.current.selectUpgrade())
     act(() => result.current.goToSettings())
     act(() => result.current.goToLogin())
-    expect(mocks.push).toHaveBeenCalledTimes(3)
+    expect(mocks.push).toHaveBeenCalledTimes(2)
     expect(closeDrawer).not.toHaveBeenCalled()
 
-    act(() => result.current.selectUpgradeFromDrawer())
     act(() => result.current.goToSettingsFromDrawer())
     act(() => result.current.goToLoginFromDrawer())
-    expect(closeDrawer).toHaveBeenCalledTimes(3)
-    expect(onNavigate).toHaveBeenCalledTimes(3)
-    expect(mocks.push.mock.calls.map((c) => c[0])).toEqual([
-      "/upgrade",
-      "/settings",
-      "/login",
-      "/upgrade",
-      "/settings",
-      "/login",
-    ])
+    expect(closeDrawer).toHaveBeenCalledTimes(2)
+    expect(onNavigate).toHaveBeenCalledTimes(2)
+    expect(mocks.push.mock.calls.map((c) => c[0])).toEqual(["/settings", "/login", "/settings", "/login"])
   })
 
   it("drawer navigation tolerates a missing onNavigate", () => {
@@ -152,7 +130,7 @@ describe("useLogoutAction", () => {
 })
 
 describe("useUserMenu facade", () => {
-  it("composes identity, theme, drawer, upgrade eligibility, navigation and sign-out", async () => {
+  it("composes identity, theme, drawer, navigation and sign-out", async () => {
     mocks.session = {
       data: { user: { name: "Ada", email: "ada@example.com" } },
       status: "authenticated",
@@ -166,7 +144,6 @@ describe("useUserMenu facade", () => {
     expect(result.current.userName).toBe("Ada")
     expect(result.current.isDark).toBe(true)
     expect(result.current.isMobile).toBe(true)
-    expect(result.current.showUpgrade).toBe(true)
     expect(result.current.themeToggleLabel).toBe("Light mode")
 
     act(() => result.current.toggleTheme())

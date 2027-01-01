@@ -38,7 +38,7 @@ Matcher-scoped middleware over: `/`, `/login`, `/signup`, `/chat`, `/settings`.
 | present | anything else | pass |
 | absent | `/chat`, `/settings` | redirect `/login?callbackUrl=<path>` |
 | absent | public page | pass |
-| absent | not in matcher (e.g. `/upgrade`, `/api/*`) | proxy does not run — the route itself guards |
+| absent | not in matcher (e.g. `/api/*`) | proxy does not run — the route itself guards |
 
 `/api/*` routes are **not** behind the proxy; each BFF route enforces auth itself via `withAuth` ([Request Flow](request-flow.md)).
 

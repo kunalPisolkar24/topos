@@ -9,7 +9,6 @@ export interface UseBillingSectionReturn {
   error: Error | null
   refetch: () => void
   isRefetching: boolean
-  onUpgrade: () => void
   planCard: UsePlanCardReturn
   transactionsRef: RefObject<HTMLDivElement | null>
   hasSeenTransactions: boolean

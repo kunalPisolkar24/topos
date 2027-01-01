@@ -10,7 +10,6 @@ const h = vi.hoisted(() => ({
     error: null as Error | null,
     refetch: vi.fn(),
     isRefetching: false,
-    onUpgrade: vi.fn(),
     planCard: null as unknown,
     transactionsRef: { current: null },
     hasSeenTransactions: false,
@@ -115,7 +114,6 @@ beforeEach(() => {
     error: null,
     refetch: vi.fn(),
     isRefetching: false,
-    onUpgrade: vi.fn(),
     planCard: fakePlanCard(),
     transactionsRef: { current: null },
     hasSeenTransactions: false,
@@ -322,8 +320,7 @@ describe("BillingSection composition (hooks mocked)", () => {
     expect(screen.getByText("Visa •• 4242")).toBeInTheDocument()
     expect(screen.getByText("12 Analytical Way")).toBeInTheDocument()
     expect(screen.queryByTestId("transaction-history")).toBeNull()
-    await userEvent.click(screen.getByRole("button", { name: "Upgrade now" }))
-    expect(h.billing.onUpgrade).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole("button", { name: "Upgrade now" })).toBeNull()
   })
 
   it("seen transactions loads the real history section (mocked module)", async () => {

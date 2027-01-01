@@ -15,18 +15,12 @@ export interface UseLogoutActionReturn {
   logoutPending: boolean
 }
 
-export interface UseUpgradeEligibilityReturn {
-  showUpgrade: boolean
-}
-
 export interface UseMenuNavigationOptions {
   onNavigate?: () => void
   closeDrawer: () => void
 }
 
 export interface UseMenuNavigationReturn {
-  selectUpgrade: () => void
-  selectUpgradeFromDrawer: () => void
   goToSettings: () => void
   goToLogin: () => void
   goToSettingsFromDrawer: () => void
@@ -49,14 +43,11 @@ export interface UseUserMenuReturn {
   isMobile: boolean
   drawerOpen: boolean
   setDrawerOpen: Dispatch<SetStateAction<boolean>>
-  showUpgrade: boolean
   logoutPending: boolean
   toggleTheme: () => void
   themeToggleLabel: string
   signOut: () => void
   signOutFromDrawer: () => void
-  selectUpgrade: () => void
-  selectUpgradeFromDrawer: () => void
   goToSettings: () => void
   goToLogin: () => void
   goToSettingsFromDrawer: () => void

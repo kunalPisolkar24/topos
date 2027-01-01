@@ -189,14 +189,12 @@ describe("UsageStats", () => {
 })
 
 describe("PlanCard display states", () => {
-  it("free with upgrade: heading, badge, upgrade button wired, detail hidden", async () => {
-    const onUpgrade = vi.fn()
+  it("free: heading, badge, no action button, detail hidden", async () => {
     render(
       <PlanCard
         usage={freeUsage}
         subscription={null}
         display={fakeDisplay()}
-        onUpgrade={onUpgrade}
         onManageSubscription={vi.fn()}
         manageDialog={fakeDialog({ open: false })}
       />,
@@ -204,8 +202,7 @@ describe("PlanCard display states", () => {
     expect(screen.getByText("Spark plan")).toBeInTheDocument()
     expect(screen.getByText("Free")).toBeInTheDocument()
     expect(screen.getByText("Standard AI detection within daily usage limits.")).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Upgrade now" }))
-    expect(onUpgrade).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole("button", { name: "Upgrade now" })).toBeNull()
   })
 
   it("premium manageable: manage button wired, premium copy, detail shown", async () => {
@@ -222,7 +219,6 @@ describe("PlanCard display states", () => {
           badgeLabel: "Premium",
           detail: "Renews Jan 1",
         })}
-        onUpgrade={vi.fn()}
         onManageSubscription={onManageSubscription}
         manageDialog={fakeDialog({ open: false })}
       />,
@@ -239,7 +235,6 @@ describe("PlanCard display states", () => {
         usage={premiumUsage}
         subscription={null}
         display={fakeDisplay({ isPremium: true, canManage: true, showUpgrade: false })}
-        onUpgrade={vi.fn()}
         onManageSubscription={vi.fn()}
         manageDialog={fakeDialog({ open: true })}
       />,
@@ -248,13 +243,12 @@ describe("PlanCard display states", () => {
     expect(screen.getByRole("button", { name: /Pause subscription/ })).toBeInTheDocument()
   })
 
-  it("neither upgrade nor manage renders no action button; skeleton renders", () => {
+  it("without manage renders no action button; skeleton renders", () => {
     const { rerender } = render(
       <PlanCard
         usage={freeUsage}
         subscription={null}
         display={fakeDisplay({ showUpgrade: false, canManage: false })}
-        onUpgrade={vi.fn()}
         onManageSubscription={vi.fn()}
         manageDialog={fakeDialog({ open: false })}
       />,

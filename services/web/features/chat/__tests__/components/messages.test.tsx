@@ -155,7 +155,7 @@ describe("AnalysisProgress pieces", () => {
     expect(screen.getByText(/5/)).toBeInTheDocument()
   })
 
-  it("AnalysisErrorCard usage-limit shows upgrade link instead of retry", () => {
+  it("AnalysisErrorCard usage-limit shows no action instead of retry", () => {
     render(
       <AnalysisErrorCard
         status="failed"
@@ -164,8 +164,7 @@ describe("AnalysisProgress pieces", () => {
         onRetry={vi.fn()}
       />,
     )
-    const link = screen.getByRole("link", { name: /Upgrade Plan/ })
-    expect(link).toHaveAttribute("href", "/upgrade")
+    expect(screen.queryByRole("link", { name: /Upgrade Plan/ })).toBeNull()
     expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull()
   })
 

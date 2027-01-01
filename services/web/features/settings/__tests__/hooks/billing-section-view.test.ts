@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 describe("useBillingSection", () => {
-  it("loads usage, feeds premium usage into the plan card, and navigates to upgrade", async () => {
+  it("loads usage and feeds premium usage into the plan card", async () => {
     const usage = { dailyCount: 1, totalCount: 2, remaining: 3, dailyLimit: 5, premium: true } as Usage
     mocks.fetchAuthedJson.mockImplementation(async (url: string) =>
       url === "/api/usage" ? { usage } : { subscription: null },
@@ -56,9 +56,6 @@ describe("useBillingSection", () => {
       result.current.transactionsRef,
       expect.objectContaining({ once: true }),
     )
-
-    act(() => result.current.onUpgrade())
-    expect(mocks.push).toHaveBeenCalledWith("/upgrade")
   })
 
   it("defaults premium usage to false while usage loads and reflects in-view state", async () => {

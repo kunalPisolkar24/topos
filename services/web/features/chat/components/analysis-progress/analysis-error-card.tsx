@@ -1,14 +1,11 @@
 import { memo } from "react"
 
-import Link from "next/link"
-
-import { CircleFadingArrowUp, RotateCcw } from "lucide-react"
+import { RotateCcw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { GlassPanel } from "@/components/ui/glass-panel"
 import { IconTile } from "@/components/ui/icon-tile"
 
-import { UPGRADE_ROUTE } from "@/features/chat/constants"
 import { PanelHairline } from "@/features/chat/components/panel-hairline"
 
 import { ANALYSIS_ERROR_FALLBACK_MESSAGE, ERROR_CARD_CONFIG } from "./constants"
@@ -44,27 +41,18 @@ export const AnalysisErrorCard = memo(function AnalysisErrorCard({
           <p className="text-sm text-muted-foreground">
             {error ?? ANALYSIS_ERROR_FALLBACK_MESSAGE}
           </p>
-          {isUsageLimit ? (
-            <Button asChild variant="glass" size="sm" className="w-fit">
-              <Link href={UPGRADE_ROUTE}>
-                <CircleFadingArrowUp size={14} aria-hidden="true" />
-                Upgrade Plan
-              </Link>
+          {!isUsageLimit && onRetry && (
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              disabled={isRetryDisabled}
+              onClick={onRetry}
+              className="w-fit"
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Retry
             </Button>
-          ) : (
-            onRetry && (
-              <Button
-                type="button"
-                variant="glass"
-                size="sm"
-                disabled={isRetryDisabled}
-                onClick={onRetry}
-                className="w-fit"
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                Retry
-              </Button>
-            )
           )}
         </div>
       </GlassPanel>

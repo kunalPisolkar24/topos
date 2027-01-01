@@ -47,13 +47,7 @@ export function PlanCardSkeleton() {
   )
 }
 
-export function PlanCard({
-  usage,
-  display,
-  onUpgrade,
-  onManageSubscription,
-  manageDialog,
-}: PlanCardProps) {
+export function PlanCard({ usage, display, onManageSubscription, manageDialog }: PlanCardProps) {
   return (
     <div
       className={
@@ -82,11 +76,7 @@ export function PlanCard({
         {display.detail ? (
           <p className="text-xs text-muted-foreground">{display.detail}</p>
         ) : null}
-        {display.showUpgrade ? (
-          <Button type="button" variant="brand" size="cta-sm" onClick={onUpgrade}>
-            Upgrade now
-          </Button>
-        ) : display.canManage ? (
+        {display.canManage ? (
           <Button type="button" variant="outline" onClick={onManageSubscription}>
             Manage subscription
           </Button>

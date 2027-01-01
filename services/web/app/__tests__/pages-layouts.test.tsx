@@ -15,7 +15,6 @@ const markers = vi.hoisted(() => {
     Sidebar: make("Sidebar"),
     MobileSidebar: make("MobileSidebar"),
     SettingsView: make("SettingsView"),
-    UpgradeView: make("UpgradeView"),
     ThemeToggle: make("ThemeToggle"),
   }
 })
@@ -30,7 +29,6 @@ vi.mock("@/features/chat/components/layout", () => ({
 vi.mock("@/features/settings/components/layout/settings-view", () => ({
   SettingsView: markers.SettingsView,
 }))
-vi.mock("@/features/upgrade/components/upgrade-view", () => ({ UpgradeView: markers.UpgradeView }))
 vi.mock("@/components/ui/theme-toggle", () => ({ ThemeToggle: markers.ThemeToggle }))
 vi.mock("@/lib/fonts", () => ({
   inter: { variable: "font-inter" },
@@ -46,7 +44,6 @@ import ChatPage, { metadata as chatMetadata } from "@/app/(main)/chat/page"
 import ChatSessionRoute, { metadata as chatSessionMetadata } from "@/app/(main)/chat/[chatId]/page"
 import MainLayout from "@/app/(main)/layout"
 import SettingsPage, { metadata as settingsMetadata } from "@/app/(main)/settings/page"
-import UpgradePage, { metadata as upgradeMetadata } from "@/app/(main)/upgrade/page"
 import { authErrorMessage } from "@/features/auth/errors"
 import { MotionProvider } from "@/providers/motion-provider"
 import { QueryProvider } from "@/providers/query-provider"
@@ -163,13 +160,6 @@ describe("main app pages", () => {
     const views = findAll(el, (e) => e.type === markers.SettingsView)
     expect(views).toHaveLength(1)
     expect(settingsMetadata.title).toBe("Settings | Topos")
-  })
-
-  it("upgrade page mounts UpgradeView inside scrollable main", () => {
-    const el = UpgradePage() as El
-    expect(el.type).toBe("main")
-    expect(findAll(el, (e) => e.type === markers.UpgradeView)).toHaveLength(1)
-    expect(upgradeMetadata.title).toBe("Upgrade | Topos")
   })
 
   it("main layout places sidebar, mobile sidebar, and children in the shell", () => {

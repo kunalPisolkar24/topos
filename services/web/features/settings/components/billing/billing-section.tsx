@@ -56,7 +56,6 @@ export function BillingSection() {
     error,
     refetch,
     isRefetching,
-    onUpgrade,
     planCard,
     transactionsRef,
     hasSeenTransactions,
@@ -90,7 +89,6 @@ export function BillingSection() {
               usage={usage}
               subscription={planCard.subscription}
               display={planCard.display}
-              onUpgrade={onUpgrade}
               onManageSubscription={planCard.onManageSubscription}
               manageDialog={planCard.manageDialog}
             />

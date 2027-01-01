@@ -15,7 +15,6 @@ import {
 
 import type { UserMenuDrawerProps } from "./interfaces"
 import { DrawerMenuRow } from "./drawer-menu-row"
-import { UpgradePlanMenuItem } from "./upgrade-plan-menu-item"
 import { UserMenuTrigger } from "./user-menu-trigger"
 
 export function UserMenuDrawer({ menu }: UserMenuDrawerProps) {
@@ -48,11 +47,6 @@ export function UserMenuDrawer({ menu }: UserMenuDrawerProps) {
                 <Settings />
                 Settings
               </DrawerMenuRow>
-              <UpgradePlanMenuItem
-                presentation="drawer"
-                visible={menu.showUpgrade}
-                onSelect={menu.selectUpgradeFromDrawer}
-              />
             </>
           ) : (
             <DrawerMenuRow onClick={menu.goToLoginFromDrawer}>

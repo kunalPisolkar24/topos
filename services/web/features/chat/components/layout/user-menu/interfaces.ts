@@ -1,7 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react"
 
 import type { UseUserMenuReturn } from "@/features/chat/hooks/layout/user-menu/interfaces"
-import type { UserMenuPresentation } from "@/features/chat/hooks/layout/user-menu/types"
 
 export interface UserMenuProps {
   collapsed?: boolean
@@ -22,12 +21,6 @@ export interface UserMenuTriggerProps extends ButtonHTMLAttributes<HTMLButtonEle
 export interface UserMenuIdentityProps {
   userName: string
   userEmail: string
-}
-
-export interface UpgradePlanMenuItemProps {
-  presentation: UserMenuPresentation
-  visible: boolean
-  onSelect: () => void
 }
 
 export interface DrawerMenuRowProps {

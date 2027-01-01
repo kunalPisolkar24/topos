@@ -18,7 +18,6 @@ export interface PlanCardProps {
   usage: Usage
   subscription: Subscription | null
   display: SubscriptionDisplay
-  onUpgrade: () => void
   onManageSubscription: () => void
   manageDialog: UseManageSubscriptionDialogReturn
 }

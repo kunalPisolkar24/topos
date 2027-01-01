@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 
-import { LOGIN_ROUTE, SETTINGS_ROUTE, UPGRADE_ROUTE } from "@/features/chat/constants"
+import { LOGIN_ROUTE, SETTINGS_ROUTE } from "@/features/chat/constants"
 import type {
   UseMenuNavigationOptions,
   UseMenuNavigationReturn,
@@ -22,14 +22,6 @@ export function useMenuNavigation({
     router.push(path)
   }
 
-  function selectUpgrade() {
-    navigateTo(UPGRADE_ROUTE, false)
-  }
-
-  function selectUpgradeFromDrawer() {
-    navigateTo(UPGRADE_ROUTE, true)
-  }
-
   function goToSettings() {
     navigateTo(SETTINGS_ROUTE, false)
   }
@@ -47,8 +39,6 @@ export function useMenuNavigation({
   }
 
   return {
-    selectUpgrade,
-    selectUpgradeFromDrawer,
     goToSettings,
     goToLogin,
     goToSettingsFromDrawer,

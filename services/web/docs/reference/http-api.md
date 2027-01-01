@@ -11,7 +11,6 @@ Pages and BFF routes. Everything downstream of the BFF is one labelled call — 
 | `/chat` | (main) | protected (proxy → `/login?callbackUrl=/chat`) |
 | `/chat/[chatId]` | (main) | chat page (client-side session drives the BFF calls) |
 | `/settings` | (main) | protected (proxy → `/login?callbackUrl=/settings`) |
-| `/upgrade` | (main) | not in the proxy matcher — the page's own client session state applies |
 
 ## BFF routes (`app/api/`)
 

@@ -13,7 +13,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import type { UserMenuDropdownProps } from "./interfaces"
-import { UpgradePlanMenuItem } from "./upgrade-plan-menu-item"
 import { UserMenuIdentity } from "./user-menu-identity"
 import { UserMenuTrigger } from "./user-menu-trigger"
 
@@ -56,11 +55,6 @@ export function UserMenuDropdown({ menu, collapsed }: UserMenuDropdownProps) {
               <Settings />
               Settings
             </DropdownMenuItem>
-            <UpgradePlanMenuItem
-              presentation="dropdown"
-              visible={menu.showUpgrade}
-              onSelect={menu.selectUpgrade}
-            />
           </>
         ) : (
           <DropdownMenuItem onSelect={menu.goToLogin}>

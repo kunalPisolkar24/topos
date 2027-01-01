@@ -56,7 +56,7 @@ Config resolves once at module import and freezes ([Configuration](docs/getting-
 ```text
 services/web/
 ├── app/                     routes + layouts: (auth) (main), api/ = BFF routes
-├── features/                auth · chat · settings · upgrade
+├── features/                auth · chat · settings
 │   └── <feature>/           components/ hooks/ services/ (+ utils/ stores/ schemas/ in some)
 ├── components/              ui/ (shadcn primitives) · layout/ · motion/
 ├── lib/                     auth/ · config/ · connect/ · users/ (client) · observability/
