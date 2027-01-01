@@ -389,6 +389,15 @@ layers:
         values: services/ai/infra/environments/.env
         terraform: iac/config/terraform
         tags: [service]
+
+      - name: gateway
+        slug: gateway
+        seeder_role: ${project}-gateway-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/gateway/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
     components:
       - id: content-secrets
         label: Content secrets
@@ -645,10 +654,16 @@ layers:
   - name: deployment
     planes: [dev]
     components:
+      - id: gateway
+        label: Gateway
+        stack: gateway
+        compose: services/gateway/infra/compose/compose.yml
+
       - id: content
         label: Content
         stack: content
         compose: services/content/infra/compose/compose.yml
+        depends_on: [gateway]
         consumes:
           - {key: MONGO_URI, stack: infra, output: documentdb_connection_uris, item: "${project}-dev-content", optional: true}
           - {key: REDIS_ENDPOINT, stack: infra, output: cache_endpoint_urls, item: "${project}-dev-cache", optional: true}
@@ -657,6 +672,7 @@ layers:
         label: Users
         stack: users
         compose: services/users/infra/compose/compose.yml
+        depends_on: [gateway]
         consumes:
           - {key: DATABASE_URL, stack: infra, output: db_connection_urls, item: "${project}-dev-users", optional: true}
           - {key: REDIS_ENDPOINT, stack: infra, output: cache_endpoint_urls, item: "${project}-dev-cache", optional: true}
