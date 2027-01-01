@@ -6,7 +6,7 @@ Next.js 16 (App Router) frontend, BFF, and auth. BFF = backend-for-frontend: the
 
 ```sh
 pnpm install                  # once per clone
-cp .env.example .env          # then fill in the keys — Configuration: docs/getting-started/configuration.md
+cp .env.example .env          # then fill in the keys
 pnpm dev                      # http://localhost:3000
 ```
 
@@ -32,24 +32,7 @@ graph LR
     RESP --> END2(["end: rendered result or mapped error"])
 ```
 
-Config resolves once at module import and freezes ([Configuration](docs/getting-started/configuration.md)). Observability only emits signals ([Observability](docs/concepts/observability.md)). Neither serves a request directly.
-
-## Documentation
-
-| Document | Covers |
-|----------|--------|
-| [Quick Start](docs/getting-started/quickstart.md) | install, env, run, first sign-in |
-| [Configuration](docs/getting-started/configuration.md) | every env key, defaults, fail-fast rules |
-| [Architecture](docs/concepts/architecture.md) | module map, dependency direction, seams |
-| [Auth and Sessions](docs/concepts/auth-and-sessions.md) | providers, JWT callbacks, proxy gate, OAuth linking |
-| [Request Flow](docs/concepts/request-flow.md) | one BFF call end to end, error mapping |
-| [Chat and Analysis](docs/concepts/chat-and-analysis.md) | text analysis stream, document extract, cancel/failure states |
-| [State and UI](docs/concepts/state-and-ui.md) | where components, hooks, stores, and queries live |
-| [Observability](docs/concepts/observability.md) | OTel gate, the six instrument names, recording sites |
-| [HTTP API](docs/reference/http-api.md) | every page and `/api/*` route, auth per route |
-| [Commands](docs/reference/commands.md) | every pnpm script |
-| [Secrets](docs/guides/secrets.md) | where credentials live, public vs server keys, rotation |
-| [Testing](docs/guides/testing.md) | Vitest layers, folders, coverage gate |
+Config resolves once at module import and freezes. Observability only emits signals. Neither serves a request directly.
 
 ## Project structure
 
@@ -64,8 +47,7 @@ services/web/
 ├── hooks/                   app-wide hooks only
 ├── auth.ts                  NextAuth composition (providers + callbacks)
 ├── proxy.ts                 route gate (Next.js middleware)
-├── instrumentation.ts       OTel boot + onRequestError hook
-└── docs/                    documentation (this README is the index)
+└── instrumentation.ts       OTel boot + onRequestError hook
 ```
 
 ## Quick reference
@@ -74,7 +56,7 @@ services/web/
 |---|---|
 | Port | `3000` (`pnpm dev` / `pnpm start`) |
 | Stack | Next.js 16.4.6 · React 19 · TypeScript · shadcn/ui · TanStack Query · Zustand |
-| Auth | NextAuth v5, JWT strategy — [Auth and Sessions](docs/concepts/auth-and-sessions.md) |
+| Auth | NextAuth v5, JWT strategy |
 | Browser → backend | `/api/*` routes only; downstream API keys never reach the browser |
 | Downstream | users service (`USERS_SERVICE_URL`) · document-parser (`DOCUMENT_PARSER_URL`) |
-| Tests | Vitest + Testing Library — [Testing](docs/guides/testing.md) |
+| Tests | Vitest + Testing Library |
