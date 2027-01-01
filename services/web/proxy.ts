@@ -4,16 +4,7 @@ import type { NextRequest } from "next/server"
 
 import { env } from "@/lib/config/env"
 
-const PUBLIC_PAGES = new Set([
-  "/",
-  "/login",
-  "/signup",
-  "/about",
-  "/contact",
-  "/privacy",
-  "/support",
-  "/terms",
-])
+const PUBLIC_PAGES = new Set(["/", "/login", "/signup"])
 
 const PROTECTED_PAGES = new Set(["/chat", "/settings"])
 
@@ -38,16 +29,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/",
-    "/login",
-    "/signup",
-    "/about",
-    "/contact",
-    "/privacy",
-    "/support",
-    "/terms",
-    "/chat",
-    "/settings",
-  ],
+  matcher: ["/", "/login", "/signup", "/chat", "/settings"],
 }

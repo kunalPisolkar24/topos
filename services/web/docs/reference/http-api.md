@@ -6,8 +6,7 @@ Pages and BFF routes. Everything downstream of the BFF is one labelled call — 
 
 | Route | Group | Access |
 |-------|-------|--------|
-| `/` | (landing) | public |
-| `/about` · `/contact` · `/privacy` · `/support` · `/terms` | (landing) | public |
+| `/` | — | public; redirects to `/login` (signed-in visitors redirect to `/chat` via proxy) |
 | `/login` · `/signup` | (auth) | public; signed-in visitors redirect to `/chat` (proxy) |
 | `/chat` | (main) | protected (proxy → `/login?callbackUrl=/chat`) |
 | `/chat/[chatId]` | (main) | chat page (client-side session drives the BFF calls) |

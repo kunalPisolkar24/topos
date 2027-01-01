@@ -30,7 +30,7 @@ NextAuth v5, JWT strategy (`auth.ts`). The JWT carries the users-service session
 
 ## The proxy gate (`proxy.ts`)
 
-Matcher-scoped middleware over: `/`, `/login`, `/signup`, `/about`, `/contact`, `/privacy`, `/support`, `/terms`, `/chat`, `/settings`.
+Matcher-scoped middleware over: `/`, `/login`, `/signup`, `/chat`, `/settings`.
 
 | Token | Path | Result |
 |-------|------|--------|
@@ -47,7 +47,7 @@ Matcher-scoped middleware over: `/`, `/login`, `/signup`, `/about`, `/contact`, 
 ```mermaid
 graph TB
     START(["start: user opens a page"]) --> TOKEN{"valid JWT?"}
-    TOKEN -->|"present"| PUB{"public page?<br/>(landing · login · signup · legal)"}
+    TOKEN -->|"present"| PUB{"public page?<br/>(/ · login · signup)"}
     PUB -->|"yes"| REDIR["redirect /chat"] --> END(["end: signed-in home"])
     PUB -->|"no"| PASS["page renders"]
     PASS --> END

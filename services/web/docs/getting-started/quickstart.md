@@ -34,7 +34,7 @@
    pnpm dev
    ```
 
-5. **Open** `http://localhost:3000` — landing page (public). Sign-in page: `/login`; sign-up: `/signup`. `/chat` and `/settings` redirect to `/login?callbackUrl=…` until signed in ([Auth and Sessions](../concepts/auth-and-sessions.md)).
+5. **Open** `http://localhost:3000` — redirects to the sign-in page. Sign-in page: `/login`; sign-up: `/signup`. `/chat` and `/settings` redirect to `/login?callbackUrl=…` until signed in ([Auth and Sessions](../concepts/auth-and-sessions.md)).
 
 6. **Verify** before changing code:
 

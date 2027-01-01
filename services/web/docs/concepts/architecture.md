@@ -6,8 +6,8 @@ One Next.js app: pages render features, features call `/api/*`, `/api/*` calls d
 
 ```text
 services/web/
-├── app/                        routes + layouts only: (landing) (auth) (main) · api/ = BFF routes
-├── features/                   auth · chat · landing · settings · upgrade
+├── app/                        routes + layouts only: (auth) (main) · api/ = BFF routes
+├── features/                   auth · chat · settings · upgrade
 │   └── <feature>/              components/ (props-only UI) · hooks/ · services/ (IO) · utils/
 │                               stores/ (chat) · schemas/ (auth, settings) · actions/ (auth)
 ├── components/                 ui/ shadcn primitives · common/ · layout/ shell · motion/

@@ -1,5 +1,5 @@
 import { InfoIcon } from "@hugeicons/core-free-icons"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Star } from "lucide-react"
 import { describe, expect, it, vi } from "vitest"
@@ -7,17 +7,13 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("framer-motion")
 
 import { BrandLogo } from "@/components/ui/brand-logo"
-import { BulletList } from "@/components/ui/bullet-list"
 import { DetailCard } from "@/components/ui/detail-card"
 import { ErrorPill } from "@/components/ui/error-pill"
 import { GlassPanel } from "@/components/ui/glass-panel"
 import { GradientDivider } from "@/components/ui/gradient-divider"
 import { GradientPill } from "@/components/ui/gradient-pill"
 import { GradientText } from "@/components/ui/gradient-text"
-import { IconLink } from "@/components/ui/icon-link"
 import { IconTile } from "@/components/ui/icon-tile"
-import { Marquee } from "@/components/ui/marquee"
-import { NavLink } from "@/components/ui/nav-link"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -53,33 +49,6 @@ describe("presentational customs smoke", () => {
     expect(screen.getByText("x")).toBeInTheDocument()
     rerender(<IconTile icon={Star} tone="purple" size="md" bordered />)
     expect(screen.queryByText("x")).toBeNull()
-  })
-
-  it("IconLink lucide, hugeicon, external, and empty icon", () => {
-    const { rerender } = render(<IconLink href="/a" icon={Star} label="A-link" />)
-    expect(screen.getByRole("link", { name: "A-link" })).toHaveAttribute("href", "/a")
-    rerender(<IconLink href="https://x.example" hugeIcon={InfoIcon} label="X-link" external />)
-    const ext = screen.getByRole("link", { name: "X-link" })
-    expect(ext).toHaveAttribute("target", "_blank")
-    expect(ext).toHaveAttribute("rel", "noopener noreferrer")
-    rerender(<IconLink href="/b" label="B-link" />)
-    expect(screen.getByRole("link", { name: "B-link" })).toBeInTheDocument()
-  })
-
-  it("NavLink active underline, hover underline, callbacks, icon", async () => {
-    const onMouseEnter = vi.fn()
-    const onMouseLeave = vi.fn()
-    const { rerender } = render(
-      <NavLink href="/pricing" label="Pricing" icon={Star} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} />,
-    )
-    const link = screen.getByRole("link", { name: /Pricing/ })
-    expect(link).toHaveAttribute("href", "/pricing")
-    fireEvent.mouseEnter(link)
-    expect(onMouseEnter).toHaveBeenCalled()
-    fireEvent.mouseLeave(link)
-    expect(onMouseLeave).toHaveBeenCalled()
-    rerender(<NavLink href="/pricing" label="Pricing" active />)
-    expect(screen.getByRole("link", { name: "Pricing" })).toBeInTheDocument()
   })
 
   it("StatusDot tones, pulse, label", () => {
@@ -169,27 +138,10 @@ describe("presentational customs smoke", () => {
     rerender(<BrandLogo size="nav" />)
   })
 
-  it("BulletList renders items", () => {
-    render(<BulletList items={["one", "two"]} className="m-4" />)
-    expect(screen.getByText("one")).toBeInTheDocument()
-    expect(screen.getByText("two")).toBeInTheDocument()
-  })
-
   it("DetailCard renders label and children", () => {
     render(<DetailCard label="Plan">Pro</DetailCard>)
     expect(screen.getByText("Plan")).toBeInTheDocument()
     expect(screen.getByText("Pro")).toBeInTheDocument()
-  })
-
-  it("Marquee repeats content with variants and style vars", () => {
-    const { rerender } = render(<Marquee repeat={2}>scrolling</Marquee>)
-    expect(screen.getAllByText("scrolling")).toHaveLength(2)
-    rerender(
-      <Marquee repeat={1} vertical reverse pauseOnHover fadeEdges duration="9s" gap="2rem">
-        v-content
-      </Marquee>,
-    )
-    expect(screen.getByText("v-content")).toBeInTheDocument()
   })
 
   it("Spinner and Skeleton render with merged classes", () => {

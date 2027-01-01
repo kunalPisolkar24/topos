@@ -35,7 +35,7 @@ Tests are colocated in `__tests__/` beside the code they cover (include pattern:
 | `lib/__tests__/config/` | env schemas, dev defaults, deployment guards, public-env variants |
 | `lib/__tests__/auth/`, `lib/__tests__/users/`, `lib/__tests__/connect/` | callbacks, users client/session/link-intent, Connect transport |
 | `lib/__tests__/observability/` | boot wiring, null vs OTel realization, adapters, logger, resource |
-| `features/<f>/__tests__/` (auth · chat · landing · settings · upgrade) | feature hooks, services, utils, components |
+| `features/<f>/__tests__/` (auth · chat · settings · upgrade) | feature hooks, services, utils, components |
 | `app/__tests__/`, `app/api/__tests__/`, `components/__tests__/`, `hooks/__tests__/`, `providers/__tests__/` | routes/layouts, BFF handlers, shared UI, app-wide hooks, providers |
 | `__tests__/support/`, `__mocks__/` | shared fixtures and module mocks |
 

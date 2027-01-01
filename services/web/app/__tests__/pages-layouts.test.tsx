@@ -16,17 +16,6 @@ const markers = vi.hoisted(() => {
     MobileSidebar: make("MobileSidebar"),
     SettingsView: make("SettingsView"),
     UpgradeView: make("UpgradeView"),
-    About: make("About"),
-    Contact: make("Contact"),
-    Privacy: make("Privacy"),
-    Support: make("Support"),
-    Terms: make("Terms"),
-    HeroSection: make("HeroSection"),
-    Testimonials: make("Testimonials"),
-    Pricing: make("Pricing"),
-    Faq: make("Faq"),
-    Navigation: make("Navigation"),
-    Footer: make("Footer"),
     ThemeToggle: make("ThemeToggle"),
   }
 })
@@ -42,19 +31,6 @@ vi.mock("@/features/settings/components/layout/settings-view", () => ({
   SettingsView: markers.SettingsView,
 }))
 vi.mock("@/features/upgrade/components/upgrade-view", () => ({ UpgradeView: markers.UpgradeView }))
-vi.mock("@/features/landing/components/about", () => ({ About: markers.About }))
-vi.mock("@/features/landing/components/contact", () => ({ Contact: markers.Contact }))
-vi.mock("@/features/landing/components/privacy", () => ({ Privacy: markers.Privacy }))
-vi.mock("@/features/landing/components/support", () => ({ Support: markers.Support }))
-vi.mock("@/features/landing/components/terms", () => ({ Terms: markers.Terms }))
-vi.mock("@/features/landing/components/hero", () => ({ HeroSection: markers.HeroSection }))
-vi.mock("@/features/landing/components/testimonials", () => ({
-  Testimonials: markers.Testimonials,
-}))
-vi.mock("@/features/landing/components/pricing", () => ({ Pricing: markers.Pricing }))
-vi.mock("@/features/landing/components/faq", () => ({ Faq: markers.Faq }))
-vi.mock("@/features/landing/components/navigation", () => ({ Navigation: markers.Navigation }))
-vi.mock("@/features/landing/components/footer", () => ({ Footer: markers.Footer }))
 vi.mock("@/components/ui/theme-toggle", () => ({ ThemeToggle: markers.ThemeToggle }))
 vi.mock("@/lib/fonts", () => ({
   inter: { variable: "font-inter" },
@@ -66,13 +42,6 @@ import RootLayout, { metadata as rootMetadata } from "@/app/layout"
 import AuthLayout from "@/app/(auth)/layout"
 import LoginPage, { metadata as loginMetadata, instant as loginInstant } from "@/app/(auth)/login/page"
 import SignupPage, { metadata as signupMetadata } from "@/app/(auth)/signup/page"
-import AboutPage, { metadata as aboutMetadata } from "@/app/(landing)/about/page"
-import ContactPage, { metadata as contactMetadata } from "@/app/(landing)/contact/page"
-import LandingLayout from "@/app/(landing)/layout"
-import Home from "@/app/(landing)/page"
-import PrivacyPage, { metadata as privacyMetadata } from "@/app/(landing)/privacy/page"
-import SupportPage, { metadata as supportMetadata } from "@/app/(landing)/support/page"
-import TermsPage, { metadata as termsMetadata } from "@/app/(landing)/terms/page"
 import ChatPage, { metadata as chatMetadata } from "@/app/(main)/chat/page"
 import ChatSessionRoute, { metadata as chatSessionMetadata } from "@/app/(main)/chat/[chatId]/page"
 import MainLayout from "@/app/(main)/layout"
@@ -107,39 +76,6 @@ function findAll(el: El, pred: (e: El) => boolean): El[] {
   walk(el)
   return found
 }
-
-describe("static landing pages mount their feature sections with metadata", () => {
-  it("about/contact/privacy/support/terms pages", async () => {
-    const cases = [
-      [AboutPage, markers.About, aboutMetadata, "About | Topos"],
-      [ContactPage, markers.Contact, contactMetadata, "Contact | Topos"],
-      [PrivacyPage, markers.Privacy, privacyMetadata, "Privacy Policy | Topos"],
-      [SupportPage, markers.Support, supportMetadata, "Support | Topos"],
-      [TermsPage, markers.Terms, termsMetadata, "Terms of Service | Topos"],
-    ] as const
-    for (const [page, markerComponent, metadata, title] of cases) {
-      const el = page() as El
-      expect(el.type).toBe(markerComponent)
-      expect(metadata.title).toBe(title)
-      expect(typeof metadata.description).toBe("string")
-    }
-  })
-
-  it("landing home composes hero, testimonials, pricing, faq in order", () => {
-    const el = Home() as El
-    const types = childrenOf(el).map((c) => c.type)
-    expect(types).toEqual([markers.HeroSection, markers.Testimonials, markers.Pricing, markers.Faq])
-  })
-
-  it("landing layout wraps children between navigation and footer", () => {
-    const el = LandingLayout({ children: "page-body" }) as unknown as El
-    const kids = childrenOf(el)
-    expect(kids[0].type).toBe(markers.Navigation)
-    expect(kids[1].type).toBe("main")
-    expect(kids[1].props.children).toBe("page-body")
-    expect(kids[2].type).toBe(markers.Footer)
-  })
-})
 
 describe("auth pages", () => {
   it("signup page mounts SignupForm with metadata", () => {

@@ -22,21 +22,10 @@ beforeEach(() => {
 
 describe("proxy", () => {
   it("declares the expected matcher routes", () => {
-    expect(config.matcher).toEqual([
-      "/",
-      "/login",
-      "/signup",
-      "/about",
-      "/contact",
-      "/privacy",
-      "/support",
-      "/terms",
-      "/chat",
-      "/settings",
-    ])
+    expect(config.matcher).toEqual(["/", "/login", "/signup", "/chat", "/settings"])
   })
 
-  it.each(["/", "/login", "/signup", "/about", "/contact", "/privacy", "/support", "/terms"])(
+  it.each(["/", "/login", "/signup"])(
     "redirects authenticated users from public page %s to /chat",
     async (path) => {
       mocks.getToken.mockResolvedValue({ sub: "u1" })
@@ -65,7 +54,7 @@ describe("proxy", () => {
     expect(res.headers.get("location")).toBe(`http://localhost/login?callbackUrl=${encodeURIComponent(path)}`)
   })
 
-  it.each(["/", "/login", "/about", "/unknown-page"])("lets guests through %s", async (path) => {
+  it.each(["/", "/login", "/unknown-page"])("lets guests through %s", async (path) => {
     mocks.getToken.mockResolvedValue(null)
     const res = await proxy(request(path))
     expect(res.headers.get("location")).toBeNull()
