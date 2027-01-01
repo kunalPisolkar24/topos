@@ -195,6 +195,7 @@ schema:
         skip_final_snapshot: {type: bool}
         proxy_enabled: {type: bool}
     bedrock_model:
+      planes: [floci, aws]
       tf_module: bedrock
       tf_var: bedrock_models
       attributes:
@@ -258,6 +259,21 @@ layers:
               deletion_protection: false
               skip_final_snapshot: true
               proxy_enabled: false
+          - type: aurora_cluster
+            name: ${project}-dev-ai
+            attributes:
+              engine: aurora-postgresql
+              engine_version: "16.4"
+              database_name: ai_db
+              port: 5432
+              min_acu: 0.5
+              max_acu: 1
+              num_read_replicas: 0
+              storage_encrypted: true
+              backup_retention_days: 7
+              deletion_protection: false
+              skip_final_snapshot: true
+              proxy_enabled: false
         provides: [db_connection_urls]
         compose: iac/infra/docker/postgres/compose.yml
 
@@ -303,6 +319,11 @@ layers:
             name: ${project}-dev-kafka
         provides: [msk_bootstrap_brokers_sasl_iam]
         compose: iac/infra/docker/redpanda/compose.yml
+
+      - id: qdrant
+        label: Qdrant
+        stack: infra
+        compose: iac/infra/docker/qdrant/compose.yml
 
       - id: bedrock
         label: Bedrock
@@ -357,6 +378,15 @@ layers:
         driver: terraform
         seeder_policy: [service_secrets]
         values: services/workers/infra/environments/.env
+        terraform: iac/config/terraform
+        tags: [service]
+
+      - name: ai
+        slug: ai
+        seeder_role: ${project}-ai-seeder
+        driver: terraform
+        seeder_policy: [service_secrets]
+        values: services/ai/infra/environments/.env
         terraform: iac/config/terraform
         tags: [service]
     components:
@@ -543,6 +573,75 @@ layers:
           - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
           - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
 
+      - id: ai-secrets
+        label: AI secrets
+        stack: ai
+        resources:
+          - type: secrets_blob
+            name: ${project}/ai/secrets
+            attributes:
+              optional_keys: [NEW_RELIC_LICENSE_KEY, QDRANT_API_KEY, LANGSMITH_API_KEY]
+              keys: [API_KEY, DATABASE_URL, NEW_RELIC_LICENSE_KEY, QDRANT_API_KEY, LANGSMITH_API_KEY]
+          - type: ssm_parameters
+            name: /${project}/ai/
+            attributes:
+              optional_keys: [OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION, OTEL_TRACE_SAMPLE_RATIO, LANGSMITH_ENDPOINT, LANGSMITH_PROJECT, LANGSMITH_SAMPLE_RATE]
+              keys:
+                - PORT
+                - LOG_LEVEL
+                - BEDROCK_MODEL_ID
+                - BEDROCK_TIMEOUT_SECONDS
+                - EMBEDDING_MODE
+                - EMBEDDING_MODEL
+                - EMBEDDING_SPARSE_MODEL
+                - EMBEDDING_CACHE_DIR
+                - EMBEDDING_MAX_CHARS
+                - QDRANT_URL
+                - QDRANT_COLLECTION
+                - QDRANT_VECTOR_SIZE
+                - QDRANT_TIMEOUT_SECONDS
+                - RELATED_LIMIT
+                - CHAT_CHUNK_CHARS
+                - CHAT_CHUNK_MAX_PER_POST
+                - CHAT_DENSE_SCORE_THRESHOLD
+                - RERANK_MODEL
+                - CHAT_RERANK_ENABLED
+                - CHAT_TOP_K_DEFAULT
+                - CHAT_MAX_HISTORY_TURNS
+                - CHAT_MAX_HISTORY_CHARS
+                - CHAT_MAX_CONTEXT_CHARS
+                - CHAT_JUDGE_ENABLED
+                - PROFILE_VIEW_WEIGHT
+                - PROFILE_LIKE_WEIGHT
+                - PROFILE_SAVE_WEIGHT
+                - PROFILE_TAG_WEIGHT_CAP
+                - PROFILE_MAX_TAGS
+                - PROFILE_SEEN_CAP
+                - FEED_RECENCY_DAYS
+                - FEED_FRESH_RECENCY_DAYS
+                - FEED_WINDOW
+                - FEED_EXPLORER_INTERVAL
+                - DB_MAX_CONNS
+                - DB_MIN_IDLE_CONNS
+                - DB_MAX_IDLE_SECONDS
+                - DB_MAX_LIFETIME_SECONDS
+                - DB_CONNECT_TIMEOUT_SECONDS
+                - POST_INDEX_CLAIM_LEASE_SECONDS
+                - INTERACTION_CLAIM_LEASE_SECONDS
+                - OTEL_EXPORTER_OTLP_ENDPOINT
+                - OTEL_SERVICE_NAME
+                - OTEL_SERVICE_VERSION
+                - OTEL_TRACE_SAMPLE_RATIO
+                - LANGSMITH_ENDPOINT
+                - LANGSMITH_PROJECT
+                - LANGSMITH_SAMPLE_RATE
+        rules:
+          - {kind: min_length, key: API_KEY, value: 16}
+          - {kind: min_length, key: DATABASE_URL, value: 16}
+          - {kind: required_with, trigger: OTEL_EXPORTER_OTLP_ENDPOINT, key: NEW_RELIC_LICENSE_KEY, min_length: 16}
+          - {kind: required_with, trigger: LANGSMITH_ENDPOINT, key: LANGSMITH_API_KEY, min_length: 1}
+          - {kind: url, key: OTEL_EXPORTER_OTLP_ENDPOINT, schemes: [http, https]}
+
   - name: deployment
     planes: [dev]
     components:
@@ -575,3 +674,11 @@ layers:
         compose: services/workers/infra/compose/compose.yml
         consumes:
           - {key: KAFKA_BROKERS, stack: infra, output: msk_bootstrap_brokers_sasl_iam, item: "${project}-dev-kafka", optional: true}
+
+      - id: ai
+        label: AI
+        stack: ai
+        compose: services/ai/infra/compose/compose.yml
+        depends_on: [qdrant, bedrock]
+        consumes:
+          - {key: DATABASE_URL, stack: infra, output: db_connection_urls, item: "${project}-dev-ai", optional: true}
