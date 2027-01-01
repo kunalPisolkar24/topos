@@ -1,0 +1,3 @@
+export const LOAD_OLDER_SENTINEL_ROOT_MARGIN = "240px"
+
+export const COLLAPSE_THRESHOLD = 600

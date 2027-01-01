@@ -1,0 +1,1 @@
+export const SESSION_CHECK_INTERVAL_SECONDS = 60 * 60
