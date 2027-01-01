@@ -19,9 +19,6 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_ENV_TYPE: "dev",
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "test-turnstile-site-key",
-      NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "",
-      NEXT_PUBLIC_PADDLE_MONTHLY_PRICE_ID: "",
-      NEXT_PUBLIC_PADDLE_YEARLY_PRICE_ID: "",
       TURNSTILE_SECRET_KEY: "test-turnstile-secret-key",
       OTEL_EXPORTER_OTLP_ENDPOINT: "",
       NEW_RELIC_LICENSE_KEY: "",

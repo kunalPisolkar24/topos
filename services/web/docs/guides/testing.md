@@ -41,7 +41,7 @@ Tests are colocated in `__tests__/` beside the code they cover (include pattern:
 
 ## Test environment
 
-`vitest.config.mts` pins the env so suites need no `.env` and emit no telemetry: `NEXT_PUBLIC_ENV_TYPE=dev`, dummy Turnstile keys, empty Paddle values, `OTEL_EXPORTER_OTLP_ENDPOINT=""`, `NEW_RELIC_LICENSE_KEY=""`. `vitest.setup.ts` installs the jest-dom matchers. Downstream services are faked at the client seam (`lib/users/client`, `lib/connect`) — no live users/document-parser needed for a green run.
+`vitest.config.mts` pins the env so suites need no `.env` and emit no telemetry: `NEXT_PUBLIC_ENV_TYPE=dev`, dummy Turnstile keys, `OTEL_EXPORTER_OTLP_ENDPOINT=""`, `NEW_RELIC_LICENSE_KEY=""`. `vitest.setup.ts` installs the jest-dom matchers. Downstream services are faked at the client seam (`lib/users/client`, `lib/connect`) — no live users/document-parser needed for a green run.
 
 ## Coverage
 

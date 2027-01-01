@@ -7,10 +7,8 @@ import { POST as logoutAllRoute } from "@/app/api/session/logout-all/route"
 import { POST as logoutRoute } from "@/app/api/session/logout/route"
 import { POST as revokeRoute } from "@/app/api/sessions/revoke/route"
 import { GET as listSessionsRoute } from "@/app/api/sessions/route"
-import { GET as usageRoute } from "@/app/api/usage/route"
 import {
   getMe,
-  getUsage,
   listLinkedAccounts,
   listSessions,
   logout,
@@ -35,7 +33,6 @@ vi.mock("@/lib/users/client", () => ({
   revokeSession: vi.fn(),
   logout: vi.fn(),
   logoutAll: vi.fn(),
-  getUsage: vi.fn(),
 }))
 
 vi.mock("@/lib/observability/logger", () => ({
@@ -51,7 +48,7 @@ const user = {
 }
 
 beforeEach(() => {
-  for (const fn of [getMe, updateProfile, listLinkedAccounts, listSessions, revokeSession, logout, logoutAll, getUsage]) {
+  for (const fn of [getMe, updateProfile, listLinkedAccounts, listSessions, revokeSession, logout, logoutAll]) {
     vi.mocked(fn).mockReset()
   }
   mocks.getToken.mockResolvedValue({ sessionId: "sess-1" })
@@ -113,12 +110,6 @@ describe("simple authed GET/POST routes", () => {
     vi.mocked(listSessions).mockResolvedValue({ sessions: [{ id: "s1" }] } as never)
     const res = await listSessionsRoute(makeRequest("http://localhost/api/sessions"))
     await expect(res.json()).resolves.toEqual({ sessions: [{ id: "s1" }] })
-  })
-
-  it("GET /api/usage", async () => {
-    vi.mocked(getUsage).mockResolvedValue({ dailyCount: 1 } as never)
-    const res = await usageRoute(makeRequest("http://localhost/api/usage"))
-    await expect(res.json()).resolves.toEqual({ usage: { dailyCount: 1 } })
   })
 
   it("POST /api/session/logout and logout-all", async () => {

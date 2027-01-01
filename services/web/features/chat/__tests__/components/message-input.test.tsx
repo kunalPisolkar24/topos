@@ -5,17 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createTestQueryClient, deferred, queryClientWrapper } from "@/__tests__/support/test-utils"
 
 const mocks = vi.hoisted(() => ({
-  premium: false,
   extract: vi.fn(),
-}))
-
-vi.mock("@/features/settings/hooks/use-usage", () => ({
-  useUsage: () => ({
-    usage: { premium: mocks.premium },
-    isPending: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
 }))
 
 vi.mock("@/features/chat/services/analysis/extract-document", () => ({
@@ -40,7 +30,6 @@ function renderInput(props: React.ComponentProps<typeof MessageInput> = {}) {
 const longText = "a".repeat(MIN_TEXT_LENGTH)
 
 beforeEach(() => {
-  mocks.premium = false
   mocks.extract.mockReset()
 })
 
@@ -139,22 +128,7 @@ describe("MessageInput with real hook", () => {
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
   })
 
-  it("premium gating: Flare toggle only for premium usage and submits flare model when selected", async () => {
-    mocks.premium = true
-    const onSubmit = vi.fn()
-    renderInput({ onSubmit })
-    const toggle = screen.getByRole("button", { name: "Flare" })
-    expect(toggle).toHaveAttribute("aria-pressed", "false")
-    await userEvent.click(toggle)
-    expect(toggle).toHaveAttribute("aria-pressed", "true")
-    const textarea = screen.getByLabelText("Text to analyze")
-    fireEvent.change(textarea, { target: { value: longText } })
-    await userEvent.click(screen.getByRole("button", { name: "Send message" }))
-    expect(onSubmit).toHaveBeenCalledWith({ text: longText, model: "flare" })
-  })
-
-  it("non-premium usage hides the Flare toggle entirely", () => {
-    mocks.premium = false
+  it("the Flare toggle is hidden entirely", () => {
     renderInput()
     expect(screen.queryByRole("button", { name: "Flare" })).toBeNull()
   })

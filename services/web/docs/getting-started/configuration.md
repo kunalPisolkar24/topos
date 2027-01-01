@@ -9,7 +9,7 @@ Resolved once at module import from process env (`.env` locally, deployed env va
 | `env` (`lib/config/env.ts`) | `parseServerEnv` over `process.env` | no — server only |
 | `publicEnv` (`lib/config/public-env.ts`) | `parsePublicEnv` over `NEXT_PUBLIC_*` | yes — client-safe values only |
 
-`NEXT_PUBLIC_ENV_TYPE` (`dev` | `prod`, default `dev`) is read by both and selects the Paddle environment (`sandbox` in dev, `production` in prod) and whether dev defaults apply server-side.
+`NEXT_PUBLIC_ENV_TYPE` (`dev` | `prod`, default `dev`) is read by both and controls whether dev defaults apply server-side.
 
 ## Server keys (`env`)
 
@@ -38,11 +38,8 @@ Dev defaults (`lib/config/constants.ts`: `devDefaults`) fill the auth/downstream
 | Key | Controls | Default | Bad value behavior |
 |-----|----------|---------|--------------------|
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile widget site key | — | **fails at import** when empty; placeholder values (`mock-…`, `dummy`) parse but report `isConfigured: false` |
-| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | Paddle.js client token | `""` (Paddle off) | blank allowed |
-| `NEXT_PUBLIC_PADDLE_MONTHLY_PRICE_ID` | monthly price id | `""` | blank allowed |
-| `NEXT_PUBLIC_PADDLE_YEARLY_PRICE_ID` | yearly price id | `""` | blank allowed |
 
-Paddle reads as configured only when token **and** both price ids are set. Never put a server secret behind a `NEXT_PUBLIC_*` name ([Secrets](../guides/secrets.md)).
+Never put a server secret behind a `NEXT_PUBLIC_*` name ([Secrets](../guides/secrets.md)).
 
 ## Deployment guards
 

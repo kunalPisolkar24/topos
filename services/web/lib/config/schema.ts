@@ -9,9 +9,6 @@ export const envTypeSchema = z.enum(["dev", "prod"]).default("dev")
 export const publicSchema = z.object({
   envType: envTypeSchema,
   siteKey: z.string().min(1),
-  paddleClientToken: z.string().default(""),
-  paddleMonthlyPriceId: z.string().default(""),
-  paddleYearlyPriceId: z.string().default(""),
 })
 
 export const logLevelSchema = z
@@ -60,9 +57,6 @@ export function parsePublicEnv(raw: RawPublicEnv): PublicConfig {
   return publicSchema.parse({
     envType,
     siteKey: raw.siteKey,
-    paddleClientToken: raw.paddleClientToken ?? "",
-    paddleMonthlyPriceId: raw.paddleMonthlyPriceId ?? "",
-    paddleYearlyPriceId: raw.paddleYearlyPriceId ?? "",
   })
 }
 

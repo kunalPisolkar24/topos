@@ -27,9 +27,6 @@ export type ServerInput = Omit<
 export type RawPublicEnv = {
   envType: string | undefined
   siteKey: string | undefined
-  paddleClientToken: string | undefined
-  paddleMonthlyPriceId: string | undefined
-  paddleYearlyPriceId: string | undefined
 }
 
 export type RawServerEnv = {

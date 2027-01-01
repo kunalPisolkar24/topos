@@ -5,7 +5,7 @@ import { SettingsView } from "@/features/settings/components/layout/settings-vie
 
 export const metadata: Metadata = {
   title: "Settings | Topos",
-  description: "Manage your Topos profile, account, and billing",
+  description: "Manage your Topos profile and account",
 }
 
 export default function SettingsPage() {

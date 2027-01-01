@@ -28,18 +28,11 @@ Pages and BFF routes. Everything downstream of the BFF is one labelled call — 
 | `/api/linked-accounts` | GET | `withAuth` | users: linked OAuth accounts |
 | `/api/linked-accounts/link?provider=` | GET | existing session (else `/login` redirect) | sets link-intent cookie → NextAuth OAuth start |
 
-### Profile, usage, billing
+### Profile
 
 | Route | Method | Auth | Upstream |
 |-------|--------|------|----------|
 | `/api/me` | GET, PATCH | `withAuth` | users profile |
-| `/api/usage` | GET | `withAuth` | users usage counts |
-| `/api/subscription` | GET | `withAuth` | users subscription view |
-| `/api/subscription/manage` | POST | `withAuth` | users: cancel / pause / resume / clear scheduled change |
-| `/api/subscription/address` | PATCH | `withAuth` | users: billing address |
-| `/api/payment-methods` | GET, POST | `withAuth` | users payment methods |
-| `/api/transactions` | GET | `withAuth` | users transactions |
-| `/api/transactions/[transactionId]/invoice` | GET | `withAuth` | users: invoice URL |
 
 ### Chat
 

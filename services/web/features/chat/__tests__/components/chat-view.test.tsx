@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createTestQueryClient, queryClientWrapper } from "@/__tests__/support/test-utils"
 
 const h = vi.hoisted(() => ({
-  premium: false,
   session: {
     messages: [] as unknown[],
     isPending: false,
@@ -23,15 +22,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/features/chat/hooks/conversation/use-chat-session", () => ({
   useChatSession: () => h.session,
-}))
-
-vi.mock("@/features/settings/hooks/use-usage", () => ({
-  useUsage: () => ({
-    usage: { premium: h.premium },
-    isPending: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
 }))
 
 vi.mock("@/features/chat/services/analysis/extract-document", () => ({
@@ -121,7 +111,6 @@ function setSession(over: Partial<UseChatSessionReturn>) {
 }
 
 beforeEach(() => {
-  h.premium = false
   setSession({})
 })
 

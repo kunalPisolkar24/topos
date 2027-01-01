@@ -1,1 +1,1 @@
-export type SettingsSectionId = "profile" | "account" | "billing"
+export type SettingsSectionId = "profile" | "account"

@@ -133,28 +133,19 @@ describe("assertDeploymentGuards", () => {
 })
 
 describe("parsePublicEnv", () => {
-  it("defaults paddle fields and requires a site key", () => {
+  it("defaults the env type and requires a site key", () => {
     const config = parsePublicEnv({
       envType: undefined,
       siteKey: "site-key",
-      paddleClientToken: undefined,
-      paddleMonthlyPriceId: undefined,
-      paddleYearlyPriceId: undefined,
     })
     expect(config).toEqual({
       envType: "dev",
       siteKey: "site-key",
-      paddleClientToken: "",
-      paddleMonthlyPriceId: "",
-      paddleYearlyPriceId: "",
     })
     const raw = (overrides: Record<string, unknown>) =>
       ({
         envType: undefined,
         siteKey: "k",
-        paddleClientToken: undefined,
-        paddleMonthlyPriceId: undefined,
-        paddleYearlyPriceId: undefined,
         ...overrides,
       }) as never
     expect(() => parsePublicEnv(raw({ siteKey: undefined }))).toThrow()
@@ -165,12 +156,9 @@ describe("parsePublicEnv", () => {
     const config = parsePublicEnv({
       envType: "prod",
       siteKey: "k",
-      paddleClientToken: "tok",
-      paddleMonthlyPriceId: "m",
-      paddleYearlyPriceId: "y",
     })
     expect(config.envType).toBe("prod")
-    expect(config.paddleClientToken).toBe("tok")
+    expect(config.siteKey).toBe("k")
   })
 })
 
@@ -186,11 +174,9 @@ describe("env modules under the test environment", () => {
     expect(env.observability.endpoint).toBeUndefined()
   })
 
-  it("publicEnv reflects unconfigured paddle and a real turnstile key", () => {
+  it("publicEnv reflects a real turnstile key", () => {
     expect(publicEnv.envType).toBe("dev")
     expect(publicEnv.turnstile.isConfigured).toBe(true)
     expect(publicEnv.turnstile.siteKey).toBe("test-turnstile-site-key")
-    expect(publicEnv.paddle.isConfigured).toBe(false)
-    expect(publicEnv.paddle.environment).toBe("sandbox")
   })
 })

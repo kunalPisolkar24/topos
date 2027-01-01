@@ -12,7 +12,6 @@ Two classes: **server secrets** (never leave the server) and **public values** (
 | `USERS_SERVICE_API_KEY` · `DOCUMENT_PARSER_API_KEY` | server secret | `.env` (dev defaults) | deployed env |
 | `NEW_RELIC_LICENSE_KEY` | server secret | `.env` / unset | deployed env, only when OTLP is on |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | public | `.env` | deployed env — safe to expose |
-| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` · `*_PRICE_ID` | public | `.env` / blank | deployed env — safe to expose |
 
 `NEXT_PUBLIC_*` is a publishing decision, not a naming convenience: anything under that prefix is inlined into the client bundle. Server secrets keep their bare names and are read only via `env` (`lib/config/env.ts`); client code reads only `publicEnv`.
 

@@ -11,15 +11,10 @@ import { createTestQueryClient, queryClientWrapper } from "@/__tests__/support/t
 
 const mocks = vi.hoisted(() => ({
   extractDocument: vi.fn(),
-  premium: false,
 }))
 
 vi.mock("@/features/chat/services/analysis/extract-document", () => ({
   extractDocument: mocks.extractDocument,
-}))
-
-vi.mock("@/features/settings/hooks/use-usage", () => ({
-  useUsage: () => ({ usage: mocks.premium ? { premium: true } : null }),
 }))
 
 const wrapper = () => queryClientWrapper(createTestQueryClient())
@@ -27,27 +22,15 @@ const longText = "a".repeat(MIN_TEXT_LENGTH)
 
 beforeEach(() => {
   mocks.extractDocument.mockReset()
-  mocks.premium = false
 })
 
 describe("useModelSelection", () => {
-  it("flare requires premium usage; toggling alone stays on spark", () => {
+  it("toggling alone stays on spark", () => {
     const { result } = renderHook(() => useModelSelection())
     expect(result.current.canUseFlare).toBe(false)
     expect(result.current.model).toBe("spark")
     act(() => result.current.toggleFlare())
     expect(result.current.isFlareSelected).toBe(true)
-    expect(result.current.model).toBe("spark")
-  })
-
-  it("selects flare when premium and toggled", () => {
-    mocks.premium = true
-    const { result } = renderHook(() => useModelSelection())
-    expect(result.current.canUseFlare).toBe(true)
-    expect(result.current.model).toBe("spark")
-    act(() => result.current.toggleFlare())
-    expect(result.current.model).toBe("flare")
-    act(() => result.current.toggleFlare())
     expect(result.current.model).toBe("spark")
   })
 })
@@ -121,8 +104,7 @@ describe("useDocumentExtraction", () => {
 })
 
 describe("useMessageInput", () => {
-  function setup(premium = false, isAnalyzing = false) {
-    mocks.premium = premium
+  function setup(isAnalyzing = false) {
     const onSubmit = vi.fn()
     const rendered = renderHook(() => useMessageInput({ onSubmit, isAnalyzing }), { wrapper: wrapper() })
     return { onSubmit, ...rendered }
@@ -151,7 +133,7 @@ describe("useMessageInput", () => {
   })
 
   it("cannot submit while analyzing even with enough text", () => {
-    const { result, onSubmit } = setup(false, true)
+    const { result, onSubmit } = setup(true)
     act(() => result.current.handleChange(changeEvent(longText)))
     expect(result.current.canSubmit).toBe(false)
     act(() => result.current.handleSubmit())
@@ -222,13 +204,13 @@ describe("useMessageInput", () => {
     expect(result.current.extractionError).toBeNull()
   })
 
-  it("toggling flare flows into the submitted model for premium users", () => {
-    const { result, onSubmit } = setup(true)
+  it("toggling flare still submits the spark model", () => {
+    const { result, onSubmit } = setup()
     act(() => result.current.handleChange(changeEvent(longText)))
     act(() => result.current.toggleFlare())
-    expect(result.current.canUseFlare).toBe(true)
+    expect(result.current.canUseFlare).toBe(false)
     expect(result.current.isFlareSelected).toBe(true)
     act(() => result.current.handleSubmit())
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ model: "flare" }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ model: "spark" }))
   })
 })

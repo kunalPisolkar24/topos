@@ -23,13 +23,6 @@ vi.mock("@/features/settings/components/account/account-section", async () => {
     AccountSection: () => React.createElement("div", { "data-testid": "section-account" }, "account"),
   }
 })
-vi.mock("@/features/settings/components/billing/billing-section", async () => {
-  const React = await import("react")
-  return {
-    BillingSection: () => React.createElement("div", { "data-testid": "section-billing" }, "billing"),
-  }
-})
-
 import { SettingsView } from "@/features/settings/components/layout/settings-view"
 
 beforeEach(() => {
@@ -47,20 +40,17 @@ describe("SettingsView", () => {
     expect(profileButtons[0]).toHaveAttribute("aria-current", "page")
   })
 
-  it("renders account and billing sections for their tabs", () => {
+  it("renders the account section for its tab", () => {
     h.activeSection = "account"
-    const { rerender } = render(<SettingsView />)
+    render(<SettingsView />)
     expect(screen.getByTestId("section-account")).toBeInTheDocument()
-    h.activeSection = "billing"
-    rerender(<SettingsView />)
-    expect(screen.getByTestId("section-billing")).toBeInTheDocument()
     expect(screen.queryByTestId("section-profile")).toBeNull()
   })
 
   it("nav clicks call onSectionChange with the section id", async () => {
     render(<SettingsView />)
-    const billingButtons = screen.getAllByRole("button", { name: /Billing/ })
-    await userEvent.click(billingButtons[0])
-    expect(h.onSectionChange).toHaveBeenCalledWith("billing")
+    const accountButtons = screen.getAllByRole("button", { name: /Account/ })
+    await userEvent.click(accountButtons[0])
+    expect(h.onSectionChange).toHaveBeenCalledWith("account")
   })
 })

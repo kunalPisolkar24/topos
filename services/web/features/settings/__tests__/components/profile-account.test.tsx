@@ -416,8 +416,8 @@ describe("layout pieces", () => {
     const onChange = vi.fn()
     const { rerender } = render(<SettingsNav active="profile" onChange={onChange} />)
     expect(screen.getByRole("button", { name: /Profile/ })).toHaveAttribute("aria-current", "page")
-    await userEvent.click(screen.getByRole("button", { name: /Billing/ }))
-    expect(onChange).toHaveBeenCalledWith("billing")
+    await userEvent.click(screen.getByRole("button", { name: /Account/ }))
+    expect(onChange).toHaveBeenCalledWith("account")
     rerender(
       <SettingsNav active="account" onChange={onChange} orientation="horizontal" className="m-8" />,
     )

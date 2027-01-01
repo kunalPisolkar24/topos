@@ -1,7 +1,6 @@
 "use client"
 
 import { AccountSection } from "@/features/settings/components/account/account-section"
-import { BillingSection } from "@/features/settings/components/billing/billing-section"
 import { SettingsNav } from "@/features/settings/components/layout/settings-nav"
 import { ProfileSection } from "@/features/settings/components/profile/profile-section"
 import { useSettingsView } from "@/features/settings/hooks/layout/use-settings-view"
@@ -30,7 +29,6 @@ export function SettingsView() {
         <div className="min-w-0 flex-1">
           {activeSection === "profile" ? <ProfileSection /> : null}
           {activeSection === "account" ? <AccountSection /> : null}
-          {activeSection === "billing" ? <BillingSection /> : null}
         </div>
       </div>
     </div>

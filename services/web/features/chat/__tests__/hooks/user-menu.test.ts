@@ -10,7 +10,6 @@ import { createTestQueryClient, jsonResponse, queryClientWrapper } from "@/__tes
 const mocks = vi.hoisted(() => ({
   session: { data: null as null | { user: { name?: string; email?: string; image?: string } }, status: "unauthenticated" as string },
   signOut: vi.fn(async () => undefined),
-  usage: null as null | { premium: boolean },
   push: vi.fn(),
   setTheme: vi.fn(),
   theme: { resolvedTheme: undefined as string | undefined },
@@ -20,10 +19,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next-auth/react", () => ({
   useSession: () => mocks.session,
   signOut: mocks.signOut,
-}))
-
-vi.mock("@/features/settings/hooks/use-usage", () => ({
-  useUsage: () => ({ usage: mocks.usage, isPending: false, error: null, refetch: vi.fn(), isRefetching: false }),
 }))
 
 vi.mock("next-themes", () => ({
@@ -42,7 +37,6 @@ const fetchMock = vi.fn()
 beforeEach(() => {
   mocks.session = { data: null, status: "unauthenticated" }
   mocks.signOut.mockClear()
-  mocks.usage = null
   mocks.push.mockClear()
   mocks.setTheme.mockClear()
   mocks.theme.resolvedTheme = undefined
@@ -135,7 +129,6 @@ describe("useUserMenu facade", () => {
       data: { user: { name: "Ada", email: "ada@example.com" } },
       status: "authenticated",
     }
-    mocks.usage = { premium: false }
     mocks.theme.resolvedTheme = "dark"
     mocks.isMobile = true
     const onNavigate = vi.fn()

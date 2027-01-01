@@ -5,12 +5,9 @@ import type {
   ListLinkedAccountsResponse,
   OAuthSignInInput,
   SessionSummary,
-  Usage,
-  UsageResponse,
   UsersServiceUser,
 } from "../types"
 import { oauthBody } from "../utils/oauth-body"
-import { toCount } from "../utils/to-count"
 import { toLinkedAccounts } from "../utils/to-linked-accounts"
 import { call } from "./transport"
 
@@ -39,20 +36,6 @@ export function getMe(sessionId: string): Promise<UsersServiceUser> {
   return call<UsersServiceUser>(`${USER_PROCEDURES}/GetMe`, {}, {
     "X-Session-Id": sessionId,
   })
-}
-
-export async function getUsage(sessionId: string): Promise<Usage> {
-  const usage = await call<UsageResponse>(`${USER_PROCEDURES}/GetUsage`, {}, {
-    "X-Session-Id": sessionId,
-  })
-
-  return {
-    dailyCount: toCount(usage.dailyCount),
-    totalCount: toCount(usage.totalCount),
-    remaining: toCount(usage.remaining),
-    dailyLimit: toCount(usage.dailyLimit),
-    premium: usage.premium ?? false,
-  }
 }
 
 export function updateProfile(

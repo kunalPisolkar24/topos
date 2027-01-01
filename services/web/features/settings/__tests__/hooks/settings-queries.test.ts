@@ -8,7 +8,6 @@ import { useLogout } from "@/features/settings/hooks/use-logout"
 import { useMe } from "@/features/settings/hooks/use-me"
 import { useProfileSection } from "@/features/settings/hooks/profile/use-profile-section"
 import { useUpdateProfile } from "@/features/settings/hooks/profile/use-update-profile"
-import { useUsage } from "@/features/settings/hooks/use-usage"
 import { AuthedFetchError, fetchAuthedJson } from "@/features/settings/services/query-fetcher"
 import { createTestQueryClient, deferred, jsonResponse, queryClientWrapper } from "@/__tests__/support/test-utils"
 
@@ -92,26 +91,6 @@ describe("useMe", () => {
       await result.current.refetch()
     })
     await waitFor(() => expect(result.current.data).toEqual(profile))
-  })
-})
-
-describe("useUsage", () => {
-  it("exposes usage, errors, and a void refetch", async () => {
-    mocks.fetchAuthedJson.mockResolvedValue({ usage: { dailyCount: 2, premium: true } })
-    const { result } = render(() => useUsage())
-    await waitFor(() => expect(result.current.usage).toMatchObject({ dailyCount: 2 }))
-    expect(result.current.isRefetching).toBe(false)
-
-    mocks.fetchAuthedJson.mockResolvedValue({ usage: { dailyCount: 5, premium: true } })
-    act(() => result.current.refetch())
-    await waitFor(() => expect(mocks.fetchAuthedJson).toHaveBeenCalledTimes(2))
-  })
-
-  it("surfaces errors with null usage", async () => {
-    mocks.fetchAuthedJson.mockRejectedValue(new Error("down"))
-    const { result } = render(() => useUsage())
-    await waitFor(() => expect(result.current.error).not.toBeNull())
-    expect(result.current.usage).toBeNull()
   })
 })
 
