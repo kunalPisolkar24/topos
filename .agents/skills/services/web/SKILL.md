@@ -1,6 +1,6 @@
 ---
 name: web
-description: DetectAI's web — Next.js frontend, BFF, auth, UI (services/web). Use when working anywhere in that tree — features, components, hooks, services, types/constants placement, or app routes. Reference implementations: features/upgrade (service composition), features/chat (component facades).
+description: Topos web — Next.js frontend, BFF, auth, UI (services/web). Use when working anywhere in that tree — features, components, hooks, services, types/constants placement, or app routes. Reference implementations: features/upgrade (service composition), features/chat (component facades).
 ---
 
 # Web
