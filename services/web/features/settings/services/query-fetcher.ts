@@ -14,7 +14,7 @@ export class AuthedFetchError extends Error {
 async function signOutExpiredSession(queryClient: QueryClient): Promise<never> {
   queryClient.removeQueries()
   await signOut({ callbackUrl: "/login" })
-  throw new AuthedFetchError("Unable to load data")
+  throw new AuthedFetchError("Unable to load data", "unauthenticated")
 }
 
 export async function fetchAuthedJson<T>(

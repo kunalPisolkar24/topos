@@ -12,3 +12,7 @@ export const revokeSessionMutation =
 
 export const linkedAccountsQuery =
   "query LinkedAccounts { linkedAccounts { provider providerEmail connectedAt } }"
+
+export const logoutMutation = "mutation Logout { logout }"
+
+export const logoutAllMutation = "mutation LogoutAll { logoutAll }"

@@ -119,7 +119,9 @@ describe("useLogoutAction", () => {
     expect(result.current.logoutPending).toBe(false)
     act(() => result.current.signOut())
     await waitFor(() => expect(mocks.signOut).toHaveBeenCalledWith({ callbackUrl: "/login" }))
-    expect(fetchMock).toHaveBeenCalledWith("/api/session/logout", { method: "POST" })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe("/api/graphql")
+    expect(JSON.parse(init.body as string).query).toContain("mutation Logout")
   })
 })
 

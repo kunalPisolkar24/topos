@@ -9,4 +9,4 @@ export {
   saveAnalysisMessage,
   saveUserMessage,
 } from "./chats"
-export { getMe, linkOAuthAccount, logout, logoutAll } from "./user"
+export { getMe, linkOAuthAccount } from "./user"

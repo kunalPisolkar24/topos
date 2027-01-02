@@ -9,7 +9,7 @@ import { useMe } from "@/features/settings/hooks/use-me"
 import { useProfileSection } from "@/features/settings/hooks/profile/use-profile-section"
 import { useUpdateProfile } from "@/features/settings/hooks/profile/use-update-profile"
 import { AuthedFetchError, gqlFetch } from "@/features/settings/services/query-fetcher"
-import { createTestQueryClient, deferred, jsonResponse, queryClientWrapper } from "@/__tests__/support/test-utils"
+import { createTestQueryClient, deferred, queryClientWrapper } from "@/__tests__/support/test-utils"
 
 const mocks = vi.hoisted(() => ({
   gqlFetch: vi.fn(),
@@ -108,33 +108,41 @@ describe("useMe", () => {
 
 describe("useLogout", () => {
   it("revokes, clears the cache and signs out locally on success", async () => {
-    const gate = deferred<Response>()
-    fetchMock.mockReturnValue(gate.promise)
+    const gate = deferred<unknown>()
+    mocks.gqlFetch.mockReturnValue(gate.promise)
     const client = createTestQueryClient()
     const removeSpy = vi.spyOn(client, "removeQueries")
     const { result } = render(() => useLogout(), client)
 
     act(() => result.current.logout())
     await waitFor(() => expect(result.current.isPending).toBe(true))
-    await act(async () => gate.resolve(jsonResponse({})))
+    await act(async () => gate.resolve(true))
     await waitFor(() => expect(result.current.isPending).toBe(false))
-    expect(fetchMock).toHaveBeenCalledWith("/api/session/logout", { method: "POST" })
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("mutation Logout"),
+      {},
+      client,
+    )
     expect(removeSpy).toHaveBeenCalled()
     expect(mocks.signIn).toHaveBeenCalledWith({ callbackUrl: "/login" })
     expect(result.current.errorMessage).toBeNull()
   })
 
   it("still signs out locally when revocation fails, surfacing the logout error", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}, { status: 500 }))
+    mocks.gqlFetch.mockRejectedValue(new AuthedFetchError("Unable to load data", "internal"))
     const { result } = render(() => useLogout())
     act(() => result.current.logoutAll())
     await waitFor(() => expect(result.current.errorMessage).toBe("Unable to sign out. Please try again."))
-    expect(fetchMock).toHaveBeenCalledWith("/api/session/logout-all", { method: "POST" })
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("mutation LogoutAll"),
+      {},
+      expect.anything(),
+    )
     expect(mocks.signIn).toHaveBeenCalled()
   })
 
-  it("treats an already-gone 401 session as a clean local sign-out", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}, { status: 401 }))
+  it("treats an already-gone unauthenticated session as a clean local sign-out", async () => {
+    mocks.gqlFetch.mockRejectedValue(new AuthedFetchError("Unable to load data", "unauthenticated"))
     const { result } = render(() => useLogout())
     act(() => result.current.logout())
     await waitFor(() => expect(mocks.signIn).toHaveBeenCalled())
@@ -142,7 +150,7 @@ describe("useLogout", () => {
   })
 
   it("signs out locally even when the revoke fetch rejects", async () => {
-    fetchMock.mockRejectedValue(new TypeError("fetch failed"))
+    mocks.gqlFetch.mockRejectedValue(new TypeError("fetch failed"))
     const { result } = render(() => useLogout())
     act(() => result.current.logout())
     await waitFor(() => expect(result.current.errorMessage).toBe("fetch failed"))
@@ -257,12 +265,16 @@ describe("useAccountSection", () => {
   })
 
   it("has no link error without the param and wires sign-out-all", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}))
+    mocks.gqlFetch.mockResolvedValue(true)
     const { result } = render(() => useAccountSection())
     expect(result.current.linkError).toBeNull()
 
     act(() => result.current.onSignOutAll())
     await waitFor(() => expect(mocks.signIn).toHaveBeenCalled())
-    expect(fetchMock).toHaveBeenCalledWith("/api/session/logout-all", { method: "POST" })
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("mutation LogoutAll"),
+      {},
+      expect.anything(),
+    )
   })
 })

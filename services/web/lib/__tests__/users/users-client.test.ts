@@ -119,7 +119,7 @@ describe("users GraphQL and REST transport", () => {
     expect(user).toMatchObject({ id: "u1", username: "ada", image: "http://img" })
   })
 
-  it("link and logout procedures send session headers and map results", async () => {
+  it("link procedure sends session headers and maps results", async () => {
     fetchMock.mockResolvedValue(
       gqlOk({
         linkOAuthAccount: [
@@ -133,11 +133,6 @@ describe("users GraphQL and REST transport", () => {
     ).resolves.toEqual([{ provider: "github", providerEmail: "g@x", connectedAt: "t" }])
     expect(lastFetchCall().body.variables).toEqual({ provider: "GITHUB", accessToken: "t" })
     expect(lastFetchCall().init.headers).toMatchObject(sessionHeaders)
-
-    fetchMock.mockResolvedValue(gqlOk({ logout: true }))
-    await expect(usersClient.logout("sess-1")).resolves.toBeUndefined()
-    fetchMock.mockResolvedValue(gqlOk({ logoutAll: true }))
-    await expect(usersClient.logoutAll("sess-1")).resolves.toBeUndefined()
   })
 
   it("normalizes GraphQL and REST error codes into UsersServiceError", async () => {

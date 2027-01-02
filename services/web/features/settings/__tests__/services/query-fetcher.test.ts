@@ -37,7 +37,7 @@ describe("fetchAuthedJson", () => {
     await expect(fetchAuthedJson("/api/x", queryClient)).rejects.toMatchObject({
       name: "AuthedFetchError",
       message: "Unable to load data",
-      code: undefined,
+      code: "unauthenticated",
     })
     expect(removeSpy).toHaveBeenCalledWith()
     expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login" })

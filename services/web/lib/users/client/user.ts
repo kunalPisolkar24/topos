@@ -32,15 +32,3 @@ export async function getMe(sessionId: string): Promise<UsersServiceUser> {
   const wire = await restGet<UsersServiceUserWire>("/api/v1/me", sessionHeaders(sessionId))
   return toUsersServiceUser(wire)
 }
-
-export async function logout(sessionId: string): Promise<void> {
-  await gql<{ logout: boolean }>("mutation Logout { logout }", {}, sessionHeaders(sessionId))
-}
-
-export async function logoutAll(sessionId: string): Promise<void> {
-  await gql<{ logoutAll: boolean }>(
-    "mutation LogoutAll { logoutAll }",
-    {},
-    sessionHeaders(sessionId),
-  )
-}

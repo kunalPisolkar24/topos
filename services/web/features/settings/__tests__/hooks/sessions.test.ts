@@ -6,7 +6,7 @@ import { useSessionList } from "@/features/settings/hooks/sessions/use-session-l
 import { useSessionQuery } from "@/features/settings/hooks/sessions/use-session-query"
 import { useSessions } from "@/features/settings/hooks/sessions/use-sessions"
 import type { UserSession } from "@/features/settings/interfaces"
-import { createTestQueryClient, deferred, jsonResponse, queryClientWrapper } from "@/__tests__/support/test-utils"
+import { createTestQueryClient, deferred, queryClientWrapper } from "@/__tests__/support/test-utils"
 
 const mocks = vi.hoisted(() => ({
   gqlFetch: vi.fn(),
@@ -129,13 +129,17 @@ describe("useSessions facade", () => {
 describe("useSessionList facade", () => {
   it("adds sign-out-current on top of useSessions", async () => {
     mocks.gqlFetch.mockResolvedValue([rawSession])
-    fetchMock.mockResolvedValue(jsonResponse({}))
     const { result } = render(() => useSessionList())
     await waitFor(() => expect(result.current.sessions).toHaveLength(1))
     expect(result.current.logoutErrorMessage).toBeNull()
 
+    mocks.gqlFetch.mockResolvedValue(true)
     act(() => result.current.signOutCurrent())
     await waitFor(() => expect(mocks.signIn).toHaveBeenCalledWith({ callbackUrl: "/login" }))
-    expect(fetchMock).toHaveBeenCalledWith("/api/session/logout", { method: "POST" })
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("mutation Logout"),
+      {},
+      expect.anything(),
+    )
   })
 })
