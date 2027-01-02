@@ -1,79 +1,94 @@
-import { USER_PROCEDURES } from "../constants"
 import type { UpdateProfileInput } from "../interfaces"
 import type {
   LinkedAccount,
-  ListLinkedAccountsResponse,
+  LinkedAccountResponse,
   OAuthSignInInput,
   SessionSummary,
   UsersServiceUser,
+  UsersServiceUserWire,
 } from "../types"
 import { oauthBody } from "../utils/oauth-body"
 import { toLinkedAccounts } from "../utils/to-linked-accounts"
-import { call } from "./transport"
+import { toUsersServiceUser } from "../utils/to-user"
+import { gql, restGet } from "./graphql"
+
+const userFields = "id email username name firstName lastName avatarUrl emailVerified createdAt"
+const linkedAccountFields = "provider providerEmail connectedAt"
+const sessionFields =
+  "id createdAt lastSeenAt expiresAt ipAddress browser browserVersion os deviceType countryCode city current"
+
+function sessionHeaders(sessionId: string): Record<string, string> {
+  return { "X-Session-Id": sessionId }
+}
 
 export async function linkOAuthAccount(
   sessionId: string,
   input: OAuthSignInInput,
 ): Promise<LinkedAccount[]> {
-  const response = await call<ListLinkedAccountsResponse>(
-    `${USER_PROCEDURES}/LinkOAuthAccount`,
+  const data = await gql<{ linkOAuthAccount: LinkedAccountResponse[] }>(
+    `mutation LinkOAuthAccount($provider: OAuthProvider!, $idToken: String, $accessToken: String) { linkOAuthAccount(provider: $provider, idToken: $idToken, accessToken: $accessToken) { ${linkedAccountFields} } }`,
     oauthBody(input),
-    { "X-Session-Id": sessionId },
+    sessionHeaders(sessionId),
   )
-  return toLinkedAccounts(response)
+  return toLinkedAccounts(data.linkOAuthAccount)
 }
 
 export async function listLinkedAccounts(sessionId: string): Promise<LinkedAccount[]> {
-  const response = await call<ListLinkedAccountsResponse>(
-    `${USER_PROCEDURES}/ListLinkedAccounts`,
+  const data = await gql<{ linkedAccounts: LinkedAccountResponse[] }>(
+    `query LinkedAccounts { linkedAccounts { ${linkedAccountFields} } }`,
     {},
-    { "X-Session-Id": sessionId },
+    sessionHeaders(sessionId),
   )
-  return toLinkedAccounts(response)
+  return toLinkedAccounts(data.linkedAccounts)
 }
 
-export function getMe(sessionId: string): Promise<UsersServiceUser> {
-  return call<UsersServiceUser>(`${USER_PROCEDURES}/GetMe`, {}, {
-    "X-Session-Id": sessionId,
-  })
+export async function getMe(sessionId: string): Promise<UsersServiceUser> {
+  const wire = await restGet<UsersServiceUserWire>("/api/v1/me", sessionHeaders(sessionId))
+  return toUsersServiceUser(wire)
 }
 
-export function updateProfile(
+export async function updateProfile(
   sessionId: string,
   input: UpdateProfileInput,
 ): Promise<UsersServiceUser> {
-  return call<UsersServiceUser>(
-    `${USER_PROCEDURES}/UpdateProfile`,
-    { firstName: input.firstName, lastName: input.lastName },
-    { "X-Session-Id": sessionId },
+  const data = await gql<{ updateProfile: UsersServiceUserWire }>(
+    `mutation UpdateProfile($input: UpdateProfileInput!) { updateProfile(input: $input) { ${userFields} } }`,
+    { input: { firstName: input.firstName, lastName: input.lastName } },
+    sessionHeaders(sessionId),
   )
+  return toUsersServiceUser(data.updateProfile)
 }
 
-export function listSessions(
+export async function listSessions(
   sessionId: string,
 ): Promise<{ sessions: SessionSummary[] }> {
-  return call<{ sessions: SessionSummary[] }>(
-    `${USER_PROCEDURES}/ListSessions`,
+  const data = await gql<{ sessions: SessionSummary[] }>(
+    `query Sessions { sessions { ${sessionFields} } }`,
     {},
-    { "X-Session-Id": sessionId },
+    sessionHeaders(sessionId),
   )
+  return { sessions: data.sessions }
 }
 
-export function revokeSession(
+export async function revokeSession(
   sessionId: string,
   targetSessionId: string,
 ): Promise<void> {
-  return call<object>(
-    `${USER_PROCEDURES}/RevokeSession`,
+  await gql<{ revokeSession: boolean }>(
+    "mutation RevokeSession($sessionId: ID!) { revokeSession(sessionId: $sessionId) }",
     { sessionId: targetSessionId },
-    { "X-Session-Id": sessionId },
-  ).then(() => undefined)
+    sessionHeaders(sessionId),
+  )
 }
 
 export async function logout(sessionId: string): Promise<void> {
-  await call<object>(`${USER_PROCEDURES}/Logout`, {}, { "X-Session-Id": sessionId })
+  await gql<{ logout: boolean }>("mutation Logout { logout }", {}, sessionHeaders(sessionId))
 }
 
 export async function logoutAll(sessionId: string): Promise<void> {
-  await call<object>(`${USER_PROCEDURES}/LogoutAll`, {}, { "X-Session-Id": sessionId })
+  await gql<{ logoutAll: boolean }>(
+    "mutation LogoutAll { logoutAll }",
+    {},
+    sessionHeaders(sessionId),
+  )
 }

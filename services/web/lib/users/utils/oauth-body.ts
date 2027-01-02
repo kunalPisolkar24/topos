@@ -1,7 +1,7 @@
 import type { OAuthSignInInput } from "../types"
 
-export function oauthBody(input: OAuthSignInInput): object {
+export function oauthBody(input: OAuthSignInInput): Record<string, string> {
   return input.provider === "google"
-    ? { provider: "OAUTH_PROVIDER_GOOGLE", idToken: input.idToken }
-    : { provider: "OAUTH_PROVIDER_GITHUB", accessToken: input.accessToken }
+    ? { provider: "GOOGLE", idToken: input.idToken }
+    : { provider: "GITHUB", accessToken: input.accessToken }
 }

@@ -24,11 +24,11 @@ describe("clientHeaders", () => {
 describe("oauthBody", () => {
   it("maps provider enums and token fields", () => {
     expect(oauthBody({ provider: "google", idToken: "t" })).toEqual({
-      provider: "OAUTH_PROVIDER_GOOGLE",
+      provider: "GOOGLE",
       idToken: "t",
     })
     expect(oauthBody({ provider: "github", accessToken: "t" })).toEqual({
-      provider: "OAUTH_PROVIDER_GITHUB",
+      provider: "GITHUB",
       accessToken: "t",
     })
   })
@@ -48,27 +48,23 @@ describe("toChatSummary", () => {
 
 describe("toLinkedAccount(s)", () => {
   it("maps known providers and drops unknown ones", () => {
-    expect(toLinkedAccount({ provider: "OAUTH_PROVIDER_GOOGLE", providerEmail: "a@b.c" })).toEqual({
+    expect(toLinkedAccount({ provider: "GOOGLE", providerEmail: "a@b.c" })).toEqual({
       provider: "google",
       providerEmail: "a@b.c",
       connectedAt: null,
     })
-    expect(toLinkedAccount({ provider: "OAUTH_PROVIDER_GITHUB", connectedAt: "then" })).toEqual({
+    expect(toLinkedAccount({ provider: "GITHUB", connectedAt: "then" })).toEqual({
       provider: "github",
       providerEmail: "",
       connectedAt: "then",
     })
-    expect(toLinkedAccount({ provider: "OAUTH_PROVIDER_APPLE" })).toBeNull()
+    expect(toLinkedAccount({ provider: "APPLE" })).toBeNull()
     expect(toLinkedAccount({})).toBeNull()
   })
 
   it("filters nulls and tolerates a missing list", () => {
-    expect(toLinkedAccounts({})).toEqual([])
-    expect(
-      toLinkedAccounts({
-        accounts: [{ provider: "OAUTH_PROVIDER_GOOGLE" }, { provider: "nope" }],
-      }),
-    ).toHaveLength(1)
+    expect(toLinkedAccounts(undefined)).toEqual([])
+    expect(toLinkedAccounts([{ provider: "GOOGLE" }, { provider: "nope" }])).toHaveLength(1)
   })
 })
 

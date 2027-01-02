@@ -8,23 +8,17 @@ import { call, toUsersServiceError } from "@/lib/users/client/transport"
 import * as usersClient from "@/lib/users/client"
 
 const mocks = vi.hoisted(() => ({
-  connectCall: vi.fn(),
-  connectStream: vi.fn(),
-  createConnectClient: vi.fn(() => ({
-    call: vi.fn(),
-    stream: vi.fn(),
-  })),
   recordAnalysis: vi.fn(),
 }))
 
-// The fake connect client is wired through a holder so transport's
-// module-level `client` is the object whose methods we assert on.
 const holder = vi.hoisted(() => ({
   client: {
     call: vi.fn(),
     stream: vi.fn(),
   },
 }))
+
+const fetchMock = vi.fn()
 
 vi.mock("@/lib/connect/client", () => ({
   createConnectClient: () => holder.client,
@@ -35,46 +29,171 @@ vi.mock("@/lib/observability/observability", () => ({
 }))
 
 const sessionHeaders = { "X-Session-Id": "sess-1" }
+const userWire = {
+  id: "u1",
+  email: "a@b.c",
+  username: "ada",
+  firstName: "Ada",
+  lastName: "Lovelace",
+  avatarUrl: "http://img",
+  emailVerified: true,
+  createdAt: "t",
+}
 
-describe("users client procedures", () => {
-  beforeEach(() => {
-    holder.client.call.mockReset()
-    holder.client.stream.mockReset()
-    mocks.recordAnalysis.mockClear()
-  })
+function gqlOk(data: unknown) {
+  return { ok: true, status: 200, json: async () => ({ data }) }
+}
 
-  it("transport constructs the connect client with users env config", async () => {
-    const { createConnectClient } = await import("@/lib/connect/client")
-    expect(createConnectClient).toBeTypeOf("function")
-  })
+function gqlErrors(errors: unknown[]) {
+  return { ok: true, status: 200, json: async () => ({ errors }) }
+}
 
-  it("auth procedures send bodies and client headers", async () => {
-    holder.client.call.mockResolvedValue({ sessionId: "s", user: { id: "u" } })
-    await usersClient.register(
-      { email: "a@b.c", password: "pw", username: "a_b", firstName: "A", lastName: "B" },
+function restJson(body: unknown, status = 200) {
+  return { ok: status < 300, status, json: async () => body }
+}
+
+function lastFetchCall() {
+  const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+  return { url, init, body: JSON.parse(init.body as string) }
+}
+
+beforeEach(() => {
+  holder.client.call.mockReset()
+  holder.client.stream.mockReset()
+  mocks.recordAnalysis.mockClear()
+  fetchMock.mockReset()
+  vi.stubGlobal("fetch", fetchMock)
+})
+
+describe("users GraphQL and REST transport", () => {
+  it("register sends a GraphQL mutation with client headers and maps the user", async () => {
+    fetchMock.mockResolvedValue(gqlOk({ register: { sessionId: "s", user: userWire } }))
+    const result = await usersClient.register(
+      { email: "a@b.c", password: "pw", username: "ada", firstName: "Ada", lastName: "Lovelace" },
       { ipAddress: "1.1.1.1", userAgent: "UA" },
     )
-    expect(holder.client.call).toHaveBeenCalledWith(
-      "/users.v1.AuthService/Register",
-      { email: "a@b.c", password: "pw", username: "a_b", firstName: "A", lastName: "B" },
-      { "X-Client-IP": "1.1.1.1", "X-Client-User-Agent": "UA" },
-    )
-
-    await usersClient.login({ email: "a@b.c", password: "pw" })
-    expect(holder.client.call).toHaveBeenLastCalledWith(
-      "/users.v1.AuthService/Login",
-      { email: "a@b.c", password: "pw" },
-      {},
-    )
-
-    await usersClient.oauthSignIn({ provider: "google", idToken: "tok" }, { userAgent: "UA" })
-    expect(holder.client.call).toHaveBeenLastCalledWith(
-      "/users.v1.AuthService/OAuthSignIn",
-      { provider: "OAUTH_PROVIDER_GOOGLE", idToken: "tok" },
-      { "X-Client-User-Agent": "UA" },
-    )
+    const { url, init, body } = lastFetchCall()
+    expect(url).toMatch(/\/graphql$/)
+    expect(init.method).toBe("POST")
+    expect(init.headers).toMatchObject({
+      "x-api-key": expect.any(String),
+      "X-Client-IP": "1.1.1.1",
+      "X-Client-User-Agent": "UA",
+    })
+    expect(body.query).toContain("mutation Register")
+    expect(body.variables).toEqual({
+      input: {
+        email: "a@b.c",
+        password: "pw",
+        username: "ada",
+        firstName: "Ada",
+        lastName: "Lovelace",
+      },
+    })
+    expect(result).toEqual({
+      sessionId: "s",
+      user: expect.objectContaining({ id: "u1", username: "ada", image: "http://img" }),
+    })
+    expect(result.user).not.toHaveProperty("avatarUrl")
   })
 
+  it("login and oauthSignIn send matching variables", async () => {
+    fetchMock.mockResolvedValue(gqlOk({ login: { sessionId: "s", user: userWire } }))
+    await usersClient.login({ email: "a@b.c", password: "pw" })
+    expect(lastFetchCall().body.query).toContain("mutation Login")
+    expect(lastFetchCall().body.variables).toEqual({ email: "a@b.c", password: "pw" })
+
+    fetchMock.mockResolvedValue(gqlOk({ oauthSignIn: { sessionId: "s", user: userWire } }))
+    await usersClient.oauthSignIn({ provider: "google", idToken: "tok" }, { userAgent: "UA" })
+    expect(lastFetchCall().body.query).toContain("mutation OAuthSignIn")
+    expect(lastFetchCall().body.variables).toEqual({ provider: "GOOGLE", idToken: "tok" })
+    expect(lastFetchCall().init.headers).toMatchObject({ "X-Client-User-Agent": "UA" })
+  })
+
+  it("getMe reads the REST profile and maps avatarUrl to image", async () => {
+    fetchMock.mockResolvedValue(restJson(userWire))
+    const user = await usersClient.getMe("sess-1")
+    const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    expect(url).toMatch(/\/api\/v1\/me$/)
+    expect(init.headers).toMatchObject({ "x-api-key": expect.any(String), ...sessionHeaders })
+    expect(user).toMatchObject({ id: "u1", username: "ada", image: "http://img" })
+  })
+
+  it("session and profile procedures send session headers and map results", async () => {
+    fetchMock.mockResolvedValue(
+      gqlOk({
+        linkOAuthAccount: [
+          { provider: "GITHUB", providerEmail: "g@x", connectedAt: "t" },
+          { provider: "other" },
+        ],
+      }),
+    )
+    await expect(
+      usersClient.linkOAuthAccount("sess-1", { provider: "github", accessToken: "t" }),
+    ).resolves.toEqual([{ provider: "github", providerEmail: "g@x", connectedAt: "t" }])
+    expect(lastFetchCall().body.variables).toEqual({ provider: "GITHUB", accessToken: "t" })
+    expect(lastFetchCall().init.headers).toMatchObject(sessionHeaders)
+
+    fetchMock.mockResolvedValue(gqlOk({ linkedAccounts: [] }))
+    await expect(usersClient.listLinkedAccounts("sess-1")).resolves.toEqual([])
+
+    fetchMock.mockResolvedValue(gqlOk({ updateProfile: userWire }))
+    await usersClient.updateProfile("sess-1", { firstName: "A", lastName: "B" })
+    expect(lastFetchCall().body.variables).toEqual({ input: { firstName: "A", lastName: "B" } })
+
+    fetchMock.mockResolvedValue(gqlOk({ sessions: [{ id: "s9", current: true }] }))
+    await expect(usersClient.listSessions("sess-1")).resolves.toEqual({
+      sessions: [{ id: "s9", current: true }],
+    })
+
+    fetchMock.mockResolvedValue(gqlOk({ revokeSession: true }))
+    await expect(usersClient.revokeSession("sess-1", "target-9")).resolves.toBeUndefined()
+    expect(lastFetchCall().body.variables).toEqual({ sessionId: "target-9" })
+
+    fetchMock.mockResolvedValue(gqlOk({ logout: true }))
+    await expect(usersClient.logout("sess-1")).resolves.toBeUndefined()
+    fetchMock.mockResolvedValue(gqlOk({ logoutAll: true }))
+    await expect(usersClient.logoutAll("sess-1")).resolves.toBeUndefined()
+  })
+
+  it("normalizes GraphQL and REST error codes into UsersServiceError", async () => {
+    fetchMock.mockResolvedValue(
+      gqlErrors([{ message: "authentication failed", extensions: { code: "UNAUTHENTICATED" } }]),
+    )
+    await expect(usersClient.login({ email: "a@b.c", password: "pw" })).rejects.toMatchObject({
+      code: "unauthenticated",
+      message: "authentication failed",
+    })
+
+    fetchMock.mockResolvedValue(
+      gqlErrors([
+        {
+          message: "already exists",
+          extensions: { code: "ALREADY_EXISTS", oauthCode: "provider_linked" },
+        },
+      ]),
+    )
+    await expect(
+      usersClient.oauthSignIn({ provider: "github", accessToken: "t" }),
+    ).rejects.toMatchObject({ code: "already_exists", oauthError: "provider_linked" })
+
+    fetchMock.mockResolvedValue(restJson({ code: "UNAUTHENTICATED", message: "authentication failed" }, 401))
+    await expect(usersClient.getMe("sess-1")).rejects.toMatchObject({
+      code: "unauthenticated",
+      oauthError: undefined,
+    })
+
+    fetchMock.mockResolvedValue(
+      restJson({ code: "UNAUTHENTICATED", message: "authentication failed", oauth_code: "verification_failed" }, 401),
+    )
+    await expect(usersClient.getMe("sess-1")).rejects.toMatchObject({
+      code: "unauthenticated",
+      oauthError: "verification_failed",
+    })
+  })
+})
+
+describe("users client connect procedures", () => {
   it("chat procedures map bodies and unwrap lists", async () => {
     holder.client.call.mockResolvedValue({ id: "chat-1" })
     await expect(usersClient.createChat("sess-1", "hello")).resolves.toEqual({ id: "chat-1" })
@@ -145,42 +264,6 @@ describe("users client procedures", () => {
     )
   })
 
-  it("user procedures unwrap counts and linked accounts", async () => {
-    holder.client.call.mockResolvedValue({
-      accounts: [{ provider: "OAUTH_PROVIDER_GITHUB", providerEmail: "g@x" }, { provider: "other" }],
-    })
-    await expect(usersClient.linkOAuthAccount("sess-1", { provider: "github", accessToken: "t" })).resolves.toEqual([
-      { provider: "github", providerEmail: "g@x", connectedAt: null },
-    ])
-
-    holder.client.call.mockResolvedValue({ accounts: [] })
-    await expect(usersClient.listLinkedAccounts("sess-1")).resolves.toEqual([])
-
-    holder.client.call.mockResolvedValue({ id: "u1", email: "a@b.c" })
-    await expect(usersClient.getMe("sess-1")).resolves.toMatchObject({ id: "u1" })
-
-    holder.client.call.mockResolvedValue({ id: "u1" })
-    await usersClient.updateProfile("sess-1", { firstName: "A", lastName: "B" })
-    expect(holder.client.call).toHaveBeenLastCalledWith(
-      "/users.v1.UserService/UpdateProfile",
-      { firstName: "A", lastName: "B" },
-      sessionHeaders,
-    )
-
-    holder.client.call.mockResolvedValue({ sessions: [{ id: "s9" }] })
-    await expect(usersClient.listSessions("sess-1")).resolves.toEqual({ sessions: [{ id: "s9" }] })
-
-    holder.client.call.mockResolvedValue({})
-    await expect(usersClient.revokeSession("sess-1", "target-9")).resolves.toBeUndefined()
-    expect(holder.client.call).toHaveBeenLastCalledWith(
-      "/users.v1.UserService/RevokeSession",
-      { sessionId: "target-9" },
-      sessionHeaders,
-    )
-    await expect(usersClient.logout("sess-1")).resolves.toBeUndefined()
-    await expect(usersClient.logoutAll("sess-1")).resolves.toBeUndefined()
-  })
-
   it("transport converts ConnectError to UsersServiceError and passes others through", async () => {
     const connectError = new ConnectError("quota", "slow down", 429, "rate_limited")
     holder.client.call.mockRejectedValueOnce(connectError)
@@ -202,7 +285,7 @@ describe("users client procedures", () => {
 
   it("analyzeDocument streams events and records success telemetry", async () => {
     async function* events() {
-      yield { started: { totalChunks: 1 } }
+      yield { started: { totalChars: 1 } }
       yield { result: { modelId: "flare" } }
     }
     holder.client.stream.mockReturnValue(events())

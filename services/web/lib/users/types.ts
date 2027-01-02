@@ -1,12 +1,30 @@
 export type UsersServiceUser = {
   id: string
   email: string
+  username?: string
   name?: string
   firstName?: string
   lastName?: string
   image?: string
   emailVerified?: boolean
   createdAt?: string
+}
+
+export type UsersServiceUserWire = {
+  id: string
+  email: string
+  username?: string | null
+  name?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  avatarUrl?: string | null
+  emailVerified?: boolean
+  createdAt?: string
+}
+
+export type AuthSessionWire = {
+  sessionId: string
+  user: UsersServiceUserWire
 }
 
 export type AuthSession = {
@@ -53,10 +71,6 @@ export type LinkedAccountResponse = {
   provider?: string
   providerEmail?: string
   connectedAt?: string
-}
-
-export type ListLinkedAccountsResponse = {
-  accounts?: LinkedAccountResponse[]
 }
 
 export type AnalyzeDocumentInput = {

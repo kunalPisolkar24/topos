@@ -2,9 +2,9 @@ import type { LinkedAccount, LinkedAccountResponse } from "../types"
 
 export function toLinkedAccount(account: LinkedAccountResponse): LinkedAccount | null {
   const provider =
-    account.provider === "OAUTH_PROVIDER_GOOGLE"
+    account.provider === "GOOGLE"
       ? "google"
-      : account.provider === "OAUTH_PROVIDER_GITHUB"
+      : account.provider === "GITHUB"
         ? "github"
         : null
   if (!provider) return null
