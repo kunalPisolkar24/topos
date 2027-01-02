@@ -40,6 +40,7 @@ export type RawServerEnv = {
   turnstileSecretKey: string | undefined
   usersServiceUrl: string | undefined
   usersServiceApiKey: string | undefined
+  gatewayUrl: string | undefined
   documentParserUrl: string | undefined
   documentParserApiKey: string | undefined
   otelEndpoint: string | undefined

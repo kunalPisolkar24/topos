@@ -1,9 +1,5 @@
 import type { LinkedAccount, OAuthProvider } from "@/lib/users/types"
 
-export interface LinkedAccountsResponse {
-  accounts: LinkedAccount[]
-}
-
 export interface UseLinkOAuthAccountReturn {
   connectingProvider: OAuthProvider | null
   link: (provider: OAuthProvider) => void

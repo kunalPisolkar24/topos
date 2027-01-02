@@ -1,10 +1,4 @@
-import type { SessionSummary } from "@/lib/users/types"
-
 import type { UserSession } from "@/features/settings/interfaces"
-
-export interface SessionsResponse {
-  sessions: SessionSummary[]
-}
 
 export interface UseSessionQueryReturn {
   sessions: UserSession[]

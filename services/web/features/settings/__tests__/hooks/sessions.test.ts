@@ -9,12 +9,12 @@ import type { UserSession } from "@/features/settings/interfaces"
 import { createTestQueryClient, deferred, jsonResponse, queryClientWrapper } from "@/__tests__/support/test-utils"
 
 const mocks = vi.hoisted(() => ({
-  fetchAuthedJson: vi.fn(),
+  gqlFetch: vi.fn(),
   signIn: vi.fn(async () => undefined),
 }))
 
 vi.mock("@/features/settings/services/query-fetcher", () => ({
-  fetchAuthedJson: mocks.fetchAuthedJson,
+  gqlFetch: mocks.gqlFetch,
 }))
 
 vi.mock("next-auth/react", () => ({ signIn: mocks.signIn, signOut: mocks.signIn }))
@@ -36,7 +36,7 @@ function render<T>(hook: () => T, client = createTestQueryClient()) {
 }
 
 beforeEach(() => {
-  mocks.fetchAuthedJson.mockReset()
+  mocks.gqlFetch.mockReset()
   mocks.signIn.mockClear()
   vi.stubGlobal("fetch", fetchMock)
   fetchMock.mockReset()
@@ -46,7 +46,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe("useSessionQuery", () => {
   it("maps wire sessions to view sessions with defaults", async () => {
-    mocks.fetchAuthedJson.mockResolvedValue({ sessions: [rawSession, { id: "s2" }] })
+    mocks.gqlFetch.mockResolvedValue([rawSession, { id: "s2" }])
     const { result } = render(() => useSessionQuery())
     await waitFor(() => expect(result.current.sessions).toHaveLength(2))
     expect(result.current.sessions[0]).toMatchObject({
@@ -56,18 +56,22 @@ describe("useSessionQuery", () => {
       createdAt: null,
     })
     expect(result.current.sessions[1]).toMatchObject({ id: "s2", ipAddress: "", current: false })
-    expect(mocks.fetchAuthedJson).toHaveBeenCalledWith("/api/sessions", expect.anything())
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("query Sessions"),
+      {},
+      expect.anything(),
+    )
   })
 
   it("surfaces errors and refetches", async () => {
-    mocks.fetchAuthedJson.mockRejectedValueOnce(new Error("down"))
+    mocks.gqlFetch.mockRejectedValueOnce(new Error("down"))
     const { result } = render(() => useSessionQuery())
     await waitFor(() => expect(result.current.error).not.toBeNull())
     expect(result.current.sessions).toEqual([])
 
-    mocks.fetchAuthedJson.mockResolvedValue({ sessions: [] })
+    mocks.gqlFetch.mockResolvedValue([])
     act(() => result.current.refetch())
-    await waitFor(() => expect(mocks.fetchAuthedJson).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mocks.gqlFetch).toHaveBeenCalledTimes(2))
   })
 })
 
@@ -76,26 +80,26 @@ describe("useRevokeSession", () => {
 
   it("posts the target id, tracks revokingId, and invalidates sessions on success", async () => {
     const gate = deferred<unknown>()
-    mocks.fetchAuthedJson.mockReturnValue(gate.promise)
+    mocks.gqlFetch.mockReturnValue(gate.promise)
     const client = createTestQueryClient()
     const invalidate = vi.spyOn(client, "invalidateQueries")
     const { result } = render(() => useRevokeSession(), client)
 
     act(() => result.current.revoke(target))
     await waitFor(() => expect(result.current.revokingId).toBe("s-target"))
-    await act(async () => gate.resolve({}))
+    await act(async () => gate.resolve(true))
     await waitFor(() => expect(result.current.revokingId).toBeNull())
-    expect(mocks.fetchAuthedJson).toHaveBeenCalledWith("/api/sessions/revoke", client, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: "s-target" }),
-    })
+    expect(mocks.gqlFetch).toHaveBeenCalledWith(
+      expect.stringContaining("mutation RevokeSession"),
+      { sessionId: "s-target" },
+      client,
+    )
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["sessions"] })
     expect(result.current.revokeError).toBeNull()
   })
 
   it("exposes revoke failures and clears revokingId", async () => {
-    mocks.fetchAuthedJson.mockRejectedValue(new Error("boom"))
+    mocks.gqlFetch.mockRejectedValue(new Error("boom"))
     const { result } = render(() => useRevokeSession())
     act(() => result.current.revoke(target))
     await waitFor(() => expect(result.current.revokeError).not.toBeNull())
@@ -105,20 +109,26 @@ describe("useRevokeSession", () => {
 
 describe("useSessions facade", () => {
   it("combines the query and revoke mutation", async () => {
-    mocks.fetchAuthedJson.mockResolvedValue({ sessions: [rawSession] })
+    mocks.gqlFetch.mockResolvedValue([rawSession])
     const { result } = render(() => useSessions())
     await waitFor(() => expect(result.current.sessions).toHaveLength(1))
     expect(result.current.revokeError).toBeNull()
 
-    mocks.fetchAuthedJson.mockResolvedValue({})
+    mocks.gqlFetch.mockResolvedValue(true)
     act(() => result.current.revoke(result.current.sessions[0] as UserSession))
-    await waitFor(() => expect(mocks.fetchAuthedJson).toHaveBeenCalledWith("/api/sessions/revoke", expect.anything(), expect.anything()))
+    await waitFor(() =>
+      expect(mocks.gqlFetch).toHaveBeenCalledWith(
+        expect.stringContaining("mutation RevokeSession"),
+        expect.anything(),
+        expect.anything(),
+      ),
+    )
   })
 })
 
 describe("useSessionList facade", () => {
   it("adds sign-out-current on top of useSessions", async () => {
-    mocks.fetchAuthedJson.mockResolvedValue({ sessions: [rawSession] })
+    mocks.gqlFetch.mockResolvedValue([rawSession])
     fetchMock.mockResolvedValue(jsonResponse({}))
     const { result } = render(() => useSessionList())
     await waitFor(() => expect(result.current.sessions).toHaveLength(1))

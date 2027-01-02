@@ -119,7 +119,7 @@ describe("users GraphQL and REST transport", () => {
     expect(user).toMatchObject({ id: "u1", username: "ada", image: "http://img" })
   })
 
-  it("session and profile procedures send session headers and map results", async () => {
+  it("link and logout procedures send session headers and map results", async () => {
     fetchMock.mockResolvedValue(
       gqlOk({
         linkOAuthAccount: [
@@ -133,22 +133,6 @@ describe("users GraphQL and REST transport", () => {
     ).resolves.toEqual([{ provider: "github", providerEmail: "g@x", connectedAt: "t" }])
     expect(lastFetchCall().body.variables).toEqual({ provider: "GITHUB", accessToken: "t" })
     expect(lastFetchCall().init.headers).toMatchObject(sessionHeaders)
-
-    fetchMock.mockResolvedValue(gqlOk({ linkedAccounts: [] }))
-    await expect(usersClient.listLinkedAccounts("sess-1")).resolves.toEqual([])
-
-    fetchMock.mockResolvedValue(gqlOk({ updateProfile: userWire }))
-    await usersClient.updateProfile("sess-1", { firstName: "A", lastName: "B" })
-    expect(lastFetchCall().body.variables).toEqual({ input: { firstName: "A", lastName: "B" } })
-
-    fetchMock.mockResolvedValue(gqlOk({ sessions: [{ id: "s9", current: true }] }))
-    await expect(usersClient.listSessions("sess-1")).resolves.toEqual({
-      sessions: [{ id: "s9", current: true }],
-    })
-
-    fetchMock.mockResolvedValue(gqlOk({ revokeSession: true }))
-    await expect(usersClient.revokeSession("sess-1", "target-9")).resolves.toBeUndefined()
-    expect(lastFetchCall().body.variables).toEqual({ sessionId: "target-9" })
 
     fetchMock.mockResolvedValue(gqlOk({ logout: true }))
     await expect(usersClient.logout("sess-1")).resolves.toBeUndefined()

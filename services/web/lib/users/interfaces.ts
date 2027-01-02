@@ -13,11 +13,6 @@ export interface LoginInput {
   password: string
 }
 
-export interface UpdateProfileInput {
-  firstName: string
-  lastName: string
-}
-
 export interface WithAuthOptions {
   onUsersError?: (error: UsersServiceError) => Response | null
 }

@@ -9,13 +9,4 @@ export {
   saveAnalysisMessage,
   saveUserMessage,
 } from "./chats"
-export {
-  getMe,
-  linkOAuthAccount,
-  listLinkedAccounts,
-  listSessions,
-  logout,
-  logoutAll,
-  revokeSession,
-  updateProfile,
-} from "./user"
+export { getMe, linkOAuthAccount, logout, logoutAll } from "./user"

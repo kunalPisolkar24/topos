@@ -20,6 +20,7 @@ function rawEnv(overrides: Partial<RawServerEnv> = {}): RawServerEnv {
     turnstileSecretKey: "turnstile-secret",
     usersServiceUrl: "http://localhost:8090",
     usersServiceApiKey: "users-api-key",
+    gatewayUrl: "http://localhost:4000/graphql",
     documentParserUrl: "http://localhost:8000",
     documentParserApiKey: "parser-api-key",
     otelEndpoint: undefined,
@@ -44,6 +45,7 @@ describe("parseServerEnv", () => {
         googleSecret: undefined,
         usersServiceUrl: undefined,
         usersServiceApiKey: undefined,
+        gatewayUrl: undefined,
         documentParserUrl: undefined,
         documentParserApiKey: undefined,
       }),
@@ -51,6 +53,7 @@ describe("parseServerEnv", () => {
     expect(config.envType).toBe("dev")
     expect(config.authSecret.length).toBeGreaterThanOrEqual(32)
     expect(config.usersServiceUrl).toBe("http://localhost:8090")
+    expect(config.gatewayUrl).toBe("http://localhost:4000/graphql")
     expect(config.otelServiceName).toBe("web")
     expect(config.otelTraceSampleRatio).toBe(1)
     expect(config.logLevel).toBe("info")

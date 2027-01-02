@@ -3,9 +3,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { UseQueryResult } from "@tanstack/react-query"
 
-import { fetchAuthedJson } from "@/features/settings/services/query-fetcher"
-import type { MeResponse, UseMeOptions } from "@/features/settings/hooks/interfaces"
+import type { UseMeOptions } from "@/features/settings/hooks/interfaces"
+import { meQuery } from "@/features/settings/services/graphql-documents"
+import { gqlFetch } from "@/features/settings/services/query-fetcher"
+import { toProfileView } from "@/features/settings/utils/profile/to-profile-view"
 import type { UserProfile } from "@/features/settings/interfaces"
+import type { UsersServiceUserWire } from "@/lib/users/types"
+import { toUsersServiceUser } from "@/lib/users/utils/to-user"
 
 export function useMe({ enabled = true }: UseMeOptions = {}): UseQueryResult<UserProfile> {
   const queryClient = useQueryClient()
@@ -15,6 +19,8 @@ export function useMe({ enabled = true }: UseMeOptions = {}): UseQueryResult<Use
     staleTime: Infinity,
     enabled,
     queryFn: (): Promise<UserProfile> =>
-      fetchAuthedJson<MeResponse>("/api/me", queryClient).then((data) => data.user),
+      gqlFetch<UsersServiceUserWire>(meQuery, {}, queryClient).then((wire) =>
+        toProfileView(toUsersServiceUser(wire)),
+      ),
   })
 }

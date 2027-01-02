@@ -2,13 +2,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type {
-  LinkedAccountsResponse,
-  UseLinkedAccountsReturn,
-} from "@/features/settings/hooks/account/interfaces"
+import type { UseLinkedAccountsReturn } from "@/features/settings/hooks/account/interfaces"
 import { useLinkOAuthAccount } from "@/features/settings/hooks/account/use-link-oauth-account"
-import { fetchAuthedJson } from "@/features/settings/services/query-fetcher"
-import type { LinkedAccount } from "@/lib/users/types"
+import { linkedAccountsQuery } from "@/features/settings/services/graphql-documents"
+import { gqlFetch } from "@/features/settings/services/query-fetcher"
+import type { LinkedAccount, LinkedAccountResponse } from "@/lib/users/types"
+import { toLinkedAccounts } from "@/lib/users/utils/to-linked-accounts"
 
 export function useLinkedAccounts(): UseLinkedAccountsReturn {
   const queryClient = useQueryClient()
@@ -17,10 +16,14 @@ export function useLinkedAccounts(): UseLinkedAccountsReturn {
   const query = useQuery({
     queryKey: ["linked-accounts"],
     staleTime: Infinity,
-    queryFn: (): Promise<LinkedAccount[]> =>
-      fetchAuthedJson<LinkedAccountsResponse>("/api/linked-accounts", queryClient).then(
-        (data) => data.accounts,
-      ),
+    queryFn: async (): Promise<LinkedAccount[]> => {
+      const accounts = await gqlFetch<LinkedAccountResponse[]>(
+        linkedAccountsQuery,
+        {},
+        queryClient,
+      )
+      return toLinkedAccounts(accounts)
+    },
   })
 
   return {

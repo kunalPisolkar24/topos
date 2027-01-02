@@ -3,12 +3,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 
-import type { MeResponse } from "@/features/settings/hooks/interfaces"
 import { updateProfileErrorMessage } from "@/features/settings/hooks/profile/errors"
 import type { UseUpdateProfileReturn } from "@/features/settings/hooks/profile/interfaces"
-import { fetchAuthedJson } from "@/features/settings/services/query-fetcher"
+import { updateProfileMutation } from "@/features/settings/services/graphql-documents"
+import { gqlFetch } from "@/features/settings/services/query-fetcher"
+import { toProfileView } from "@/features/settings/utils/profile/to-profile-view"
 import type { ProfileFormValues } from "@/features/settings/schemas/types"
 import type { UserProfile } from "@/features/settings/interfaces"
+import type { UsersServiceUserWire } from "@/lib/users/types"
+import { toUsersServiceUser } from "@/lib/users/utils/to-user"
 
 export function useUpdateProfile(): UseUpdateProfileReturn {
   const queryClient = useQueryClient()
@@ -17,12 +20,12 @@ export function useUpdateProfile(): UseUpdateProfileReturn {
   const mutation = useMutation({
     retry: false,
     mutationFn: async (values: ProfileFormValues): Promise<UserProfile> => {
-      const data = await fetchAuthedJson<MeResponse>("/api/me", queryClient, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
-      })
-      return data.user
+      const wire = await gqlFetch<UsersServiceUserWire>(
+        updateProfileMutation,
+        { input: values },
+        queryClient,
+      )
+      return toProfileView(toUsersServiceUser(wire))
     },
     onSuccess: async (user) => {
       queryClient.setQueryData<UserProfile>(["me"], user)

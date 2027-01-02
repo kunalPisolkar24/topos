@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query"
 import { signOut } from "next-auth/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { fetchAuthedJson } from "@/features/settings/services/query-fetcher"
+import { fetchAuthedJson, gqlFetch } from "@/features/settings/services/query-fetcher"
 import { jsonResponse } from "@/__tests__/support/test-utils"
 
 vi.mock("next-auth/react", () => ({
@@ -55,5 +55,52 @@ describe("fetchAuthedJson", () => {
 
     fetchMock.mockResolvedValue(jsonResponse({ error: 123 }, { status: 400 }))
     await expect(fetchAuthedJson("/api/x", queryClient)).rejects.toMatchObject({ code: undefined })
+  })
+})
+
+describe("gqlFetch", () => {
+  let queryClient: QueryClient
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock)
+    fetchMock.mockReset()
+    vi.mocked(signOut).mockClear()
+    queryClient = new QueryClient()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("posts to the proxy and unwraps the root field", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { me: { id: "u1" } } }))
+    await expect(gqlFetch("query Me { me { id } }", {}, queryClient)).resolves.toEqual({ id: "u1" })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe("/api/graphql")
+    expect(JSON.parse(init.body as string)).toEqual({
+      query: "query Me { me { id } }",
+      variables: {},
+    })
+  })
+
+  it("throws AuthedFetchError with the lowercased GraphQL code", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ errors: [{ message: "bad", extensions: { code: "INVALID_ARGUMENT" } }] }),
+    )
+    await expect(gqlFetch("mutation X { x }", {}, queryClient)).rejects.toMatchObject({
+      name: "AuthedFetchError",
+      code: "invalid_argument",
+    })
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  it("on 401 clears the query cache and signs out", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, { status: 401 }))
+    const removeSpy = vi.spyOn(queryClient, "removeQueries")
+    await expect(gqlFetch("query Me { me { id } }", {}, queryClient)).rejects.toMatchObject({
+      name: "AuthedFetchError",
+    })
+    expect(removeSpy).toHaveBeenCalledWith()
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login" })
   })
 })

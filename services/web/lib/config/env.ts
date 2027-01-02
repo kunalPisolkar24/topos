@@ -13,6 +13,7 @@ const raw: RawServerEnv = {
   turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY,
   usersServiceUrl: process.env.USERS_SERVICE_URL,
   usersServiceApiKey: process.env.USERS_SERVICE_API_KEY,
+  gatewayUrl: process.env.GATEWAY_URL,
   documentParserUrl: process.env.DOCUMENT_PARSER_URL,
   documentParserApiKey: process.env.DOCUMENT_PARSER_API_KEY,
   otelEndpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT || undefined,
@@ -38,6 +39,9 @@ export const env = {
   users: {
     url: parsed.usersServiceUrl,
     apiKey: parsed.usersServiceApiKey,
+  },
+  gateway: {
+    url: parsed.gatewayUrl,
   },
   documentParser: {
     url: parsed.documentParserUrl,

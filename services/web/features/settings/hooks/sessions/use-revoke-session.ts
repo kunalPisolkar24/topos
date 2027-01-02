@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import type { UserSession } from "@/features/settings/interfaces"
 import type { UseRevokeSessionReturn } from "@/features/settings/hooks/sessions/interfaces"
-import { fetchAuthedJson } from "@/features/settings/services/query-fetcher"
+import { revokeSessionMutation } from "@/features/settings/services/graphql-documents"
+import { gqlFetch } from "@/features/settings/services/query-fetcher"
 
 export function useRevokeSession(): UseRevokeSessionReturn {
   const queryClient = useQueryClient()
@@ -12,11 +13,7 @@ export function useRevokeSession(): UseRevokeSessionReturn {
   const revokeMutation = useMutation({
     retry: false,
     mutationFn: async (target: UserSession): Promise<void> => {
-      await fetchAuthedJson("/api/sessions/revoke", queryClient, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: target.id }),
-      })
+      await gqlFetch<boolean>(revokeSessionMutation, { sessionId: target.id }, queryClient)
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["sessions"] })

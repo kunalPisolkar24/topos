@@ -18,6 +18,7 @@ export const devDefaults: ServerInput = {
   googleSecret: "dev-google-client-secret",
   usersServiceUrl: "http://localhost:8090",
   usersServiceApiKey: "local-dev-api-key-16-chars",
+  gatewayUrl: "http://localhost:4000/graphql",
   documentParserUrl: "http://localhost:8000",
   documentParserApiKey: "change-me-min-16-chars",
 }
