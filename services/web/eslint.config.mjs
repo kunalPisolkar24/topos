@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
   },
   ...componentOverrides,
   globalIgnores([
+    "slop/**",
     ".next/**",
     "out/**",
     "build/**",

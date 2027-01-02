@@ -16,6 +16,7 @@ export default defineConfig([
   },
   ...componentOverrides,
   globalIgnores([
+    "slop/**",
     ".next/**",
     "out/**",
     "build/**",
