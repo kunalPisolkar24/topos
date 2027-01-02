@@ -16,7 +16,7 @@ export function LinkedAccounts() {
         <p role="status" className="sr-only">
           Loading linked accounts...
         </p>
-        <ul aria-hidden="true" className="divide-y rounded-xl border bg-card">
+        <ul aria-hidden="true" className="divide-y bg-surface-lowest ring-1 ring-outline-variant/20">
           {PROVIDERS.map((provider) => (
             <li key={provider.id} className="flex flex-wrap items-center gap-4 p-4">
               <Skeleton className="size-10 shrink-0" />
@@ -42,7 +42,7 @@ export function LinkedAccounts() {
 
   return (
     <div className="space-y-3">
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y bg-surface-lowest ring-1 ring-outline-variant/20">
         {PROVIDERS.map((provider) => (
           <LinkedAccountRow
             key={provider.id}

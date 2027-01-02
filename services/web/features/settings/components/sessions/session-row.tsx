@@ -5,6 +5,7 @@ import { Monitor, Smartphone, Tablet } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog"
+import { IconTile } from "@/components/ui/icon-tile"
 import type { SessionRowProps } from "@/features/settings/components/sessions/interfaces"
 import { deviceLabel } from "@/features/settings/utils/sessions/device-label"
 import { formatDateTime } from "@/features/settings/utils/format-date"
@@ -15,29 +16,20 @@ export function SessionRow({ session, onRevoke, isRevoking, onSignOut, isSigning
   const lastSeen = formatDateTime(session.lastSeenAt)
   const expires = formatDateTime(session.expiresAt)
   const location = locationLabel(session)
+  const DeviceIcon = deviceType.includes("mobile")
+    ? Smartphone
+    : deviceType.includes("tablet")
+      ? Tablet
+      : Monitor
 
   return (
     <li className="flex flex-wrap items-center gap-4 p-4 max-md:flex-nowrap">
-      <span
-        className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-          session.current
-            ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-            : "bg-secondary text-muted-foreground"
-        }`}
-      >
-        {deviceType.includes("mobile") ? (
-          <Smartphone className="size-5" aria-hidden="true" />
-        ) : deviceType.includes("tablet") ? (
-          <Tablet className="size-5" aria-hidden="true" />
-        ) : (
-          <Monitor className="size-5" aria-hidden="true" />
-        )}
-      </span>
+      <IconTile icon={DeviceIcon} tone={session.current ? "brand" : "muted"} bordered />
 
       <div className="min-w-0 flex-1 basis-48 space-y-1">
         <p className="flex items-center justify-between gap-2 text-sm font-medium md:flex-wrap md:justify-start">
           <span className="min-w-0 flex-1 truncate md:flex-initial">{deviceLabel(session)}</span>
-          {session.current ? <Badge variant="brandSoft">Current</Badge> : null}
+          {session.current ? <Badge variant="secondary">Current</Badge> : null}
         </p>
         {location ? <p className="truncate text-xs text-muted-foreground">{location}</p> : null}
         <p className="text-xs text-muted-foreground">

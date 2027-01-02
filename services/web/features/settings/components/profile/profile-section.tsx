@@ -11,7 +11,7 @@ import { initialsFor } from "@/features/settings/utils/profile/initials-for"
 
 function ProfileCardSkeleton() {
   return (
-    <div className="rounded-xl border bg-card p-6">
+    <div className="bg-surface-lowest p-6 ring-1 ring-outline-variant/20">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <Skeleton className="size-20 shrink-0" />
         <div className="min-w-0 flex-1 space-y-4">
@@ -69,11 +69,11 @@ export function ProfileSection() {
 
   return (
     <SettingsSection title="Profile" description="Your public account information.">
-      <div className="rounded-xl border bg-card p-6">
+      <div className="bg-surface-lowest p-6 ring-1 ring-outline-variant/20">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
           <Avatar size="lg" className="size-20 shrink-0">
             <AvatarImage src={user.image ?? undefined} alt={user.name} />
-            <AvatarFallback brand>{initialsFor(user.name)}</AvatarFallback>
+            <AvatarFallback>{initialsFor(user.name)}</AvatarFallback>
           </Avatar>
 
           <div className="min-w-0 flex-1 space-y-4">

@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog"
+import { ErrorPill } from "@/components/ui/error-pill"
 
 import type { SignOutControlsProps } from "./interfaces"
 
@@ -21,9 +22,7 @@ export function SignOutControls({ onSignOutAll, isPending, errorMessage }: SignO
         isPending={isPending}
         onConfirm={onSignOutAll}
       />
-      {errorMessage ? (
-        <p className="text-right text-sm text-destructive">{errorMessage}</p>
-      ) : null}
+      {errorMessage ? <ErrorPill className="mx-0">{errorMessage}</ErrorPill> : null}
     </div>
   )
 }

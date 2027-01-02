@@ -68,17 +68,15 @@ export function ProfileForm({
         />
       </div>
 
-      {errorMessage ? <ErrorPill className="sm:w-fit">{errorMessage}</ErrorPill> : null}
+      {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
     </>
   )
 
   const footerButtons = (
     <>
-      <Button type="submit" variant="brand" size="compact" disabled={isPending}>
-        <Save className="size-5" aria-hidden="true" />
-        <span className="inline-block translate-y-0.5">
-          {isPending ? "Saving..." : "Save"}
-        </span>
+      <Button type="submit" disabled={isPending}>
+        <Save aria-hidden="true" />
+        {isPending ? "Saving..." : "Save"}
         {isPending ? <Spinner /> : null}
       </Button>
       <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>

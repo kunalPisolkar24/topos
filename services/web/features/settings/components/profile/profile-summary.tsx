@@ -16,7 +16,7 @@ export function ProfileSummary({ user, onEdit }: ProfileSummaryProps) {
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span className="truncate">{user.email}</span>
             {user.emailVerified ? (
-              <Badge variant="success">
+              <Badge variant="secondary">
                 <BadgeCheck aria-hidden="true" />
                 Email verified
               </Badge>

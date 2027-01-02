@@ -20,14 +20,14 @@ export function AccountSection() {
         <AccountDetails />
 
         <div className="space-y-3">
-          <h3 className="text-base font-semibold">Linked accounts</h3>
+          <h3 className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">Linked accounts</h3>
           {linkError ? <ErrorPill className="mx-0">{linkError}</ErrorPill> : null}
           <LinkedAccounts />
         </div>
 
         <div className="space-y-3">
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h3 className="text-base font-semibold">Active sessions</h3>
+            <h3 className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">Active sessions</h3>
             <SignOutControls
               onSignOutAll={onSignOutAll}
               isPending={isSigningOutAll}

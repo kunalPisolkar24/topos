@@ -14,7 +14,7 @@ export function AccountDetails() {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-base font-semibold">Account details</h3>
+      <h3 className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">Account details</h3>
       {isPending ? (
         <>
           <p role="status" className="sr-only">
@@ -39,7 +39,7 @@ export function AccountDetails() {
             <span className="flex flex-wrap items-center gap-2">
               <span>{user.email}</span>
               {user.emailVerified ? (
-                <Badge variant="success">
+                <Badge variant="secondary">
                   <BadgeCheck aria-hidden="true" />
                   Verified
                 </Badge>

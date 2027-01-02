@@ -28,7 +28,7 @@ export function SessionList() {
         </p>
         <ul
           aria-hidden="true"
-          className="scrollbar-none max-h-72 divide-y overflow-y-auto overscroll-contain rounded-xl border bg-card"
+          className="scrollbar-none max-h-72 divide-y overflow-y-auto overscroll-contain bg-surface-lowest ring-1 ring-outline-variant/20"
         >
           {[1, 2, 3].map((row) => (
             <li key={row} className="flex flex-wrap items-center gap-4 p-4 max-md:flex-nowrap">
@@ -59,7 +59,7 @@ export function SessionList() {
       {sessions.length === 0 ? (
         <p className="text-sm text-muted-foreground">No active sessions found.</p>
       ) : (
-        <ul className="scrollbar-none max-h-72 divide-y overflow-y-auto overscroll-contain rounded-xl border bg-card">
+        <ul className="scrollbar-none max-h-72 divide-y overflow-y-auto overscroll-contain bg-surface-lowest ring-1 ring-outline-variant/20">
           {sessions.map((session) => (
             <SessionRow
               key={session.id}
@@ -73,11 +73,9 @@ export function SessionList() {
         </ul>
       )}
       {revokeError ? (
-        <p className="text-sm text-destructive">Unable to revoke that session. Please try again.</p>
+        <ErrorPill className="mx-0">Unable to revoke that session. Please try again.</ErrorPill>
       ) : null}
-      {logoutErrorMessage ? (
-        <p className="text-sm text-destructive">{logoutErrorMessage}</p>
-      ) : null}
+      {logoutErrorMessage ? <ErrorPill className="mx-0">{logoutErrorMessage}</ErrorPill> : null}
     </div>
   )
 }

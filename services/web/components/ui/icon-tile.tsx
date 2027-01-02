@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
@@ -20,7 +21,8 @@ const sizeClasses = {
 };
 
 interface IconTileProps {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  hugeIcon?: IconSvgElement;
   tone?: keyof typeof toneClasses;
   size?: keyof typeof sizeClasses;
   bordered?: boolean;
@@ -30,6 +32,7 @@ interface IconTileProps {
 
 export function IconTile({
   icon: Icon,
+  hugeIcon,
   tone = "brand",
   size = "md",
   bordered = false,
@@ -47,7 +50,15 @@ export function IconTile({
         className,
       )}
     >
-      <Icon className={size === "sm" ? "size-4" : "size-5"} aria-hidden="true" />
+      {Icon ? <Icon className={size === "sm" ? "size-4" : "size-5"} aria-hidden="true" /> : null}
+      {hugeIcon ? (
+        <HugeiconsIcon
+          icon={hugeIcon}
+          size={size === "sm" ? 16 : 20}
+          aria-hidden="true"
+          className={size === "sm" ? "size-4" : "size-5"}
+        />
+      ) : null}
       {children}
     </span>
   );
