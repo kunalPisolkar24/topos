@@ -1,7 +1,6 @@
 "use client"
 
-import { GradientDivider } from "@/components/ui/gradient-divider"
-import { GlassPanel } from "@/components/ui/glass-panel"
+import { Panel } from "@/components/layout/panel"
 import { AUTH_COPY } from "@/features/auth/constants"
 import { useSocialAuth } from "@/features/auth/hooks/auth-card/use-social-auth"
 
@@ -21,22 +20,22 @@ export function AuthCard({
   const social = useSocialAuth({ callbackUrl })
 
   return (
-    <GlassPanel elevated className="w-full">
+    <Panel className="w-full">
       <div className="space-y-6 p-6">
         <AuthHeader label={label} title={title} />
         <div className="space-y-4">
           <SocialButtons social={social} />
           <div className="flex items-center gap-3">
-            <GradientDivider className="flex-1" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            <span className="h-px flex-1 bg-outline-variant/20" />
+            <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
               {AUTH_COPY.social.divider}
             </span>
-            <GradientDivider className="flex-1" />
+            <span className="h-px flex-1 bg-outline-variant/20" />
           </div>
         </div>
         {children}
-        <AuthFooter label={backLabel} href={backHref} />
       </div>
-    </GlassPanel>
+      <AuthFooter label={backLabel} href={backHref} />
+    </Panel>
   )
 }

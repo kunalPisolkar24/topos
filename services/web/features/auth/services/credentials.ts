@@ -17,6 +17,7 @@ function parseCredentials(
       email: credentials.email,
       password: credentials.password,
       confirmPassword: credentials.confirmPassword,
+      username: credentials.username,
       firstName: credentials.firstName,
       lastName: credentials.lastName,
     })
@@ -44,11 +45,12 @@ async function exchange(
   const email = values.email.trim().toLowerCase()
 
   const session =
-    registration && "firstName" in values && "lastName" in values
+    registration && "username" in values && "firstName" in values && "lastName" in values
       ? await register(
           {
             email,
             password: values.password,
+            username: values.username,
             firstName: values.firstName,
             lastName: values.lastName,
           },

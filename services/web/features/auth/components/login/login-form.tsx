@@ -78,13 +78,7 @@ export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
             <TurnstileField turnstile={turnstile} />
           </div>
           {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
-          <Button
-            type="submit"
-            variant="brand"
-            size="cta-sm"
-            disabled={!canSubmit}
-            className="w-full"
-          >
+          <Button type="submit" size="lg" disabled={!canSubmit} className="w-full">
             {isSubmitting ? AUTH_COPY.login.submitting : AUTH_COPY.login.submit}
             {isSubmitting ? <Spinner className="size-5" /> : null}
           </Button>

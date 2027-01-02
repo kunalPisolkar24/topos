@@ -17,6 +17,7 @@ export function useSignupForm(): UseSignupFormReturn {
     resolver: zodResolver(SignupSchema),
     defaultValues: {
       email: "",
+      username: "",
       firstName: "",
       lastName: "",
       password: "",
@@ -35,6 +36,7 @@ export function useSignupForm(): UseSignupFormReturn {
       email: values.email,
       password: values.password,
       confirmPassword: values.confirmPassword,
+      username: values.username,
       firstName: values.firstName,
       lastName: values.lastName,
       turnstileToken: turnstile.token,

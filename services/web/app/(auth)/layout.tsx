@@ -6,10 +6,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle"
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-12">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-purple-300/30 via-blue-300/30 to-cyan-300/30 dark:from-purple-300/20 dark:via-blue-300/20 dark:to-cyan-300/20"
-      />
+      <div aria-hidden="true" className="auth-bg-pattern pointer-events-none absolute inset-0" />
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>

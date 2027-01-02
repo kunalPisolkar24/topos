@@ -203,6 +203,7 @@ describe("useSignupForm", () => {
     const { result } = renderHook(() => useSignupForm(), { wrapper })
     await act(async () => {
       result.current.form.setValue("email", "ada@example.com", { shouldValidate: true })
+      result.current.form.setValue("username", "ada_lovelace", { shouldValidate: true })
       result.current.form.setValue("firstName", "Ada", { shouldValidate: true })
       result.current.form.setValue("lastName", "Lovelace", { shouldValidate: true })
       result.current.form.setValue("password", "password-123", { shouldValidate: true })
@@ -222,6 +223,7 @@ describe("useSignupForm", () => {
       email: "ada@example.com",
       password: "password-123",
       confirmPassword: "password-123",
+      username: "ada_lovelace",
       firstName: "Ada",
       lastName: "Lovelace",
       turnstileToken: "tok-signup",
@@ -233,6 +235,7 @@ describe("useSignupForm", () => {
   async function fillValidSignup(result: { current: ReturnType<typeof useSignupForm> }) {
     await act(async () => {
       result.current.form.setValue("email", "ada@example.com", { shouldValidate: true })
+      result.current.form.setValue("username", "ada_lovelace", { shouldValidate: true })
       result.current.form.setValue("firstName", "Ada", { shouldValidate: true })
       result.current.form.setValue("lastName", "Lovelace", { shouldValidate: true })
       result.current.form.setValue("password", "password-123", { shouldValidate: true })
@@ -259,7 +262,9 @@ describe("useSignupForm", () => {
       await result.current.handleSubmit({ preventDefault: () => {} } as never)
     })
     await waitFor(() =>
-      expect(result.current.errorMessage).toBe("An account with this email already exists."),
+      expect(result.current.errorMessage).toBe(
+        "An account with this email or username already exists.",
+      ),
     )
   })
 })

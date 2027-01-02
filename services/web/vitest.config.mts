@@ -24,7 +24,7 @@ export default defineConfig({
       NEW_RELIC_LICENSE_KEY: "",
     },
     include: ["**/__tests__/**/*.test.{ts,tsx}"],
-    exclude: ["**/node_modules/**", "**/.next/**"],
+    exclude: ["**/node_modules/**", "**/.next/**", "**/slop/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov", "json-summary"],

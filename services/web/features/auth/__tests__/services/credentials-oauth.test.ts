@@ -63,6 +63,7 @@ const validSignup = {
   email: "Ada@Example.com",
   password: "password-123",
   confirmPassword: "password-123",
+  username: "ada_lovelace",
   firstName: "Ada",
   lastName: "Lovelace",
   turnstileToken: "tok",
@@ -117,7 +118,13 @@ describe("authenticate (credentials)", () => {
     mocks.register.mockResolvedValue(session)
     await expect(authenticate(validSignup)).resolves.toMatchObject({ id: "u1" })
     expect(mocks.register).toHaveBeenCalledWith(
-      { email: "ada@example.com", password: "password-123", firstName: "Ada", lastName: "Lovelace" },
+      {
+        email: "ada@example.com",
+        password: "password-123",
+        username: "ada_lovelace",
+        firstName: "Ada",
+        lastName: "Lovelace",
+      },
       undefined,
     )
     expect(mocks.login).not.toHaveBeenCalled()

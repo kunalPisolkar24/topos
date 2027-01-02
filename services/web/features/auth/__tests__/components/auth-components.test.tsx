@@ -145,6 +145,7 @@ describe("SignupForm through the DOM", () => {
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.firstName.label), "Ada")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.lastName.label), "Lovelace")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.email.label), "ada@example.com")
+    await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.username.label), "ada_lovelace")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.password.label), "correct-horse-1")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.confirmPassword.label), "correct-horse-1")
     const submit = screen.getByRole("button", { name: AUTH_COPY.signup.submit })
@@ -157,6 +158,7 @@ describe("SignupForm through the DOM", () => {
       email: "ada@example.com",
       password: "correct-horse-1",
       confirmPassword: "correct-horse-1",
+      username: "ada_lovelace",
       firstName: "Ada",
       lastName: "Lovelace",
       turnstileToken: "tok-123",
@@ -170,6 +172,7 @@ describe("SignupForm through the DOM", () => {
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.firstName.label), "Ada")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.lastName.label), "Lovelace")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.email.label), "ada@example.com")
+    await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.username.label), "ada_lovelace")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.password.label), "correct-horse-1")
     const confirm = screen.getByLabelText(AUTH_COPY.fields.confirmPassword.label)
     await userEvent.type(confirm, "different-horse-1")

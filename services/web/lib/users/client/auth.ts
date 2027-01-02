@@ -14,6 +14,7 @@ export function register(
     {
       email: input.email,
       password: input.password,
+      username: input.username,
       firstName: input.firstName,
       lastName: input.lastName,
     },

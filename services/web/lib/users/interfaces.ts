@@ -3,6 +3,7 @@ import type { UsersServiceError } from "./errors"
 export interface RegisterInput {
   email: string
   password: string
+  username: string
   firstName: string
   lastName: string
 }

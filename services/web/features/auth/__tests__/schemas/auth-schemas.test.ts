@@ -5,6 +5,7 @@ import { TurnstileVerifyRequestSchema } from "@/features/auth/schemas/turnstile"
 
 const validSignup = {
   email: "ada@example.com",
+  username: "ada_lovelace",
   firstName: "Ada",
   lastName: "Lovelace",
   password: "password-123",
@@ -14,6 +15,14 @@ const validSignup = {
 describe("SignupSchema", () => {
   it("accepts a valid signup", () => {
     expect(SignupSchema.safeParse(validSignup).success).toBe(true)
+  })
+
+  it("normalizes username by trimming and lowercasing", () => {
+    const result = SignupSchema.safeParse({ ...validSignup, username: "  Ada_Lovelace " })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.username).toBe("ada_lovelace")
+    }
   })
 
   it("rejects mismatched passwords on confirmPassword", () => {
@@ -27,6 +36,10 @@ describe("SignupSchema", () => {
 
   it.each([
     ["email", "not-an-email"],
+    ["username", "ab"],
+    ["username", "ada lovelace"],
+    ["username", "ada!"],
+    ["username", "a".repeat(31)],
     ["firstName", ""],
     ["lastName", ""],
     ["password", "short"],

@@ -163,7 +163,7 @@ The four families are exposed as CSS variables `--font-inter`, `--font-space-gro
 | Card title | `text-xl sm:text-2xl font-semibold` |
 | Metric / price | `text-3xl sm:text-4xl font-extrabold leading-none tracking-tight`, `font-display` |
 | Body | `text-sm sm:text-base leading-relaxed` |
-| Eyebrow / status label | `text-[11px] font-medium uppercase tracking-[0.18em]`, `font-mono` |
+| Eyebrow / status label | `text-[11px] font-medium uppercase tracking-widest`, `font-mono` |
 | Field label | `text-[11px] font-medium uppercase tracking-[0.18em]`, `font-mono` (via `Label`) |
 
 ## Radius and shape

@@ -2,6 +2,7 @@ export interface AuthCredentials {
   email?: unknown
   password?: unknown
   confirmPassword?: unknown
+  username?: unknown
   firstName?: unknown
   lastName?: unknown
   intent?: unknown

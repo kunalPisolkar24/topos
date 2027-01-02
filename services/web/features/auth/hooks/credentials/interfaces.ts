@@ -4,6 +4,7 @@ export interface CredentialsAuthValues {
   email: string
   password: string
   confirmPassword?: string
+  username?: string
   firstName?: string
   lastName?: string
   turnstileToken: string

@@ -323,6 +323,21 @@
     color: var(--destructive-foreground);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 65%, transparent);
   }
+
+  .auth-bg-pattern {
+    background-image:
+      radial-gradient(
+        circle at top left,
+        color-mix(in oklab, var(--primary) 12%, transparent),
+        transparent 28%
+      ),
+      linear-gradient(color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      64px 64px,
+      64px 64px;
+  }
 }
 
 @utility scrollbar-none {

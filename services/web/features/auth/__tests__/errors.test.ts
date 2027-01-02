@@ -6,7 +6,7 @@ import { turnstileErrorMessage } from "@/features/auth/hooks/turnstile/errors"
 describe("authErrorMessage", () => {
   it.each([
     ["invalid_credentials", "Invalid email or password."],
-    ["email_taken", "An account with this email already exists."],
+    ["email_taken", "An account with this email or username already exists."],
     ["captcha_failed", "Verification failed. Retry to continue."],
     ["service_unavailable", "Authentication is unavailable right now."],
     ["verification_failed", "We could not verify your social account."],

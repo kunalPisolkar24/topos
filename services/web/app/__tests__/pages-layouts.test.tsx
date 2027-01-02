@@ -34,6 +34,7 @@ vi.mock("@/lib/fonts", () => ({
   inter: { variable: "font-inter" },
   teko: { variable: "font-teko" },
   merriweather: { variable: "font-merriweather" },
+  spaceGrotesk: { variable: "font-space-grotesk" },
 }))
 
 import RootLayout, { metadata as rootMetadata } from "@/app/layout"

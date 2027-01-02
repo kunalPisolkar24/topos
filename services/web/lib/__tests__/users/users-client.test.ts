@@ -51,12 +51,12 @@ describe("users client procedures", () => {
   it("auth procedures send bodies and client headers", async () => {
     holder.client.call.mockResolvedValue({ sessionId: "s", user: { id: "u" } })
     await usersClient.register(
-      { email: "a@b.c", password: "pw", firstName: "A", lastName: "B" },
+      { email: "a@b.c", password: "pw", username: "a_b", firstName: "A", lastName: "B" },
       { ipAddress: "1.1.1.1", userAgent: "UA" },
     )
     expect(holder.client.call).toHaveBeenCalledWith(
       "/users.v1.AuthService/Register",
-      { email: "a@b.c", password: "pw", firstName: "A", lastName: "B" },
+      { email: "a@b.c", password: "pw", username: "a_b", firstName: "A", lastName: "B" },
       { "X-Client-IP": "1.1.1.1", "X-Client-User-Agent": "UA" },
     )
 
