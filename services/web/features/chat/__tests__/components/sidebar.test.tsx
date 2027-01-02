@@ -193,10 +193,10 @@ describe("sidebar presentational pieces", () => {
   it("SidebarHeader variants: toggle only when expanded with handler; wordmark hidden when collapsed", () => {
     const onToggle = vi.fn()
     const { rerender } = render(<SidebarHeader onToggle={onToggle} />)
-    expect(screen.getByText("Detect AI")).toBeInTheDocument()
+    expect(screen.getByText("Topos")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument()
     rerender(<SidebarHeader collapsed onToggle={onToggle} />)
-    expect(screen.queryByText("Detect AI")).toBeNull()
+    expect(screen.queryByText("Topos")).toBeNull()
     expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull()
     rerender(<SidebarHeader />)
     expect(screen.queryByRole("button", { name: "Collapse sidebar" })).toBeNull()

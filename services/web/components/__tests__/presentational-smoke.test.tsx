@@ -130,10 +130,10 @@ describe("presentational customs smoke", () => {
   it("BrandLogo sizes, wordmark toggle, href", () => {
     const { rerender } = render(<BrandLogo />)
     expect(screen.getByRole("link")).toHaveAttribute("href", "/")
-    expect(screen.getByText("Detect AI")).toBeInTheDocument()
+    expect(screen.getByText("Topos")).toBeInTheDocument()
     rerender(<BrandLogo size="sm" showWordmark={false} href="/home" />)
     expect(screen.getByRole("link")).toHaveAttribute("href", "/home")
-    expect(screen.queryByText("Detect AI")).toBeNull()
+    expect(screen.queryByText("Topos")).toBeNull()
     rerender(<BrandLogo size="lg" />)
     rerender(<BrandLogo size="nav" />)
   })

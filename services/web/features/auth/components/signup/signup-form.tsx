@@ -5,6 +5,7 @@ import {
   SquareUnlock02Icon,
   UserIcon,
 } from "@hugeicons/core-free-icons"
+import { ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -26,7 +27,7 @@ import { AUTH_COPY } from "@/features/auth/constants"
 import { useSignupForm } from "@/features/auth/hooks/signup/use-signup-form"
 
 export function SignupForm() {
-  const { form, turnstile, handleSubmit, canSubmit, isSubmitting, errorMessage } =
+  const { form, turnstile, handleSubmit, canSubmit, submitHint, isSubmitting, errorMessage } =
     useSignupForm()
 
   return (
@@ -98,7 +99,7 @@ export function SignupForm() {
           <FormField
             control={form.control}
             name="username"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
                 <FormLabel>{AUTH_COPY.fields.username.label}</FormLabel>
                 <FormControl>
@@ -109,7 +110,9 @@ export function SignupForm() {
                     placeholder={AUTH_COPY.fields.username.placeholder}
                   />
                 </FormControl>
-                <FormDescription>{AUTH_COPY.fields.username.hint}</FormDescription>
+                {fieldState.error ? null : (
+                  <FormDescription>{AUTH_COPY.fields.username.hint}</FormDescription>
+                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -154,10 +157,28 @@ export function SignupForm() {
             <TurnstileField turnstile={turnstile} />
           </div>
           {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
-          <Button type="submit" size="lg" disabled={!canSubmit} className="w-full">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!canSubmit}
+            className="w-full"
+            aria-describedby={submitHint ? "signup-submit-hint" : undefined}
+          >
             {isSubmitting ? AUTH_COPY.signup.submitting : AUTH_COPY.signup.submit}
-            {isSubmitting ? <Spinner className="size-5" /> : null}
+            {isSubmitting ? (
+              <Spinner className="size-5" />
+            ) : (
+              <ArrowRight className="size-4" aria-hidden="true" />
+            )}
           </Button>
+          {submitHint ? (
+            <p
+              id="signup-submit-hint"
+              className="text-center font-mono text-[11px] uppercase tracking-widest text-muted-foreground"
+            >
+              {submitHint}
+            </p>
+          ) : null}
         </form>
       </Form>
     </AuthCard>

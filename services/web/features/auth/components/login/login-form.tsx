@@ -1,6 +1,7 @@
 "use client"
 
 import { AtSignIcon, SquareUnlock02Icon } from "@hugeicons/core-free-icons"
+import { ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -23,7 +24,7 @@ import { useLoginForm } from "@/features/auth/hooks/login/use-login-form"
 import type { LoginFormProps } from "./interfaces"
 
 export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
-  const { form, turnstile, handleSubmit, canSubmit, isSubmitting, errorMessage } =
+  const { form, turnstile, handleSubmit, canSubmit, submitHint, isSubmitting, errorMessage } =
     useLoginForm()
 
   return (
@@ -34,7 +35,7 @@ export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
       backLabel={AUTH_COPY.login.backLabel}
       callbackUrl={callbackUrl}
     >
-      {initialError ? <ErrorPill>{initialError}</ErrorPill> : null}
+      {initialError && !errorMessage ? <ErrorPill>{initialError}</ErrorPill> : null}
       <Form {...form}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormField
@@ -78,10 +79,28 @@ export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
             <TurnstileField turnstile={turnstile} />
           </div>
           {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
-          <Button type="submit" size="lg" disabled={!canSubmit} className="w-full">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={!canSubmit}
+            className="w-full"
+            aria-describedby={submitHint ? "login-submit-hint" : undefined}
+          >
             {isSubmitting ? AUTH_COPY.login.submitting : AUTH_COPY.login.submit}
-            {isSubmitting ? <Spinner className="size-5" /> : null}
+            {isSubmitting ? (
+              <Spinner className="size-5" />
+            ) : (
+              <ArrowRight className="size-4" aria-hidden="true" />
+            )}
           </Button>
+          {submitHint ? (
+            <p
+              id="login-submit-hint"
+              className="text-center font-mono text-[11px] uppercase tracking-widest text-muted-foreground"
+            >
+              {submitHint}
+            </p>
+          ) : null}
         </form>
       </Form>
     </AuthCard>

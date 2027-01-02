@@ -4,7 +4,7 @@ export const AUTH_COPY = {
     title: "Welcome Back",
     backHref: "/signup",
     backLabel: "Don't have an account? Sign up here.",
-    submit: "SIGN IN",
+    submit: "Sign in",
     submitting: "Signing in...",
   },
   signup: {
@@ -12,7 +12,7 @@ export const AUTH_COPY = {
     title: "Get Started",
     backHref: "/login",
     backLabel: "Already have an account? Login here.",
-    submit: "CREATE ACCOUNT",
+    submit: "Create account",
     submitting: "Creating account...",
   },
   social: {
@@ -38,6 +38,7 @@ export const AUTH_COPY = {
     timeout: "Verification timed out. Retry to continue.",
     unsupported: "Your browser could not load human verification.",
     fallback: "Verification failed. Retry to continue.",
+    pending: "Complete verification to continue.",
     retry: "Retry verification",
   },
 } as const

@@ -180,18 +180,27 @@ describe("useLoginForm", () => {
     })
   })
 
-  it("prefers turnstile errors over auth errors", async () => {
+  it("keeps auth errors separate from turnstile errors and resets the token after a failed attempt", async () => {
     mocks.signIn.mockResolvedValue({ error: "CredentialsSignin" })
     const { result } = renderHook(() => useLoginForm(), { wrapper })
     await fillValidLogin(result)
+    await waitFor(() => expect(result.current.form.formState.isValid).toBe(true))
+    expect(result.current.submitHint).toBe("Complete verification to continue.")
+
     act(() => result.current.turnstile.onVerify("tok"))
+    await waitFor(() => expect(result.current.canSubmit).toBe(true))
+    expect(result.current.submitHint).toBeNull()
+
     await act(async () => {
       await result.current.handleSubmit({ preventDefault: () => {} } as never)
     })
     await waitFor(() => expect(result.current.errorMessage).toBe("Invalid email or password."))
+    await waitFor(() => expect(result.current.turnstile.token).toBeNull())
+    expect(result.current.canSubmit).toBe(false)
 
     act(() => result.current.turnstile.onExpire())
-    expect(result.current.errorMessage).toContain("expired")
+    expect(result.current.turnstile.errorMessage).toContain("expired")
+    expect(result.current.errorMessage).toBe("Invalid email or password.")
   })
 })
 
@@ -266,5 +275,6 @@ describe("useSignupForm", () => {
         "An account with this email or username already exists.",
       ),
     )
+    await waitFor(() => expect(result.current.turnstile.token).toBeNull())
   })
 })

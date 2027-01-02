@@ -83,11 +83,13 @@ describe("LoginForm through the DOM", () => {
 
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.email.label), "ada@example.com")
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.password.label), "correct-horse-1")
-    // valid but unverified: still disabled
     expect(submit).toBeDisabled()
+    await userEvent.tab()
+    expect(await screen.findByText(AUTH_COPY.turnstile.pending)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "verify-turnstile" }))
     await waitFor(() => expect(submit).toBeEnabled())
+    expect(screen.queryByText(AUTH_COPY.turnstile.pending)).toBeNull()
 
     await userEvent.click(submit)
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/chat"))
@@ -112,6 +114,7 @@ describe("LoginForm through the DOM", () => {
     expect(
       await screen.findByText(authErrorMessage("invalid_credentials")),
     ).toBeInTheDocument()
+    await waitFor(() => expect(submit).toBeDisabled())
   })
 
   it("pending submission disables the button and shows submitting label", async () => {
@@ -132,7 +135,7 @@ describe("LoginForm through the DOM", () => {
     renderForm(<LoginForm initialError="initial problem" />)
     expect(screen.getByText("initial problem")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "error-turnstile" }))
-    expect((await screen.findAllByText(AUTH_COPY.turnstile.fallback)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(AUTH_COPY.turnstile.fallback)).length).toBe(1)
     expect(screen.getByRole("button", { name: AUTH_COPY.login.submit })).toBeDisabled()
   })
 })
@@ -180,6 +183,15 @@ describe("SignupForm through the DOM", () => {
     await userEvent.tab()
     expect(screen.getByRole("button", { name: AUTH_COPY.signup.submit })).toBeDisabled()
   })
+
+  it("username error replaces the hint instead of stacking under it", async () => {
+    renderForm(<SignupForm />)
+    expect(screen.getByText(AUTH_COPY.fields.username.hint)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.username.label), "ada!!")
+    await userEvent.tab()
+    expect(await screen.findByText(/Username must be/)).toBeInTheDocument()
+    expect(screen.queryByText(AUTH_COPY.fields.username.hint)).toBeNull()
+  })
 })
 
 describe("SocialButtons presentational", () => {
@@ -204,17 +216,17 @@ describe("SocialButtons presentational", () => {
     expect(social.startGithub).toHaveBeenCalledTimes(1)
   })
 
-  it("google pending shows submitting label+spinner and disables buttons; error pill renders", () => {
+  it("google pending keeps provider labels and disables both buttons; error pill renders", () => {
     const social = fakeSocial({ googlePending: true, isPending: true, errorMessage: "social broke" })
     render(<SocialButtons social={social} />)
-    expect(screen.getByRole("button", { name: new RegExp(AUTH_COPY.login.submitting) })).toBeDisabled()
+    expect(screen.getByRole("button", { name: new RegExp(AUTH_COPY.social.google) })).toBeDisabled()
     expect(screen.getByRole("button", { name: new RegExp(AUTH_COPY.social.github) })).toBeDisabled()
     expect(screen.getByText("social broke")).toBeInTheDocument()
   })
 
-  it("github pending labels github button as submitting", () => {
+  it("github pending keeps github label and disables both buttons", () => {
     render(<SocialButtons social={fakeSocial({ githubPending: true, isPending: true })} />)
-    // both buttons disabled; github one shows submitting copy, google keeps its label
+    expect(screen.getByRole("button", { name: new RegExp(AUTH_COPY.social.github) })).toBeDisabled()
     expect(screen.getByRole("button", { name: new RegExp(AUTH_COPY.social.google) })).toBeDisabled()
   })
 })

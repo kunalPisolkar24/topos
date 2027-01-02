@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot } from "lucide-react";
+import { Waypoints } from "lucide-react";
 import { cn } from "cn";
 
 const textSizes = {
@@ -9,11 +9,18 @@ const textSizes = {
   lg: "text-4xl",
 };
 
+const tileSizes = {
+  sm: "size-7",
+  nav: "size-9",
+  md: "size-11",
+  lg: "size-14",
+};
+
 const iconSizes = {
-  sm: "size-5",
-  nav: "size-7",
-  md: "size-8",
-  lg: "size-10",
+  sm: "size-4",
+  nav: "size-5",
+  md: "size-6",
+  lg: "size-8",
 };
 
 interface BrandLogoProps {
@@ -33,22 +40,26 @@ export function BrandLogo({
     <Link
       href={href}
       className={cn(
-        "inline-flex items-center gap-2 text-foreground transition-colors hover:text-blue-600 dark:hover:text-blue-400",
+        "group inline-flex items-center gap-3 text-foreground transition-colors hover:text-primary",
         className,
       )}
     >
-      <Bot
-        className={cn(iconSizes[size], "shrink-0 text-blue-600 dark:text-blue-400")}
-        aria-hidden="true"
-      />
+      <span
+        className={cn(
+          tileSizes[size],
+          "flex shrink-0 items-center justify-center bg-primary text-primary-foreground ring-1 ring-primary/35 transition-colors group-hover:bg-primary/90",
+        )}
+      >
+        <Waypoints className={cn(iconSizes[size], "shrink-0")} aria-hidden="true" />
+      </span>
       {showWordmark && (
         <span
           className={cn(
-            "inline-block translate-y-0.5 font-display font-medium leading-none tracking-wide whitespace-nowrap",
+            "inline-block font-mono font-medium uppercase leading-none tracking-[0.28em] whitespace-nowrap",
             textSizes[size],
           )}
         >
-          Detect AI
+          Topos
         </span>
       )}
     </Link>

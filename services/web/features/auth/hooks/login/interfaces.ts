@@ -9,6 +9,7 @@ export interface UseLoginFormReturn {
   turnstile: UseTurnstileReturn
   handleSubmit: FormEventHandler<HTMLFormElement>
   canSubmit: boolean
+  submitHint: string | null
   isSubmitting: boolean
   errorMessage: string | null
 }

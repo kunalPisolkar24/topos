@@ -28,28 +28,27 @@ export function SocialButtons({ social }: SocialButtonsProps) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {providers.map((provider) => (
-          <Button
-            key={provider.label}
-            type="button"
-            variant="outline"
-            size="lg"
-            className="w-full"
-            disabled={isPending}
-            onClick={provider.onClick}
-          >
-            <HugeiconsIcon
-              icon={provider.icon}
-              size={24}
-              aria-hidden="true"
-              className="size-6"
-            />
-            {provider.isPending ? AUTH_COPY.login.submitting : provider.label}
-            {provider.isPending ? <Spinner className="size-5" /> : null}
-          </Button>
-        ))}
-      </div>
+      {providers.map((provider) => (
+        <Button
+          key={provider.label}
+          type="button"
+          variant="outline"
+          size="lg"
+          className="w-full justify-start"
+          disabled={isPending}
+          aria-busy={provider.isPending || undefined}
+          onClick={provider.onClick}
+        >
+          <HugeiconsIcon
+            icon={provider.icon}
+            size={20}
+            aria-hidden="true"
+            className="size-5 shrink-0"
+          />
+          {provider.label}
+          {provider.isPending ? <Spinner className="ml-auto size-5" /> : null}
+        </Button>
+      ))}
       {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
     </div>
   )
