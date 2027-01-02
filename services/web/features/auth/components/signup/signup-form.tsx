@@ -13,7 +13,6 @@ import { ErrorPill } from "@/components/ui/error-pill"
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -99,7 +98,7 @@ export function SignupForm() {
           <FormField
             control={form.control}
             name="username"
-            render={({ field, fieldState }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormLabel>{AUTH_COPY.fields.username.label}</FormLabel>
                 <FormControl>
@@ -110,9 +109,6 @@ export function SignupForm() {
                     placeholder={AUTH_COPY.fields.username.placeholder}
                   />
                 </FormControl>
-                {fieldState.error ? null : (
-                  <FormDescription>{AUTH_COPY.fields.username.hint}</FormDescription>
-                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -159,7 +155,7 @@ export function SignupForm() {
           {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
           <Button
             type="submit"
-            size="lg"
+            size="lg-text"
             disabled={!canSubmit}
             className="w-full"
             aria-describedby={submitHint ? "signup-submit-hint" : undefined}
@@ -168,7 +164,7 @@ export function SignupForm() {
             {isSubmitting ? (
               <Spinner className="size-5" />
             ) : (
-              <ArrowRight className="size-4" aria-hidden="true" />
+              <ArrowRight className="size-5" aria-hidden="true" />
             )}
           </Button>
           {submitHint ? (

@@ -27,7 +27,6 @@ export const AUTH_COPY = {
     username: {
       label: "Username",
       placeholder: "ada_lovelace",
-      hint: "3–30 characters: lowercase letters, numbers, or underscores",
     },
     password: { label: "Password", placeholder: "••••••••" },
     confirmPassword: { label: "Confirm Password", placeholder: "••••••••" },

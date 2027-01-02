@@ -32,6 +32,7 @@ const buttonVariants = cva(
         xs: "h-8 gap-1.5 px-3 text-[0.6875rem] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-9 gap-2 px-3.5 text-[0.6875rem] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-4",
+        "lg-text": "h-12 gap-2 px-4 text-sm",
         account:
           "h-auto min-h-10 justify-start gap-3 rounded-lg px-2 py-1.5",
         "cta-sm": "h-9 gap-1.5 px-5 text-2xl",

@@ -34,7 +34,7 @@ export function SocialButtons({ social }: SocialButtonsProps) {
           type="button"
           variant="outline"
           size="lg"
-          className="w-full justify-start"
+          className="w-full"
           disabled={isPending}
           aria-busy={provider.isPending || undefined}
           onClick={provider.onClick}
@@ -46,7 +46,7 @@ export function SocialButtons({ social }: SocialButtonsProps) {
             className="size-5 shrink-0"
           />
           {provider.label}
-          {provider.isPending ? <Spinner className="ml-auto size-5" /> : null}
+          {provider.isPending ? <Spinner className="size-5" /> : null}
         </Button>
       ))}
       {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}

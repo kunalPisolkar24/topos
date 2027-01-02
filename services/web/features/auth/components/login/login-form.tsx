@@ -81,7 +81,7 @@ export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
           {errorMessage ? <ErrorPill>{errorMessage}</ErrorPill> : null}
           <Button
             type="submit"
-            size="lg"
+            size="lg-text"
             disabled={!canSubmit}
             className="w-full"
             aria-describedby={submitHint ? "login-submit-hint" : undefined}
@@ -90,7 +90,7 @@ export function LoginForm({ callbackUrl, initialError }: LoginFormProps) {
             {isSubmitting ? (
               <Spinner className="size-5" />
             ) : (
-              <ArrowRight className="size-4" aria-hidden="true" />
+              <ArrowRight className="size-5" aria-hidden="true" />
             )}
           </Button>
           {submitHint ? (

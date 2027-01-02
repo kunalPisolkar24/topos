@@ -184,13 +184,12 @@ describe("SignupForm through the DOM", () => {
     expect(screen.getByRole("button", { name: AUTH_COPY.signup.submit })).toBeDisabled()
   })
 
-  it("username error replaces the hint instead of stacking under it", async () => {
+  it("username requirements only appear as an error when invalid", async () => {
     renderForm(<SignupForm />)
-    expect(screen.getByText(AUTH_COPY.fields.username.hint)).toBeInTheDocument()
+    expect(screen.queryByText(/3–30 characters/)).toBeNull()
     await userEvent.type(screen.getByLabelText(AUTH_COPY.fields.username.label), "ada!!")
     await userEvent.tab()
     expect(await screen.findByText(/Username must be/)).toBeInTheDocument()
-    expect(screen.queryByText(AUTH_COPY.fields.username.hint)).toBeNull()
   })
 })
 
